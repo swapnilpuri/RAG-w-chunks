@@ -1,3 +1,7 @@
+-- REFERENCE NOTES ONLY (fenced in M1.1-B). Never run this file against any database.
+-- The destructive statements below are commented out on purpose. The managed schema is defined by
+-- database-migrations (docs/database/README.md); runtime roles have no TRUNCATE privilege.
+
 SELECT id,
        document_id,
        chunk_index,
@@ -18,8 +22,8 @@ SELECT id,
 FROM public.document_master
 LIMIT 1000;
 
-DELETE FROM public.document_chunks;
-DELETE FROM public.document_master;
+-- [fenced, M1.1-B] DELETE FROM public.document_chunks;
+-- [fenced, M1.1-B] DELETE FROM public.document_master;
 
-TRUNCATE TABLE public.document_chunks RESTART IDENTITY;
-TRUNCATE TABLE public.document_master RESTART IDENTITY CASCADE;
+-- [fenced, M1.1-B] TRUNCATE TABLE public.document_chunks RESTART IDENTITY;
+-- [fenced, M1.1-B] TRUNCATE TABLE public.document_master RESTART IDENTITY CASCADE;

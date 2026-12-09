@@ -1,0 +1,56 @@
+# AdvancedRAGStudio development database (M1.1-B, ARCH-001, HD-04).
+#
+# The only active database definition of the repository. Start it with scripts/db/up.sh, which runs
+# the fail-closed preflight (container name, volume and port collisions) before `docker compose up`,
+# then apply the schema with the explicit migration step scripts/db/migrate.sh. Nothing migrates
+# automatically: the services only validate the schema at startup. See docs/database/README.md.
+#
+# Required variables (no usable defaults), from the environment or the root .env (see .env.example):
+#   RAG_DB_ADMIN_PASSWORD, RAG_MIGRATOR_PASSWORD, RAG_INGEST_PASSWORD, RAG_READER_PASSWORD
+# Optional: RAG_DB_PORT (default 55432, loopback only), RAG_DB_CONTAINER_NAME, RAG_DB_VOLUME_NAME.
+#
+# This file never refers to the retired ingestion compose project, its container or its volume.
+name: advancedragstudio
+
+services:
+  rag-postgres:
+    # pgvector 1.0.0 on PostgreSQL 17 (HD-01, HD-04), pinned by multi-platform index digest.
+    image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    container_name: ${RAG_DB_CONTAINER_NAME:-advancedragstudio-postgres}
+    labels:
+      com.rag.advancedragstudio.resource: dev-database
+    environment:
+      POSTGRES_DB: rag_studio
+      POSTGRES_USER: rag_admin
+      POSTGRES_PASSWORD: ${RAG_DB_ADMIN_PASSWORD:?RAG_DB_ADMIN_PASSWORD must be set to a non-empty value (see .env.example)}
+      RAG_MIGRATOR_PASSWORD: ${RAG_MIGRATOR_PASSWORD:?RAG_MIGRATOR_PASSWORD must be set to a non-empty value (see .env.example)}
+      RAG_INGEST_PASSWORD: ${RAG_INGEST_PASSWORD:?RAG_INGEST_PASSWORD must be set to a non-empty value (see .env.example)}
+      RAG_READER_PASSWORD: ${RAG_READER_PASSWORD:?RAG_READER_PASSWORD must be set to a non-empty value (see .env.example)}
+    ports:
+      # Loopback only (SEC-006a). 55432 avoids the conventional 5432 of other local PostgreSQL servers.
+      - "127.0.0.1:${RAG_DB_PORT:-55432}:5432"
+    volumes:
+      - rag_studio_data:/var/lib/postgresql/data
+      # First-initialisation bootstrap: roles, extension, ownership, privileges, identity marker.
+      - ./database-migrations/bootstrap/10-rag-bootstrap.sh:/docker-entrypoint-initdb.d/10-rag-bootstrap.sh:ro
+      - ./database-migrations/src/main/resources/db/rag-bootstrap:/rag-bootstrap:ro
+    healthcheck:
+      # Healthy only when the server accepts TCP connections (the init phase listens on the socket only)
+      # AND the bootstrap identity marker is present: readiness is deterministic, never a sleep.
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc
+          "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()"
+          | grep -qx 'advancedragstudio:managed-database:v1'
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 5s
+
+volumes:
+  rag_studio_data:
+    # A new, project-specific volume; never an existing one.
+    name: ${RAG_DB_VOLUME_NAME:-advancedragstudio_rag_studio_pgdata_v1}
+    labels:
+      com.rag.advancedragstudio.resource: dev-database-volume
