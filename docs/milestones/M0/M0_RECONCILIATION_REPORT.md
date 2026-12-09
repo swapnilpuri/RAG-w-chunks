@@ -766,7 +766,7 @@ As recorded in [M0_HUMAN_REVIEW.md §4.2](M0_HUMAN_REVIEW.md):
 | 2 Manual merge of PR #9 (`1d368d2`) | Done |
 | 3 Post-merge verification (30 tests) | Done, accepted by the owner |
 | 4 Documentation PR #10 reviewed and merged (`10da7e9`) | Done |
-| 5 Owner's final closure record | **Open** |
+| 5 Owner's final closure record | **Open** at the time of this record; **done** afterwards, see §15.4 |
 
 **M0/M0.1 status: CONDITIONALLY_CLOSED.** Every verification and publication gate is complete. Final closure needs only the owner's record in M0_HUMAN_REVIEW §5.
 
@@ -781,7 +781,14 @@ The conditions carried forward, unchanged:
 - The deferred HD decisions remain open at their gates.
 - The limitations in §14.7 still apply: no native Windows, real-provider, database/index, frontend or ingestion-CI verification.
 
-**M1 starting baseline:** `main` @ `10da7e9dfb35a229c164835b7ad10b7ef6863729`. Its source is identical to the verified implementation baseline `1d368d2`, plus `docs/`. If this closure record is merged, M1.1 starts from that later docs-only merge commit, whose tree outside `docs/` must still equal `1d368d2`. M1.1 needs separate authorisation.
+**M1 starting baseline:** `main` @ `10da7e9dfb35a229c164835b7ad10b7ef6863729`. Its source is identical to the verified implementation baseline `1d368d2`, plus `docs/`. If this closure record is merged, M1.1 starts from that later docs-only merge commit, whose tree outside `docs/` must still equal `1d368d2`. M1.1 needs separate authorisation. *(Superseded by §15.4: the closure record was merged as `1187851`, which is the M1.1 starting baseline.)*
+
+### 15.4 Final closure and M1.1 baseline (recorded in the M1.1-A documentation update)
+
+- Closure record PR #11: reviewed head `afe57f27da1dff6973e1779191afd16664064c5e`, merged manually by the owner as `1187851884546f312e4712574e4be4e9be4c3f6f` (2026-12-09T19:14:17Z). Tree `8078198588237f6910ad5474fba4dbe7b2be06f4`; outside `docs/` identical to `1d368d2`.
+- Post-merge CI: [run 48383476724](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48383476724), SUCCESS (demorag job only).
+- Gate 5: the owner's final acknowledgment is recorded in [M0_HUMAN_REVIEW.md §4.3](M0_HUMAN_REVIEW.md). **M0/M0.1 status: CONDITIONALLY_CLOSED**, with the conditions in §15.3 carried forward unchanged.
+- **M1.1 starting baseline:** `main` @ `1187851`. The M1.1 detailed plan was approved on 2026-12-09; execution and evidence for its first package are in [docs/milestones/M1.1](../M1.1/README.md).
 
 ---
 
