@@ -66,11 +66,24 @@ Responsibilities:
 
 ## Build Commands
 
-Build and test all Java modules from the repository root:
+Build and test all Java modules from the repository root. The root Maven wrapper (Maven 3.9.12,
+SHA-256 verified) is the authoritative entry point:
 
 ```bash
-mvn clean test
+.\mvnw.cmd -B clean verify   # Windows
+./mvnw -B clean verify        # Linux/macOS
+mvn -B clean verify           # system Maven 3.9+
 ```
+
+Java 21 is the only supported JDK. The parent POM binds Maven Enforcer to `validate` with
+`requireJavaVersion [21,22)` and `requireMavenVersion [3.9.0,)`; every module inherits it, so direct
+module builds (`mvn -f demorag/pom.xml ...`) are enforced too.
+
+### Source encoding
+
+Sources are UTF-8 **without** a byte-order mark (`.editorconfig`, `project.build.sourceEncoding`).
+`scripts/ci/check-no-bom.sh` rejects tracked text files that start with a BOM (CI runs it);
+`scripts/ci/bom-allowlist.txt` lists the known synthetic-data exceptions owned by DEF-020 (M1.2).
 
 Package all Java modules:
 

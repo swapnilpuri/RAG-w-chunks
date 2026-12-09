@@ -1,0 +1,76 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Source tree: d9e5d559b4b527b7ce078f012f3fbe520d39409a (pom.xml and .mvn/ identical to the final tree 9b779df)
+
+=== JDK 25 container, root: mvn -B -o clean verify
+openjdk version "25.0.2" 2026-01-20 LTS
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.754 s]
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 17 container, root: mvn -B -o clean verify
+openjdk version "17.0.18" 2026-01-20
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.688 s]
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 25, direct module: mvn -f demorag/pom.xml clean verify
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ demorag ---
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 25, direct module: mvn -f document-streaming-ingestion-service/pom.xml clean verify
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ document-streaming-ingestion-service ---
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 17, direct module: mvn -f demorag/pom.xml clean verify
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ demorag ---
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 25, bypass attempt: mvn -Denforcer.skip=true clean verify
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.728 s]
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 27 host (Windows), root: mvn -B -o clean verify
+openjdk version "27" 2026-09-15
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.216 s]
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0
+
+=== JDK 27 host (Windows), root wrapper: .\mvnw.cmd -B -o clean verify
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.245 s]
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+compiler executions in log: 0

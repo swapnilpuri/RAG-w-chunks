@@ -18,6 +18,14 @@ public class DocumentIngestionRoute extends RouteBuilder {
     private final StreamingIngestionService streamingIngestionService;
     @Value("${document.input.path}")
     private String inputFolder;
+
+    /**
+     * Registers the file polling route. Defaults to {@code true}, so normal ingestion behaviour is
+     * unchanged; the hermetic test configuration sets it to {@code false} (M1.1-A, TEST-003), in which
+     * case the {@code document-file-polling} route and its file consumer are never created.
+     */
+    @Value("${document.polling.enabled:true}")
+    private boolean pollingEnabled;
     
     @Override
     public void configure() throws Exception {
@@ -82,6 +90,11 @@ public class DocumentIngestionRoute extends RouteBuilder {
                 }
             });
         
+        if (!pollingEnabled) {
+            log.warn("File polling route 'document-file-polling' is not registered (document.polling.enabled=false)");
+            return;
+        }
+
         // File polling route example (if you want to poll a directory)
         from("file:{{document.input.path}}"
          + "?include=.*\\.(pdf|PDF|xlsx|XLSX|docx|DOCX|txt|TXT|md|MD|markdown|MARKDOWN)"
@@ -90,7 +103,7 @@ public class DocumentIngestionRoute extends RouteBuilder {
             + "&readLock=changed"
             + "&readLockCheckInterval=5000"
             + "&delay={{document.poll-interval}}"
-            + "&initialDelay=5000"
+            + "&initialDelay={{document.poll-initial-delay:5000}}"
             + "&delete=false")
             .routeId("document-file-polling")
             .log("Picked up file: ${header.CamelFileName}")

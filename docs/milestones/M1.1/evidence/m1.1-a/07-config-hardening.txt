@@ -1,0 +1,25 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+=== REQUIRE_COMPOSE=1 sh scripts/ci/check-config-hardening.sh .   (M1.1-A tree; docker compose config only, empty --env-file)
+static scan: 6 active configuration files checked
+compose: missing DB_PASSWORD rejected
+compose: empty DB_PASSWORD rejected
+compose: 1 published port(s), all bound to 127.0.0.1
+check-config-hardening: violations=0
+
+=== Negative control: same script on a disposable export of baseline 1187851 (must fail)
+FAIL: former default database password present in demorag/src/main/resources/application.properties
+FAIL: DB_PASSWORD has a fallback default in demorag/src/main/resources/application.properties
+FAIL: spring.datasource.password must be exactly ${DB_PASSWORD} in demorag/src/main/resources/application.properties
+FAIL: former default database password present in document-streaming-ingestion-service/.env.example
+FAIL: DB_PASSWORD must be an empty placeholder in document-streaming-ingestion-service/.env.example
+FAIL: former default database password present in document-streaming-ingestion-service/docker-compose.yaml
+FAIL: POSTGRES_PASSWORD must use ${DB_PASSWORD:?...} in document-streaming-ingestion-service/docker-compose.yaml
+FAIL: former default database password present in document-streaming-ingestion-service/src/main/resources/application.properties
+FAIL: DB_PASSWORD has a fallback default in document-streaming-ingestion-service/src/main/resources/application.properties
+FAIL: spring.datasource.password must be exactly ${DB_PASSWORD} in document-streaming-ingestion-service/src/main/resources/application.properties
+static scan: 5 active configuration files checked
+FAIL: compose accepted a missing DB_PASSWORD
+FAIL: compose accepted an empty DB_PASSWORD
+compose: non-loopback port binding postgres: published=5432 host_ip=None
+FAIL: compose publishes a port beyond 127.0.0.1
+check-config-hardening: violations=13

@@ -1,0 +1,11 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Simulation of the CI job "Build and test (JDK 21, root reactor)" from an EMPTY Maven repository.
+Step 1 (network, JDK 21 container): ./mvnw -B -ntp clean verify -Dtest=DatabaseCredentialConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Step 2 (eclipse-temurin:21-jdk, --network none): ./mvnw -B -o -ntp clean verify
+openjdk version "21.0.13.1" 2026-11-17 LTS
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

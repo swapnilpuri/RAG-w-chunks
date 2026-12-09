@@ -1,0 +1,34 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Per-class Surefire results, final tree 9b779dfb49c0934774e7e884334b9d6a76554cd4, Linux JDK 21 run (01). A = accepted before M1.1-A (30 tests), N = new.
+
+== demorag
+  A   1  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.DemoragApplicationTests
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugControllerActivationTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsDefaultProfileTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsDevAndProdProfilesTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsDevAndProductionProfilesTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsDevAndTestProfilesTest
+  N   2  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsDevProfileTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsProdProfileTest
+  N   4  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.controller.DebugEndpointsTestProfileTest
+  N   3  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.isolation.DatabaseCredentialConfigurationTest
+  N   2  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.isolation.DotenvIsolationTest
+  N   5  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.isolation.HermeticContextIsolationTest
+  N   1  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.isolation.HermeticTestCoverageTest
+  N   3  tests  fail=0 err=0 skip=0  com.rag.learning.demorag.isolation.ProviderEgressIsolationTest
+  accepted=1 new=44 total=45
+
+== document-streaming-ingestion-service
+  A   1  tests  fail=0 err=0 skip=0  com.learning.rag.DocumentIngestionServiceApplicationTests
+  N   2  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.CamelFilePollingIsolationTest
+  N   1  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.CamelFilePollingPositiveControlTest
+  N   3  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.DatabaseCredentialConfigurationTest
+  N   2  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.DotenvIsolationTest
+  N   5  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.HermeticContextIsolationTest
+  N   1  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.HermeticTestCoverageTest
+  N   3  tests  fail=0 err=0 skip=0  com.learning.rag.isolation.ProviderEgressIsolationTest
+  A   2  tests  fail=0 err=0 skip=0  com.learning.rag.processor.DocumentProcessorTest
+  A  13  tests  fail=0 err=0 skip=0  com.learning.rag.processor.StreamingDocumentProcessorTest
+  A   8  tests  fail=0 err=0 skip=0  com.learning.rag.service.ChunkingServiceTest
+  A   5  tests  fail=0 err=0 skip=0  com.learning.rag.service.StreamingChunkingServiceTest
+  accepted=29 new=17 total=46

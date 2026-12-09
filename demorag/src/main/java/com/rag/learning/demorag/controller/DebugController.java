@@ -1,10 +1,11 @@
 package com.rag.learning.demorag.controller;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -13,15 +14,33 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Debug controller to test VectorStore functionality
+ * Debug controller to test VectorStore functionality.
+ *
+ * <p>SEC-002 (M1.1-A): development-only. The bean exists only when the {@code dev} profile is
+ * explicitly active and none of {@code test}, {@code prod} or {@code production} is active (fail
+ * closed for conflicting profiles). In every other configuration, including the default profile,
+ * {@code /api/debug/**} is not mapped and returns 404. When enabled, it refuses to start unless the
+ * HTTP listener is bound to a loopback address ({@code server.address}, set to 127.0.0.1 by
+ * {@code application-dev.properties}).
+ *
+ * <p>The class is still packaged in the application jar; it is excluded at runtime by bean/profile
+ * registration, not physically removed from the artifact.
  */
 @RestController
 @RequestMapping("/api/debug")
-@RequiredArgsConstructor
+@Profile(DebugController.ACTIVATION_PROFILES)
 @Slf4j
 public class DebugController {
 
+    /** Profile expression that enables the debug endpoints (fail closed). */
+    public static final String ACTIVATION_PROFILES = "dev & !test & !prod & !production";
+
     private final VectorStore vectorStore;
+
+    public DebugController(VectorStore vectorStore, Environment environment) {
+        DevDiagnosticsBoundary.requireLoopbackListener(environment.getProperty("server.address"));
+        this.vectorStore = vectorStore;
+    }
 
     /**
      * Test basic similarity search

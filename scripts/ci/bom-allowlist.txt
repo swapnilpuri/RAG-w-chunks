@@ -1,0 +1,15 @@
+# Known, tracked files that still start with a UTF-8 BOM (M1.1-A, DEF-001).
+# All are synthetic evaluation documents owned by DEF-020 (M1.2). They are not modified in M1.1-A.
+# check-no-bom.sh fails if an entry no longer has a BOM or no longer exists, so this list can only
+# shrink deliberately. It must be empty when DEF-020 is closed.
+synthetic-data/README.md
+synthetic-data/documents/app-a-payment-gateway.md
+synthetic-data/documents/app-b-customer-loyalty.md
+synthetic-data/documents/app-c-hr-onboarding.md
+synthetic-data/documents/architecture-decisions.md
+synthetic-data/documents/incident-reports.md
+synthetic-data/evaluation/eval-config.json
+synthetic-data/evaluation/expected-sources.json
+synthetic-data/evaluation/questions.jsonl
+synthetic-data/scripts/generate_documents.md
+synthetic-data/scripts/generate_questions.md

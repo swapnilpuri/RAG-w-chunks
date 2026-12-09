@@ -1,6 +1,8 @@
 # M1 Corrective Implementation Plan
 
-> **Status:** M0 deliverable. Plan **reconciled with the approved decisions** (HD-01, HD-02, HD-04, HD-07, HD-15 with modifications, ND-1..ND-3; [M0_HUMAN_REVIEW.md §4.1](M0_HUMAN_REVIEW.md)) in M0 baseline step 1, 2026-12-09. **M1 has not started and nothing here has been implemented.** M1.1 starts only on separate authorisation after the M0 closure gates ([M0_HUMAN_REVIEW.md §5](M0_HUMAN_REVIEW.md)). Changes are marked *Step 1*.
+> **Status update (2026-12-09):** the M0 closure gates are complete ([M0_HUMAN_REVIEW.md §4.3](M0_HUMAN_REVIEW.md)). The owner approved the M1.1 detailed implementation plan, executed as packages M1.1-A to M1.1-D; package M1.1-A (build, security and test isolation) is implemented for independent review, see [docs/milestones/M1.1](../M1.1/README.md). Nothing beyond M1.1-A has been implemented. Finding allocations in this plan are unchanged.
+>
+> *Original status:* M0 deliverable. Plan **reconciled with the approved decisions** (HD-01, HD-02, HD-04, HD-07, HD-15 with modifications, ND-1..ND-3; [M0_HUMAN_REVIEW.md §4.1](M0_HUMAN_REVIEW.md)) in M0 baseline step 1, 2026-12-09. **M1 has not started and nothing here has been implemented.** M1.1 starts only on separate authorisation after the M0 closure gates ([M0_HUMAN_REVIEW.md §5](M0_HUMAN_REVIEW.md)). Changes are marked *Step 1*.
 
 ## 1. Goal
 

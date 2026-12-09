@@ -7,9 +7,11 @@ services:
     environment:
       POSTGRES_DB: rag_db
       POSTGRES_USER: rag_user
-      POSTGRES_PASSWORD: rag_password
+      # Required, no default (M1.1-A, SEC-006a): set DB_PASSWORD in the environment or a local .env
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set to a non-empty value (see .env.example)}
     ports:
-      - "5432:5432"
+      # Published on the loopback interface only (M1.1-A, SEC-006a)
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql

@@ -2,7 +2,9 @@
 
 > **M0.1:** The consolidated decision table, with recommended approval wording and gating, is in [M0_RECONCILIATION_REPORT.md](M0_RECONCILIATION_REPORT.md) §3. The table below is the original M0 version.
 
-> **Status (2026-12-09):** M0 and M0.1 **conditionally accepted** (record in §4) and **conditionally closed**: §5 gates 1–4 are done. Not finally closed: that needs the owner's record under §5 gate 5. Nothing in M1 starts before separate authorisation.
+> **Status (2026-12-09, final):** M0/M0.1 **CONDITIONALLY_CLOSED**. All five §5 gates are done; the owner's final gate-5 acknowledgment is recorded in §4.3. The closure record (PR #11) was reviewed at `afe57f27da1dff6973e1779191afd16664064c5e` and merged as `1187851884546f312e4712574e4be4e9be4c3f6f`. The conditions carried forward (all 49 findings at their approved milestones, deferred decisions, limitations) stay open. **M1.1 starting baseline:** `main` @ `1187851`. *(Recorded in the M1.1-A documentation update, [docs/milestones/M1.1](../M1.1/README.md); no standalone M0 closure PR.)*
+>
+> *Previous status (superseded):* M0 and M0.1 **conditionally accepted** (record in §4) and **conditionally closed**: §5 gates 1–4 are done. Not finally closed: that needs the owner's record under §5 gate 5. Nothing in M1 starts before separate authorisation.
 >
 > *Original M0 status (superseded):* Awaiting human review. M0 is **not** accepted until a reviewer records a decision below. Nothing in M1 starts before approval.
 
@@ -83,7 +85,7 @@ M0 is **not** marked finally closed. Required, in order:
 2. Human-authorised merge of PR #9 (no automatic merge). **Done:** merged manually by the owner as `1d368d2`.
 3. Post-merge verification: record the merge SHA as the M1 baseline, and re-run the isolated JDK 21 reactor build on the merge commit. **Done (Claude-executed; awaits independent review):** baseline `1d368d2`, tree identical to the approved head; post-merge CI SUCCESS (demorag only); isolated JDK 21 `clean verify` PASS with demorag 1 + ingestion 29 = **30** tests, 0 failures, errors or skips. *The expectation originally written here (ingestion 19) predates DEF-012, which added 10 tests. The corrective handoff's "29 total" was a reporting error; see [M0_RECONCILIATION_REPORT.md §14.5](M0_RECONCILIATION_REPORT.md).*
 4. Documentation-only draft PR from the updated `main`, with the sanitised `docs/` and the reviewed evidence logs force-added. Then its review and human-authorised merge. **Done:** the owner accepted the post-merge verification and the 30-test reconciliation. PR [#10](https://github.com/swapnilpuri/RAG-w-chunks/pull/10) was reviewed **APPROVED_FOR_MANUAL_MERGE_WITH_LIMITATIONS** at head `a1e2876ca72a3e8bf20ff72a67d16f08f3de0845` (base `1d368d2`) and merged manually by the owner as `10da7e9dfb35a229c164835b7ad10b7ef6863729`. Post-merge verification: [M0_RECONCILIATION_REPORT.md §15](M0_RECONCILIATION_REPORT.md#15-documentation-merge-verification-and-conditional-closure).
-5. Human records final M0 closure here. **Open.** Gates 1–4 are complete, and M0/M0.1 are **conditionally closed** (§4.2). Only the owner's final closure record remains.
+5. Human records final M0 closure here. **Done:** the owner gave the final gate-5 acknowledgment after the closure record PR #11 was merged (record in §4.3). *Previously recorded state: "Open. Gates 1–4 are complete, and M0/M0.1 are conditionally closed (§4.2). Only the owner's final closure record remains."*
 
 ### 4.2 Owner decisions after the documentation review (2026-12-09)
 
@@ -96,3 +98,17 @@ M0 is **not** marked finally closed. Required, in order:
 | Not authorised | Automatic merges, application changes, database changes, deployment, M1 implementation. |
 
 M1.1 needs separate authorisation after these gates.
+
+### 4.3 Final closure acknowledgment (gate 5), 2026-12-09
+
+*Recorded in the authorised M1.1-A documentation update, as directed by the owner (no standalone M0 closure PR).*
+
+| Item | Record |
+|---|---|
+| Closure record PR | [#11](https://github.com/swapnilpuri/RAG-w-chunks/pull/11), reviewed head `afe57f27da1dff6973e1779191afd16664064c5e` (base `10da7e9`) |
+| Merge | `1187851884546f312e4712574e4be4e9be4c3f6f`, merged manually by the owner 2026-12-09T19:14:17Z |
+| Final verified tree | `8078198588237f6910ad5474fba4dbe7b2be06f4` (equal to the reviewed head's tree; outside `docs/` identical to the accepted implementation baseline `1d368d2`) |
+| Post-merge CI | [Run 48383476724](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48383476724) on `1187851` (push): SUCCESS (job "Build Demo RAG Service" only; TEST-004 limitation unchanged at that point) |
+| Owner decision | Final gate-5 acknowledgment given. M0/M0.1 status: **CONDITIONALLY_CLOSED**. |
+| Conditions carried forward | All 49 findings at their approved milestones; deferred HD decisions at their gates; the limitations in [M0_RECONCILIATION_REPORT.md §14.7](M0_RECONCILIATION_REPORT.md). |
+| M1.1 starting baseline | `main` @ `1187851884546f312e4712574e4be4e9be4c3f6f`, tree `8078198588237f6910ad5474fba4dbe7b2be06f4`. The M1.1 detailed plan was approved by the owner on 2026-12-09; M1.1-A is the first authorised package ([docs/milestones/M1.1](../M1.1/README.md)). |

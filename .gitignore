@@ -12,6 +12,10 @@ chat-ui/yarn-error.log*
 **/.mvn/
 **/mvnw
 **/mvnw.cmd
+# The root Maven wrapper is the authoritative build entry point and is tracked (M1.1-A, DEF-003)
+!/.mvn/
+!/mvnw
+!/mvnw.cmd
 **/*.iml
 **/*.iws
 **/*.ipr

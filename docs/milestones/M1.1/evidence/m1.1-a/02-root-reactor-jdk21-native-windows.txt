@@ -1,0 +1,51 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Source tree: 9b779dfb49c0934774e7e884334b9d6a76554cd4
+Host: Windows 11, native. JDK: portable Temurin 21.0.13.1+2 (Adoptium SHA-256 verified), JAVA_HOME set for one shell only; nothing installed.
+Command: .\mvnw.cmd -B -o clean verify   (Maven offline; no OS-level network denial on this host: the in-JVM egress guard applied)
+
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ demorag ---
+HERMETIC-EGRESS-DENIED host=debug-host.invalid
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.343 s -- in com.rag.learning.demorag.controller.DebugControllerActivationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.773 s -- in com.rag.learning.demorag.controller.DebugEndpointsDefaultProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.495 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndProdProfilesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.379 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndProductionProfilesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.338 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndTestProfilesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.431 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.313 s -- in com.rag.learning.demorag.controller.DebugEndpointsProdProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.299 s -- in com.rag.learning.demorag.controller.DebugEndpointsTestProfileTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.241 s -- in com.rag.learning.demorag.DemoragApplicationTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.rag.learning.demorag.isolation.DatabaseCredentialConfigurationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.rag.learning.demorag.isolation.DotenvIsolationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.rag.learning.demorag.isolation.HermeticContextIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.rag.learning.demorag.isolation.HermeticTestCoverageTest
+HERMETIC-EGRESS-DENIED host=generativelanguage.googleapis.com
+HERMETIC-EGRESS-DENIED host=hermetic-probe-67469967936200.invalid
+HERMETIC-EGRESS-DENIED host=aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=us-central1-aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=oauth2.googleapis.com
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.247 s -- in com.rag.learning.demorag.isolation.ProviderEgressIsolationTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ document-streaming-ingestion-service ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.661 s -- in com.learning.rag.DocumentIngestionServiceApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.791 s -- in com.learning.rag.isolation.CamelFilePollingIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.855 s -- in com.learning.rag.isolation.CamelFilePollingPositiveControlTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.learning.rag.isolation.DatabaseCredentialConfigurationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.learning.rag.isolation.DotenvIsolationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.learning.rag.isolation.HermeticContextIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.learning.rag.isolation.HermeticTestCoverageTest
+HERMETIC-EGRESS-DENIED host=generativelanguage.googleapis.com
+HERMETIC-EGRESS-DENIED host=hermetic-probe-67495119471500.invalid
+HERMETIC-EGRESS-DENIED host=aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=us-central1-aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=oauth2.googleapis.com
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.241 s -- in com.learning.rag.isolation.ProviderEgressIsolationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.learning.rag.processor.DocumentProcessorTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.394 s -- in com.learning.rag.processor.StreamingDocumentProcessorTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.learning.rag.service.ChunkingServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.learning.rag.service.StreamingChunkingServiceTest
+[INFO] Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
+[INFO] RAG Multi-Module Parent ............................ SUCCESS [  0.246 s]
+[INFO] demorag ............................................ SUCCESS [ 12.250 s]
+[INFO] document-streaming-ingestion-service ............... SUCCESS [ 25.426 s]
+[INFO] BUILD SUCCESS

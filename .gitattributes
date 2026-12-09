@@ -1,0 +1,5 @@
+# Line endings for files whose interpreters require them (M1.1-A). Deliberately narrow:
+# no `* text=auto`, so existing tracked files are not renormalised.
+/mvnw           text eol=lf
+/mvnw.cmd       text eol=crlf
+*.sh            text eol=lf

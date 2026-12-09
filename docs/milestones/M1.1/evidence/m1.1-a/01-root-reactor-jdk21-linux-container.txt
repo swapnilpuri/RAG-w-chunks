@@ -1,0 +1,62 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Source tree: 9b779dfb49c0934774e7e884334b9d6a76554cd4 (final M1.1-A source; evidence files added afterwards under docs/ only)
+Image: eclipse-temurin:21-jdk, --network none, Maven offline (-o), repository prepared beforehand (see 08)
+Command: ./mvnw -B -o -ntp clean verify   (+ post-build workspace check)
+
+-rwxrwxrwx
+openjdk version "21.0.13.1" 2026-11-17 LTS
+Apache Maven 3.9.12 (848fbb4bf2d427b72bdb2471c22fced7ebd9a7a1)
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ demorag ---
+HERMETIC-EGRESS-DENIED host=debug-host.invalid
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.605 s -- in com.rag.learning.demorag.controller.DebugControllerActivationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.005 s -- in com.rag.learning.demorag.controller.DebugEndpointsDefaultProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.020 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndProdProfilesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.945 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndProductionProfilesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.952 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevAndTestProfilesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.209 s -- in com.rag.learning.demorag.controller.DebugEndpointsDevProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.932 s -- in com.rag.learning.demorag.controller.DebugEndpointsProdProfileTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.887 s -- in com.rag.learning.demorag.controller.DebugEndpointsTestProfileTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.782 s -- in com.rag.learning.demorag.DemoragApplicationTests
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.rag.learning.demorag.isolation.DatabaseCredentialConfigurationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.070 s -- in com.rag.learning.demorag.isolation.DotenvIsolationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.095 s -- in com.rag.learning.demorag.isolation.HermeticContextIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in com.rag.learning.demorag.isolation.HermeticTestCoverageTest
+HERMETIC-EGRESS-DENIED host=generativelanguage.googleapis.com
+HERMETIC-EGRESS-DENIED host=hermetic-probe-1748950549420.invalid
+HERMETIC-EGRESS-DENIED host=aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=us-central1-aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=oauth2.googleapis.com
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.378 s -- in com.rag.learning.demorag.isolation.ProviderEgressIsolationTest
+[INFO] Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ document-streaming-ingestion-service ---
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.23 s -- in com.learning.rag.DocumentIngestionServiceApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.883 s -- in com.learning.rag.isolation.CamelFilePollingIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.057 s -- in com.learning.rag.isolation.CamelFilePollingPositiveControlTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.learning.rag.isolation.DatabaseCredentialConfigurationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.080 s -- in com.learning.rag.isolation.DotenvIsolationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.learning.rag.isolation.HermeticContextIsolationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.174 s -- in com.learning.rag.isolation.HermeticTestCoverageTest
+HERMETIC-EGRESS-DENIED host=generativelanguage.googleapis.com
+HERMETIC-EGRESS-DENIED host=hermetic-probe-1798368573249.invalid
+HERMETIC-EGRESS-DENIED host=aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=us-central1-aiplatform.googleapis.com
+HERMETIC-EGRESS-DENIED host=oauth2.googleapis.com
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.391 s -- in com.learning.rag.isolation.ProviderEgressIsolationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.learning.rag.processor.DocumentProcessorTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.806 s -- in com.learning.rag.processor.StreamingDocumentProcessorTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.learning.rag.service.ChunkingServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.learning.rag.service.StreamingChunkingServiceTest
+[INFO] Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
+[INFO] RAG Multi-Module Parent ............................ SUCCESS [  0.710 s]
+[INFO] demorag ............................................ SUCCESS [ 34.684 s]
+[INFO] document-streaming-ingestion-service ............... SUCCESS [ 51.567 s]
+[INFO] BUILD SUCCESS
+--- post-build workspace check (exit=0)
+test-work contents: [demorag/target/test-work:  document-streaming-ingestion-service/target/test-work: ]
+
+--- scripts/ci/check-test-evidence.py
+module                                        suites  tests  fail   err  skip
+demorag                                           14     45     0     0     0
+document-streaming-ingestion-service              12     46     0     0     0
+egress guard: 11 denied lookup(s), all from deliberate probes: True

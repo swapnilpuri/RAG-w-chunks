@@ -1,0 +1,15 @@
+package com.rag.learning.demorag.controller;
+
+import org.springframework.test.context.ActiveProfiles;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** SEC-002 / AC-M1.4-01: debug routes return 404 with the production profile. */
+@ActiveProfiles("prod")
+class DebugEndpointsProdProfileTest extends AbstractDebugEndpointsDisabledTest {
+
+    @Override
+    void assertActiveProfiles() {
+        assertThat(env.getActiveProfiles()).containsExactly("prod");
+    }
+}
