@@ -1,0 +1,20 @@
+# Repository-wide editor configuration (M1.1-A, DEF-001), see https://editorconfig.org
+# Source convention: UTF-8 *without* a byte-order mark (BOM). A leading BOM breaks javac
+# ("illegal character: '\ufeff'") and is rejected in CI by scripts/ci/check-no-bom.sh.
+# No global end_of_line rule: existing files are not renormalised. Line endings are fixed
+# only for files whose interpreters require them (see .gitattributes).
+# chat-ui/.editorconfig remains the authoritative configuration for the Angular project.
+root = true
+
+[*]
+charset = utf-8
+
+[*.{java,xml,properties,yml,yaml,sql,st}]
+indent_style = space
+insert_final_newline = true
+
+[{mvnw,*.sh}]
+end_of_line = lf
+
+[*.cmd]
+end_of_line = crlf
