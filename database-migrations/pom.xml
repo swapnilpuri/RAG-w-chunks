@@ -69,7 +69,8 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <executions>
                     <execution>
-                        <id>cli-jar</id>
+                        <!-- Same id as the parent's repackage execution, so the plain jar stays the main artifact. -->
+                        <id>repackage</id>
                         <goals>
                             <goal>repackage</goal>
                         </goals>

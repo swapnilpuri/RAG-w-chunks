@@ -179,31 +179,8 @@ class LegacyAdoptionIT {
         return Files.createTempDirectory(Path.of(System.getProperty("user.dir")), name);
     }
 
-    /** Catalog snapshot used to prove that a rejected database was left exactly as it was. */
     private static List<String> catalogSnapshot(Server server, String db) throws SQLException {
-        List<String> rows = new ArrayList<>();
-        try (Connection c = DisposablePostgres.admin(server, db); Statement s = c.createStatement()) {
-            for (String q : List.of(
-                    "SELECT 'rel ' || c.relname || ' ' || c.relkind::text || ' ' || pg_get_userbyid(c.relowner) FROM pg_class c "
-                            + "WHERE c.relnamespace = 'public'::regnamespace ORDER BY 1",
-                    "SELECT 'idx ' || pg_get_indexdef(indexrelid) FROM pg_index WHERE indrelid IN "
-                            + "('public.document_master'::regclass, 'public.document_chunks'::regclass) ORDER BY 1",
-                    "SELECT 'ext ' || extname || ' ' || extversion FROM pg_extension ORDER BY 1",
-                    "SELECT 'role ' || rolname FROM pg_roles WHERE rolname IN "
-                            + "('rag_schema_owner', 'rag_migrator', 'rag_ingest', 'rag_reader') ORDER BY 1",
-                    "SELECT 'db ' || datname || ' ' || pg_get_userbyid(datdba) || ' ' "
-                            + "|| coalesce(shobj_description(oid, 'pg_database'), '<no comment>') "
-                            + "FROM pg_database WHERE datname = current_database()",
-                    "SELECT 'nsp ' || nspname || ' ' || pg_get_userbyid(nspowner) || ' ' || coalesce(nspacl::text, '<default>') "
-                            + "FROM pg_namespace WHERE nspname = 'public'")) {
-                try (ResultSet rs = s.executeQuery(q)) {
-                    while (rs.next()) {
-                        rows.add(rs.getString(1));
-                    }
-                }
-            }
-        }
-        return rows;
+        return DisposablePostgres.catalogSnapshot(server, db);
     }
 
     /** Every stored vector must equal the generated one bit for bit (no truncation, padding or rounding). */

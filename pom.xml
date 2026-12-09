@@ -66,6 +66,10 @@
         <!-- Each module that owns database integration tests sets this to true, so its suite can never
              pass by running nothing. The aggregator itself has no tests. -->
         <rag.it.require-tests>false</rag.it.require-tests>
+        <!-- M1.1-B, HD-04: the services must never migrate. Each service sets this to false, which bans
+             Flyway from its compile and runtime classpath (test scope stays allowed for the disposable
+             database integration tests). -->
+        <rag.enforcer.skip-flyway-ban>true</rag.enforcer.skip-flyway-ban>
     </properties>
     
     <!-- Dependency Management -->
@@ -217,6 +221,27 @@
                                     <version>${rag.enforcer.maven.range}</version>
                                     <message>Maven 3.9.0 or newer is required. Use the root wrapper: ./mvnw (Linux/macOS) or .\mvnw.cmd (Windows).</message>
                                 </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>ban-flyway-in-services</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${rag.enforcer.skip-flyway-ban}</skip>
+                            <fail>true</fail>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>org.flywaydb:*:*:*:compile</exclude>
+                                        <exclude>org.flywaydb:*:*:*:runtime</exclude>
+                                    </excludes>
+                                    <message>The services never migrate the database (M1.1-B, HD-04): Flyway must not be on a service's compile or runtime classpath. Migrations run only through the database-migrations command line.</message>
+                                </bannedDependencies>
                             </rules>
                         </configuration>
                     </execution>

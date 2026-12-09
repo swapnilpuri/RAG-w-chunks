@@ -488,6 +488,9 @@ public final class SchemaConformanceChecker {
                         "no PUBLIC privileges", "PUBLIC privileges present"));
             }
             for (String runtime : List.of(SchemaContract.ROLE_INGEST, SchemaContract.ROLE_READER)) {
+                if (!exists("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '" + runtime + "')")) {
+                    continue; // reported as ROLE_MISSING
+                }
                 if (exists("SELECT has_database_privilege('" + runtime + "', current_database(), 'CREATE') "
                         + "OR has_database_privilege('" + runtime + "', current_database(), 'TEMPORARY') "
                         + "OR has_schema_privilege('" + runtime + "', 'public', 'CREATE')")) {
@@ -519,8 +522,16 @@ public final class SchemaConformanceChecker {
                 SchemaContract.ROLE_INGEST, Set.of("SELECT", "INSERT", "UPDATE", "DELETE"),
                 SchemaContract.ROLE_READER, Set.of("SELECT"));
         List<String> all = List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER");
+        // Absent roles and relations are reported elsewhere (ROLE_MISSING, TABLE_MISSING, HISTORY_MISSING);
+        // their privileges are not probed, so the report stays classified instead of failing on an error.
         for (String role : expected.keySet()) {
+            if (!exists("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '" + role + "')")) {
+                continue;
+            }
             for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+                if (!relationExists(table)) {
+                    continue;
+                }
                 for (String privilege : all) {
                     boolean has = exists("SELECT has_table_privilege('" + role + "', 'public." + table + "', '" + privilege + "')");
                     boolean want = expected.get(role).contains(privilege);
@@ -530,19 +541,24 @@ public final class SchemaConformanceChecker {
                     }
                 }
             }
-            for (String privilege : all) {
+            for (String privilege : relationExists(SchemaContract.HISTORY_TABLE) ? all : List.<String>of()) {
                 if (exists("SELECT has_table_privilege('" + role + "', 'public." + SchemaContract.HISTORY_TABLE + "', '" + privilege + "')")) {
                     found.add(new ConformanceIssue(Code.EXCESS_PRIVILEGE, "role " + role + " on " + SchemaContract.HISTORY_TABLE,
                             "no access (services read only " + SchemaContract.STATUS_VIEW + ")", privilege));
                 }
             }
-            if (!exists("SELECT has_table_privilege('" + role + "', 'public." + SchemaContract.STATUS_VIEW + "', 'SELECT')")) {
+            if (relationExists(SchemaContract.STATUS_VIEW)
+                    && !exists("SELECT has_table_privilege('" + role + "', 'public." + SchemaContract.STATUS_VIEW + "', 'SELECT')")) {
                 found.add(new ConformanceIssue(Code.PRIVILEGE_MISSING, "role " + role + " on " + SchemaContract.STATUS_VIEW, "SELECT", "not granted"));
             }
         }
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private boolean relationExists(String name) throws SQLException {
+        return exists("SELECT to_regclass('public." + name + "') IS NOT NULL");
+    }
 
     private void issue(Code code, String object, String expected, String actual) {
         issues.add(new ConformanceIssue(code, object, expected, actual));

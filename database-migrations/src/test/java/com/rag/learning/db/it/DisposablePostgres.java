@@ -12,7 +12,9 @@ import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -201,6 +203,52 @@ public final class DisposablePostgres {
 
     public static Set<String> createdDatabases() {
         return Set.copyOf(CREATED.keySet());
+    }
+
+    /**
+     * Catalog snapshot (relations and owners, index definitions, extensions, the four roles, database
+     * owner and marker, public schema ACL, migration history) used to prove that something changed no
+     * schema object. Read as the fixture administrator.
+     */
+    public static List<String> catalogSnapshot(Server server, String db) throws SQLException {
+        List<String> rows = new ArrayList<>();
+        try (Connection c = DisposablePostgres.admin(server, db); Statement s = c.createStatement()) {
+            for (String q : List.of(
+                    "SELECT 'rel ' || c.relname || ' ' || c.relkind::text || ' ' || pg_get_userbyid(c.relowner) FROM pg_class c "
+                            + "WHERE c.relnamespace = 'public'::regnamespace ORDER BY 1",
+                    "SELECT 'idx ' || pg_get_indexdef(i.indexrelid) || ' valid=' || i.indisvalid FROM pg_index i "
+                            + "JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relnamespace = 'public'::regnamespace ORDER BY 1",
+                    "SELECT 'ext ' || extname || ' ' || extversion FROM pg_extension ORDER BY 1",
+                    "SELECT 'role ' || rolname FROM pg_roles WHERE rolname IN "
+                            + "('rag_schema_owner', 'rag_migrator', 'rag_ingest', 'rag_reader') ORDER BY 1",
+                    "SELECT 'db ' || datname || ' ' || pg_get_userbyid(datdba) || ' ' "
+                            + "|| coalesce(shobj_description(oid, 'pg_database'), '<no comment>') "
+                            + "FROM pg_database WHERE datname = current_database()",
+                    "SELECT 'nsp ' || nspname || ' ' || pg_get_userbyid(nspowner) || ' ' || coalesce(nspacl::text, '<default>') "
+                            + "FROM pg_namespace WHERE nspname = 'public'",
+                    "SELECT 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) "
+                            + "|| ' ' || a.attnotnull FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid "
+                            + "WHERE c.relnamespace = 'public'::regnamespace AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1")) {
+                try (ResultSet rs = s.executeQuery(q)) {
+                    while (rs.next()) {
+                        rows.add(rs.getString(1));
+                    }
+                }
+            }
+            boolean history;
+            try (ResultSet rs = s.executeQuery("SELECT to_regclass('public.flyway_schema_history') IS NOT NULL")) {
+                rs.next();
+                history = rs.getBoolean(1);
+            }
+            if (history) {
+                try (ResultSet rs = s.executeQuery("SELECT 'history ' || string_agg(coalesce(version, '-') || ':' "
+                        + "|| success || ':' || checksum, ',' ORDER BY installed_rank) FROM public.flyway_schema_history")) {
+                    rs.next();
+                    rows.add(rs.getString(1));
+                }
+            }
+        }
+        return rows;
     }
 
     public static String resource(String path) throws IOException {

@@ -108,6 +108,15 @@ public final class RuntimeSchemaVerifier {
             return role;
         }
         for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+            try (PreparedStatement ps = connection.prepareStatement("SELECT to_regclass(?) IS NOT NULL")) {
+                ps.setString(1, "public." + table);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    if (!rs.getBoolean(1)) {
+                        continue; // already reported as TABLE_MISSING by the conformance check
+                    }
+                }
+            }
             for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE")) {
                 boolean has;
                 try (PreparedStatement ps = connection.prepareStatement(
