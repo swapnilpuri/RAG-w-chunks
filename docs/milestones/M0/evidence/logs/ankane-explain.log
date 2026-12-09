@@ -1,0 +1,22 @@
+                       QUERY PLAN                       
+--------------------------------------------------------
+ Limit
+   InitPlan 1 (returns $0)
+     ->  Limit
+           ->  Seq Scan on document_chunks
+   ->  Sort
+         Sort Key: ((dc.embedding <#> $0))
+         ->  Hash Join
+               Hash Cond: (dc.document_id = dm.id)
+               ->  Seq Scan on document_chunks dc
+                     Filter: (embedding IS NOT NULL)
+               ->  Hash
+                     ->  Seq Scan on document_master dm
+(12 rows)
+
+                                   QUERY PLAN                                    
+---------------------------------------------------------------------------------
+ Index Scan using document_chunks_document_id_chunk_index_key on document_chunks
+   Index Cond: ((document_id = 'x'::text) AND (chunk_index = 1))
+(2 rows)
+

@@ -1,0 +1,33 @@
+@startuml 04-existing-query-sequence
+title EXISTING — Query sequence (verified with mocked models in M0)
+actor User
+participant "RagController" as C
+participant "RagService /\nEnhancedRagService" as S
+participant "EmbeddingService" as E
+participant "ChunkRetrievalService" as R
+database "PostgreSQL" as DB
+participant "Gemini chat" as L
+User -> C : POST /api/rag/v1/ask {query, enhanced?}
+C -> S : ask(query)
+S -> E : embed(query)
+alt embedding or DB failure
+  S -> S : catch -> empty list (DEF-013)
+end
+S -> R : topK (enhanced: topK*2, threshold 0.3)
+R -> DB : ORDER BY embedding <#> :q LIMIT k
+R --> S : chunks, similarity = -distance
+opt enhanced
+  loop each hit (N+1 queries, PERF-002)
+    S -> DB : findChunkByIndex(N-1), (N+1)
+  end
+  S -> S : sort by doc/index, cut at 8000 chars\n(higher-ranked hits can be dropped, DEF-015)
+end
+alt no context (also after failures)
+  S -> L : extra call with raw query in instruction prompt (DEF-014)
+else context
+  S -> L : system-prompt-template.st + context (stray '$', DEF-018)
+end
+L --> S : answer
+S --> C : answer text -> Map{query, response,\nprocessingTimeMs, service} (no citations, DEF-019)
+C --> User : 200 (chat failure: 500 + exception text, SEC-009)
+@enduml

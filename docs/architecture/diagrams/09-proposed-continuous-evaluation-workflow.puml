@@ -1,0 +1,27 @@
+@startuml 09-proposed-continuous-evaluation-workflow
+title PROPOSED — Continuous evaluation workflow (M4.1 onward)
+|Developer|
+start
+:Open pull request;
+|CI|
+:Build + unit + integration tests\n(all modules, frontend, Flyway on disposable DB);
+:Deterministic retrieval eval on frozen dataset\n(cached/mocked model outputs, no paid calls);
+if (metrics within regression thresholds?) then (yes)
+  :Gate passes;
+else (no)
+  :Gate fails + report diff;
+  stop
+endif
+|Scheduler / manual|
+:Nightly or on-demand full evaluation\n(live models, within budget, HD-16);
+:Store run (dataset@v, strategy@v, models@v, metrics, cost);
+:Compare with promoted baseline;
+if (regression?) then (yes)
+  :Alert + block promotion;
+else (no)
+  :Mark candidate eligible for promotion;
+endif
+|Reviewer|
+:Human approval for promotion;
+stop
+@enduml

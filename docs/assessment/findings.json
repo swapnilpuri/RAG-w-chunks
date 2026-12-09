@@ -1,0 +1,753 @@
+[
+  {
+    "id": "DEF-001",
+    "severity": "Critical",
+    "title": "Uncommitted working-tree edits add a UTF-8 BOM to two Java sources; ingestion module no longer compiles",
+    "component": "document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`document-streaming-ingestion-service/src/main/java/com/learning/rag/config/EmbeddingConfig.java:1` and `document-streaming-ingestion-service/src/main/java/com/learning/rag/route/DocumentIngestionRoute.java:1` start with bytes EF BB BF (uncommitted change). `mvn clean test` at repo root: `illegal character: '\\ufeff'`. Committed HEAD cc3a174 builds. Evidence: `docs/milestones/M0/evidence/logs/mvn-root-clean-test-jdk25.log`, `docs/milestones/M0/evidence/logs/mvn-head-jdk25.log`.",
+    "reproduction": "With JDK 25: `mvn -B clean test` from repository root on the current working tree.",
+    "impact": "The current local state of the ingestion service cannot be built, tested or run. Any commit of the working tree as-is breaks the build.",
+    "remediation": "Remove the BOM (owner's change) and add `.editorconfig` (charset=utf-8, no BOM) plus a CI encoding check; set `project.build.sourceEncoding` explicitly.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "Corrective (baseline prerequisite, ND-1): the baseline merge commit contains no source file starting with a BOM and `mvn -B clean verify` passes from the repository root on JDK 21. Preventive (M1.1): `.editorconfig` (utf-8, no BOM), explicit `project.build.sourceEncoding`, and the M1.1 minimal CI rejects any source file starting with a BOM.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Treated as a baseline prerequisite (ND-1). Corrective part delivered by draft baseline PR #9 (commits `0d9a276`, `e817ac9`): only the leading 3-byte BOM removed from `EmbeddingConfig.java` and `DocumentIngestionRoute.java`; verified BOM-free at head `54813aa`; isolated JDK 21 reactor build passes (demorag 1, ingestion 19 tests). `origin/main` (`e13f165`) never contained the BOMs: the defect existed only in uncommitted working-tree edits. **Not closed:** the finding is counted once, in M1.1, and closed once, at M1.1 acceptance, after PR #9 is merged and the preventive controls exist. Original AC: `mvn -B clean verify` succeeds from repository root on the working tree; CI rejects source files starting with a BOM."
+      },
+      {
+        "ref": "M0 post-merge verification, 2026-12-09",
+        "note": "Corrective part merged: PR #9 merged as `1d368d2` (tree `b5eff11`, identical to the reviewed head `a7b9475`). Leading bytes of all 9 changed files at the merge commit checked: none starts with EF BB BF; `EmbeddingConfig.java` and `DocumentIngestionRoute.java` start with `package`. Isolated JDK 21 `mvn -B -o clean verify` on `git archive 1d368d2` passes (demorag 1, ingestion 29). The corrective AC part is met. **Still not closed:** the preventive part (`.editorconfig`, explicit `project.build.sourceEncoding`, BOM check in minimal CI) stays in M1.1, where the finding is counted and closed once."
+      }
+    ]
+  },
+  {
+    "id": "DEF-002",
+    "severity": "Critical",
+    "title": "Schema init fails: HNSW index on vector(3072) exceeds pgvector's 2000-dimension index limit",
+    "component": "document-streaming-ingestion-service/init.sql, docker-compose.yaml",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`document-streaming-ingestion-service/init.sql:34-36`. Disposable `ankane/pgvector:latest` (PostgreSQL 15.4, pgvector 0.5.1): `ERROR: column cannot have more than 2000 dimensions for hnsw index`; container exits (code 3) on first boot. After restart, tables exist but the HNSW index and `chunks_document_id_idx`/`document_master_filename_idx` are missing; retrieval plan is Seq Scan + Sort. pgvector 1.0.0 (pgvector/pgvector:pg17) rejects the same DDL for both HNSW and IVFFlat with hint `Use halfvec or binary quantization`. Evidence: `docs/milestones/M0/evidence/logs/ankane-init.log`, `ankane-after-restart.log`, `ankane-explain.log`, `c1-pgvector-pg17.log`.",
+    "reproduction": "`docker compose up -d` in the ingestion module on an empty volume; observe container exit; `docker start` it again and run `\\d document_chunks`.",
+    "impact": "First-run setup fails; after a restart the system runs silently without any ANN index (exact O(N) scan), contradicting README claims. Partial schema state differs between environments.",
+    "remediation": "Human decision C1 (see PROPOSED_TARGET_ARCHITECTURE §C1). Recommended: pinned pgvector >= 0.8 image, Flyway baseline, keep `vector(3072)` storage, add `halfvec(3072)` expression HNSW index for candidate retrieval with exact full-precision re-ranking; alternative: exact search only until corpus size justifies ANN.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "Fresh environment initializes with zero errors; `vector(3072)` full-precision storage retained; `halfvec(3072)` expression HNSW index present and used (EXPLAIN shows Index Scan for the ANN candidate query); candidate count, final top-K and `hnsw.ef_search` independently configurable with `ef_search` ≥ candidate count; exact full-precision cosine reranking of candidates; exact-search reference path retained and benchmarked: recall@k of ANN+rerank vs exact reported on generated vectors at several `ef_search`/candidate settings (real-corpus recall in M1.3 under HD-16); migration validated (additive, no table rewrite, documented rollback).",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "HD-01 APPROVED: preserve 3072-dim embeddings; halfvec HNSW approximate candidate retrieval with exact full-precision cosine reranking, configurable candidate count and ef_search, exact-search benchmarking and migration validation (M1.1). AC reworded from 'synthetic corpus' to generated vectors because real-corpus recall needs paid embedding calls (HD-16, not before M1.3). Original AC: Fresh environment initializes with zero errors; index present and used (EXPLAIN shows Index Scan for the ANN query form); exact-vs-ANN recall@10 reported on the synthetic corpus."
+      }
+    ]
+  },
+  {
+    "id": "ARCH-001",
+    "severity": "High",
+    "title": "Deprecated, unpinned database image and no schema migration tooling",
+    "component": "document-streaming-ingestion-service/docker-compose.yaml, init.sql",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`ankane/pgvector:latest` (image created 2023-10-11; PostgreSQL 15.4, pgvector 0.5.1); schema only via docker-entrypoint first-boot script; Hibernate `ddl-auto=none`; `demorag/compose.yaml` is empty; `pgsql_reference.txt` contains unguarded DELETE/TRUNCATE statements.",
+    "reproduction": "`docker image inspect ankane/pgvector:latest`.",
+    "impact": "Non-reproducible environments; no upgrade path for existing databases; easy accidental data loss.",
+    "remediation": "Pinned `pgvector/pgvector:<pg>-<ver>` image, Flyway migrations owned by one module, single root compose file, remove or fence destructive scripts.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "`docker compose up` from repo root yields a migrated schema; Flyway history table present; image pinned by version (and digest in CI).",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "HD-04 APPROVED: centralized, independently executable Flyway `database-migrations` module as the one authoritative schema owner; services validate only. Existing databases are adopted explicitly, only after validation (conformance check) and backup; no permanent `baselineOnMigrate`. Database adoption and legacy schema assessment are in M1.1. ND-3: the legacy volume and all its data and embeddings are preserved."
+      }
+    ]
+  },
+  {
+    "id": "DEF-003",
+    "severity": "High",
+    "title": "Java toolchain not enforced; build fails on JDK 27 despite README 'Java 21 or higher'",
+    "component": "root pom.xml, Readme.md",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "JDK 27: `Fatal error compiling: java.lang.ExceptionInInitializerError: com.sun.tools.javac.tree.EndPosTable` (Lombok). JDK 25 builds. No JDK 21 installed on the assessment host. No maven-enforcer rules. Evidence: `docs/milestones/M0/evidence/logs/mvn-head-jdk27.log`.",
+    "reproduction": "`mvn -B clean test` with JAVA_HOME pointing to JDK 27.",
+    "impact": "Non-reproducible builds across developer machines; documentation is inaccurate.",
+    "remediation": "Add maven-enforcer `requireJavaVersion` and `requireMavenVersion`; commit Maven wrapper consistently (currently gitignored yet tracked); document supported JDK range; decide JDK 21 vs 25 LTS.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "Maven Enforcer `requireJavaVersion` range `[21,22)`: a build on any other JDK fails fast with an enforcer message; the build on JDK 21 passes in the M1.1 minimal CI.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "HD-02 APPROVED: Java 21 is the supported build, test and runtime baseline. Permanent enforcement in M1.1 with Maven Enforcer range `[21,22)` (not `[21,26)` as proposed in M0.1). Original AC: Build on an unsupported JDK fails fast with an enforcer message; build on the supported JDK passes in CI."
+      }
+    ]
+  },
+  {
+    "id": "DEF-004",
+    "severity": "High",
+    "title": "Embedding dimension is defined in six places; committed entity declares vector(768) vs schema vector(3072)",
+    "component": "document-streaming-ingestion-service, demorag, synthetic-data",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "HEAD `document-streaming-ingestion-service/src/main/java/com/learning/rag/entity/DocumentChunk.java:39` = `vector(768)` (working tree changes it to 3072, uncommitted); `init.sql:21`; `embedding.dimension` in both `application.properties`; `spring.ai.vectorstore.pgvector.dimensions=3072` (`demorag/src/main/resources/application.properties:47`); `synthetic-data/evaluation/eval-config.json`. A dimension mismatch only logs a warning (`EmbeddingService.java:146-148`).",
+    "reproduction": "Compare values; `git show cc3a174:{ING_J}/entity/DocumentChunk.java`.",
+    "impact": "Silent drift between code and schema; wrong-dimension vectors are only warned about, then fail at insert/query time.",
+    "remediation": "Single embedding-profile definition (dimension, model, normalization, task type) persisted with each embedding; fail fast on mismatch at startup and at write time.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "One configuration source for dimension; startup check compares profile to column type; mismatched vector rejected with a classified error (unit + integration test).",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Severity and classification unchanged (High, VERIFIED_STATIC). Environmental evidence added: the preserved legacy volume `document-streaming-ingestion-service_postgres_data` (created 2026-02-19, PostgreSQL 15 / pgvector 0.5.1) predates the 768 → 3072 switch and probably holds `vector(768)`; not inspected (ND-3). The read-only legacy schema assessment is allocated to M1.1. Baseline PR #9 aligns the entity mapping to `vector(3072)` (partial)."
+      }
+    ]
+  },
+  {
+    "id": "DEF-005",
+    "severity": "High",
+    "title": "Streaming chunker drops the configured overlap whenever one read buffer yields several chunks",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/StreamingChunkingService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`StreamingChunkingService.java:36-67`: overlap is re-prepended only when the remaining buffer is < CHUNK_SIZE/2 (line 60); otherwise it is overwritten on the next iteration. Probe on 30k chars of unique text: 28 of 30 consecutive pairs have 0 overlap (in-memory ChunkingService: 0 of 37). Real synthetic file `incident-reports.md` ingested through the full route: stored chunk 0→1 overlap = 0. Existing tests do not assert overlap. Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log` (M0PROBE / storedOverlap lines).",
+    "reproduction": "Run `{EV}/harness/M0ChunkingProbeTest.java` (scratch-only) or ingest any document > 8 KB and compare consecutive chunks.",
+    "impact": "Answers spanning chunk boundaries lose context; Enhanced RAG's adjacent-chunk logic partly compensates but at extra cost; chunking comparisons in later milestones would be invalid.",
+    "remediation": "Rewrite the loop so every emitted chunk (except the first) begins with the configured overlap from the previous chunk; property-based tests for coverage and overlap invariants.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "For generated and real corpora: 100% of consecutive same-document pairs overlap by configured size ± boundary adjustment; reconstructed text (minus overlaps) equals normalized source; tests fail on current implementation."
+  },
+  {
+    "id": "DEF-008",
+    "severity": "High",
+    "title": "@Transactional self-invocation: per-chunk REQUIRES_NEW never applies; whole document runs in one long transaction",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/StreamingIngestionService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`processAndSaveChunk` (line 111) and `updateDocumentMetadata` (line 145) are called via `this` from `ingestDocumentStreaming` (lines 77, 94) so Spring proxies are bypassed. Runtime-consistent: a simulated embedding failure on a later chunk rolled back the document and all earlier chunks (harness `after-mid-failure`). `flush()` without `clear()` (line 139) keeps every chunk entity (3072-float vector) in the persistence context; a DB connection is held across all remote embedding calls.",
+    "reproduction": "Harness test `midDocumentEmbeddingFailure`; or enable `org.springframework.transaction` TRACE logging.",
+    "impact": "Memory claims in README not met for large documents; long-held DB connections/locks during slow provider calls; code comments are misleading. Outcome (all-or-nothing) is acceptable but accidental.",
+    "remediation": "Decide explicit ingestion semantics: staged ingestion (document status PENDING→READY), embed outside DB transactions in batches, short write transactions, entity manager clearing; or explicit all-or-nothing with compensating cleanup.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "Documented and tested transaction semantics; heap stays bounded (< configured limit) when ingesting a generated 50 MB text file with mocked embeddings; no transaction spans a provider call.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Evidence classification VERIFIED_STATIC → VERIFIED_RUNTIME (M0.1 §5.3): the M0 ingestion harness scenario `after-mid-failure` (`evidence/logs/m0-ingestion-harness.log`) shows the runtime behaviour. Original M0 classification: VERIFIED_STATIC."
+      }
+    ]
+  },
+  {
+    "id": "DEF-009",
+    "severity": "High",
+    "title": "Empty or whitespace-only documents are recorded as successful ingestions with zero chunks and archived",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/StreamingIngestionService.java, route",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Harness `emptyFile`: `empty.txt` (3 spaces) → `document_master` row with total_chunks=0, file moved to archive. The non-streaming `IngestionService` rejects empty content (line 47-49) but is unused. Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log` (after-empty).",
+    "reproduction": "Drop a whitespace-only .txt into the input folder.",
+    "impact": "Silent data-quality failures (e.g. scanned PDFs without text) look successful; filename is then permanently blocked by the uniqueness rule.",
+    "remediation": "Reject documents with no extractable text with an explicit status and reason; route to failure.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "Empty and image-only inputs end in FAILED status with reason `NO_EXTRACTABLE_TEXT`; no document row in READY state."
+  },
+  {
+    "id": "DEF-010",
+    "severity": "High",
+    "title": "Filename is the document identity: no content hash, no update/version path, collisions across folders",
+    "component": "document-streaming-ingestion-service/init.sql, StreamingIngestionService",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`UNIQUE(filename)` (`init.sql:12`), `existsByFilename` check (`StreamingIngestionService.java:43`). Harness `duplicateFilenameIsRejected`: a changed file with an existing name went to failure; DB unchanged; no hash stored. Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log`.",
+    "reproduction": "Ingest `a.md`, edit it, ingest again.",
+    "impact": "Corrected documents cannot be re-ingested without manual DB deletion; identical content under different names is duplicated.",
+    "remediation": "M1.2: store SHA-256 content hash, explicit duplicate policy (skip identical, reject or replace changed) with audit; M6.1: full versioning.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "Identical content (any filename) is detected via hash; changed content with same name follows the configured policy; covered by integration tests."
+  },
+  {
+    "id": "DEF-013",
+    "severity": "High",
+    "title": "Technical failures are reported as 'no relevant information' (error masking)",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/RagService.java, EnhancedRagService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`RagService.retrieveRelevantChunks` and `EnhancedRagService.retrieveRelevantChunks` catch all exceptions and return an empty list (`RagService.java:136-139`, `EnhancedRagService.java:120-123`). Harness: embedding-provider failure and database failure produce a prompt byte-identical to the genuine no-evidence prompt; `POST /api/rag/v1/ask` returns HTTP 200. Evidence: `docs/milestones/M0/evidence/logs/m0-retrieval-harness.log` (errorClassification, httpContracts).",
+    "reproduction": "Harness `errorClassification`; or stop PostgreSQL and call `/api/rag/v1/ask`.",
+    "impact": "Outages appear as unanswerable questions; monitoring, evaluation (abstention accuracy) and user trust are corrupted.",
+    "remediation": "Typed error taxonomy (NO_EVIDENCE, EMBEDDING_PROVIDER_ERROR, GENERATION_PROVIDER_ERROR, DATABASE_UNAVAILABLE, TIMEOUT, INVALID_CONFIGURATION, INVALID_QUERY, UNAUTHORIZED) mapped to HTTP status and a stable error code; only NO_EVIDENCE yields an abstention answer.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Each failure class produces its documented HTTP status and error code in controller tests; abstention responses only for NO_EVIDENCE."
+  },
+  {
+    "id": "DEF-014",
+    "severity": "High",
+    "title": "No-evidence and error paths make an extra paid LLM call and embed the raw user query into an instruction prompt",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/RagService.java, EnhancedRagService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`generateNoContextResponse` / `generateErrorResponse` (`RagService.java:185-211`, `EnhancedRagService.java:267-284`) send an apology text containing the user query (and exception message) to Gemini as a user message without the system prompt. Harness: 4 failed/no-evidence requests → 4 LLM calls. Evidence: `docs/milestones/M0/evidence/logs/m0-retrieval-harness.log`.",
+    "reproduction": "Harness `errorClassification` (counts LLM calls).",
+    "impact": "Cost for zero-value calls, non-deterministic abstention text (untestable), prompt-injection surface, exception details forwarded to a third party.",
+    "remediation": "Return a deterministic, templated abstention/error payload without calling the LLM.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Zero LLM calls for NO_EVIDENCE and technical-error paths (verified with a mocked chat model); deterministic abstention text."
+  },
+  {
+    "id": "DEF-015",
+    "severity": "High",
+    "title": "Enhanced RAG context assembly lets adjacent chunks displace higher-ranked evidence",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/EnhancedRagService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`buildOptimalContext` (lines 185-248) orders documents by best similarity, then chunks by index; adjacent chunks (similarity 0) of the first document precede matched chunks of other documents and consume the 8000-char budget. Harness (3 matched chunks with similarity ≈0.57 in 3 documents): prompt contained A0, A1, A2, B3 — matched chunks B4 and C2 were dropped. Evidence: `docs/milestones/M0/evidence/logs/m0-retrieval-harness.log`.",
+    "reproduction": "Harness `basicVsEnhancedContext`.",
+    "impact": "Enhanced mode can answer worse than Basic mode on multi-document questions; budget is measured in characters, not tokens.",
+    "remediation": "Budget by tokens; admit matched chunks first in rank order, then adjacent chunks while budget remains; render in reading order afterwards; configurable adjacency window.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "All top-K matched chunks that individually fit the budget are present in the context before any adjacent chunk (unit test with the harness scenario)."
+  },
+  {
+    "id": "SEC-001",
+    "severity": "High",
+    "title": "No authentication, authorization or rate limiting on any endpoint (cost-abuse exposure)",
+    "component": "demorag",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "No Spring Security dependency; all `/api/**` endpoints answered without credentials in the harness; each request can trigger paid embedding + generation calls.",
+    "reproduction": "Harness `httpContracts`.",
+    "impact": "Anyone who can reach port 8081 can consume provider quota and read all document content via answers.",
+    "remediation": "M1.4: bind to localhost by default, optional static API key, request rate limiting and per-request token caps; M3.2: OIDC (Keycloak) with KB-scoped authorization.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Unauthenticated request to `/api/rag/**` returns 401 when security is enabled (default in non-dev profiles); rate limit returns 429."
+  },
+  {
+    "id": "SEC-002",
+    "severity": "High",
+    "title": "Unauthenticated debug endpoints expose internals, document content and a write path",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/controller/DebugController.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`GET /api/debug/config` returned 200 with vector-store class names (harness). `GET /api/debug/search` returns 200-char content previews and metadata and triggers provider embedding calls; `POST /api/debug/add-test-document` writes through Spring AI PgVectorStore into `document_chunks` (static; likely fails on id/NOT NULL constraints and still incurs an embedding call). Error responses include `e.toString()` (line 72).",
+    "reproduction": "`curl http://localhost:8081/api/debug/config`.",
+    "impact": "Information disclosure; unauthenticated writes; cost abuse.",
+    "remediation": "Remove DebugController or restrict to a `dev` profile bound to localhost.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "With default profile, `/api/debug/**` returns 404; controller absent from production artifact.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Milestone M1.4 → M1.1. Security correction moved to M1.1 (M-1): unauthenticated write path into `document_chunks` bypasses the single schema owner (HD-04); profile-gate with `@Profile(\"dev\")`. AC-M1.4-01 moves with it."
+      }
+    ]
+  },
+  {
+    "id": "SEC-004",
+    "severity": "High",
+    "title": "Known-vulnerable dependencies (Java and npm); milestone Spring AI in use",
+    "component": "all modules",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "OSV query of 269 resolved runtime artifacts: 26 with published advisories, incl. tomcat-embed-core 10.1.46 (20), spring-webmvc 6.2.11 (13), jackson-databind 2.19.2 (12), spring-ai-* 1.1.0-M3 (milestone), commons-compress 1.24.0, poi-ooxml 5.2.5, camel-support 4.2.0, postgresql 42.7.7, logback-core 1.5.18. `npm audit`: 57 (4 critical, 36 high, 16 moderate, 1 low) incl. @angular/core 20.3.6 (high). Applicability not triaged in M0. Evidence: `docs/milestones/M0/evidence/logs/osv-java.txt`, `npm-audit.json`.",
+    "reproduction": "Re-run `{EV}/scripts/osv.py`; `npm audit` in chat-ui.",
+    "impact": "Exposure to known CVEs; milestone library has no long-term support.",
+    "remediation": "Upgrade Spring Boot patch line, Spring AI GA, Camel 4.x LTS, POI/commons-compress, Angular patch; add Dependabot/OSV-Scanner + OWASP dependency-check gate.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "No Critical/High advisories applicable to runtime dependencies (triaged report); CI fails on new High+ advisories.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Split (primary milestone unchanged, M1.4): SEC-004a Spring Boot 3.5.x patch + Spring AI GA at the beginning of M1.3, subject to risk-based earlier remediation if a triaged advisory is exploitable in this system; SEC-004b remaining upgrades and the scan gate in M1.4. Upgrade choices remain HD-08 (deferred, before M1.3)."
+      }
+    ]
+  },
+  {
+    "id": "TEST-001",
+    "severity": "Medium",
+    "title": "Angular unit tests fail (2/2)",
+    "component": "chat-ui",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`ng test --watch=false --browsers=ChromeHeadless`: `NG0201: No provider found for _HttpClient`; title assertion expects 'Hello, chat-ui' but template renders 'Chat Interface' (`chat-ui/src/app/app.spec.ts:21`). Evidence: `docs/milestones/M0/evidence/logs/ng-test.log`.",
+    "reproduction": "As above in a scratch copy.",
+    "impact": "No working frontend regression safety net.",
+    "remediation": "Provide HttpClient testing providers; update assertions; add service tests with HttpTestingController.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "`ng test` passes headless in CI.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Severity reclassified High → Medium (approved via HD-15; M0.1 §5.3): two test-setup failures (missing HttpClient testing provider, stale title assertion), no product defect. Original M0 severity: High."
+      }
+    ]
+  },
+  {
+    "id": "TEST-002",
+    "severity": "High",
+    "title": "Backend test coverage is minimal and one overlap test is tautological",
+    "component": "demorag, document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "demorag: only `contextLoads`. Ingestion: `ChunkingServiceTest.chunkText_consecutiveChunksOverlap` asserts `contains(...) || chunks.get(1).length() > 0` (lines 79-81) — always true; `StreamingChunkingServiceTest` never checks overlap (missed DEF-005); no DB integration tests; no controller tests.",
+    "reproduction": "Static.",
+    "impact": "Defects DEF-005/013/015 shipped undetected.",
+    "remediation": "Unit tests for context builders, error mapping, chunk invariants (property-based); Testcontainers integration tests for schema, ingestion and retrieval; controller contract tests.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "Each M1 finding has at least one failing-before/passing-after test; JaCoCo line coverage reported (target set in M2)."
+  },
+  {
+    "id": "TEST-004",
+    "severity": "High",
+    "title": "CI builds only demorag, only for main; no frontend, ingestion, DB, security or evaluation gates",
+    "component": ".github/workflows/maven.yml",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "Single job `build-demorag` runs `mvn -B package` in `./demorag` on push/PR to main; dependency-graph submission is the only security step; current branch `cleanup/blog-prep` not covered.",
+    "reproduction": "Static.",
+    "impact": "Ingestion module, Angular app and schema can break unnoticed.",
+    "remediation": "Matrix CI: root reactor `verify`, Angular build+test, Testcontainers schema/integration, OSV/dependency-check, secret scan, BOM/encoding check; evaluation smoke from M4.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "CI runs all modules and the frontend on every PR; failing any gate blocks merge.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Split (primary milestone unchanged, M1.4): TEST-004a minimal CI in M1.1 (root reactor build and tests on JDK 21 for every PR and branch, BOM check, no secrets, no egress); TEST-004b full CI matrix in M1.4. Current coverage reconfirmed 2026-12-09: the only workflow builds `demorag` only (PR #9 check 'Build Demo RAG Service')."
+      },
+      {
+        "ref": "M0 post-merge verification, 2026-12-09",
+        "note": "Post-merge: GitHub Actions run 48374075266 on `main` @ `1d368d2` (push) succeeded, but it ran only the `build-demorag` job (`mvn -B package` in `demorag/`). The ingestion module, including the DEF-012 tests, still has **no GitHub CI coverage**; it was verified only by the isolated local JDK 21 reactor run. Allocation unchanged (TEST-004a M1.1, TEST-004b M1.4)."
+      }
+    ]
+  },
+  {
+    "id": "ARCH-003",
+    "severity": "Medium",
+    "title": "Duplicated embedding stacks across and within modules",
+    "component": "demorag, document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "Copy-pasted `EmbeddingService`/`EmbeddingConfig` in both modules; demorag additionally auto-configures Spring AI GoogleGenAI embedding + PgVectorStore used only by DebugController; queries and documents use different code paths and no task type (RETRIEVAL_QUERY vs RETRIEVAL_DOCUMENT).",
+    "reproduction": "Static.",
+    "impact": "Query/document embedding drift; double maintenance.",
+    "remediation": "Shared `rag-core` library (embedding profile, provider adapter, normalization) in M2/M7.",
+    "milestone": "M2",
+    "acceptance_criteria": "One embedding implementation used by ingestion and query paths (architecture test)."
+  },
+  {
+    "id": "ARCH-004",
+    "severity": "Medium",
+    "title": "No operational observability",
+    "component": "demorag, document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "No actuator (`/actuator/health` → 404 in harness); `/api/rag/v1/health` returns static UP without checking DB or provider; ingestion service has no HTTP health; no metrics or tracing; only `processingTimeMs`.",
+    "reproduction": "Harness `httpContracts`.",
+    "impact": "Cannot measure latency percentiles, error rates or cost; outages invisible.",
+    "remediation": "M3: Actuator health (DB, provider config), Micrometer metrics, OpenTelemetry traces, structured logs with correlation id.",
+    "milestone": "M3.1",
+    "acceptance_criteria": "Health reflects DB outage (DOWN within 10 s); P50/P95/P99 latency and error-rate metrics exported.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Milestone M3 → M3.1. Umbrella M3 is split; full observability allocated to M3.1. A mandatory minimum slice ARCH-004a (actuator liveness/readiness with DB check, basic request count, error and latency metrics) is delivered in M1.4 (approved roadmap modification)."
+      }
+    ]
+  },
+  {
+    "id": "DEF-006",
+    "severity": "Medium",
+    "title": "Streaming chunker can emit a trailing chunk containing only overlap (duplicate) content",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/StreamingChunkingService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "When the final in-loop chunk exhausts the buffer, lines 60-65 set buffer = overlap + '' and lines 71-77 emit it as a final chunk. Probe: 4000-character text without whitespace → 5 chunks, last chunk 200 chars = tail of chunk 4. Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log` (streaming/cjk-no-whitespace).",
+    "reproduction": "Stream a text whose length is an exact multiple of 1000 with no sentence boundaries.",
+    "impact": "Duplicate embeddings (cost), duplicate retrieval hits, skewed evaluation metrics.",
+    "remediation": "Track whether any new (non-overlap) content was appended before emitting the final chunk.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "No emitted chunk is a substring of its predecessor in property-based tests."
+  },
+  {
+    "id": "DEF-007",
+    "severity": "Medium",
+    "title": "Character-based boundaries: hard cuts for scripts without whitespace, 100-char lookback, possible surrogate split, token estimate len/4",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/StreamingChunkingService.java, ChunkingService.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`findChunkBoundary` (lines 87-120) falls back to an exact char position; CJK probe shows cuts at exactly 1000 chars. A fallback cut at an odd UTF-16 index can split a surrogate pair (not reproduced in M0 probe). `estimateTokenCount` = length/4 (line 125-127) is stored as `token_count`.",
+    "reproduction": "Stream emoji-dense text with an odd prefix length; inspect chunk boundaries.",
+    "impact": "Corrupted characters in rare cases; token counts unsuitable for token budgeting or cost accounting.",
+    "remediation": "Use `BreakIterator`/ICU sentence and grapheme boundaries; tokenizer-aware sizing (M6.2).",
+    "milestone": "M1.2",
+    "acceptance_criteria": "No chunk starts with a low surrogate or ends with a high surrogate in fuzz tests (10k random Unicode inputs)."
+  },
+  {
+    "id": "DEF-011",
+    "severity": "Medium",
+    "title": "Every processed file leaves an extra copy in input/inprogress/.camel; delete-from-input logic targets the wrong path",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/route/DocumentIngestionRoute.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`preMove=inprogress` + default `noop=false` → Camel moves the consumed file to `inprogress/.camel` after the exchange; success/error handlers (lines 60-67, 75-82) try to delete `input/<name>`, which no longer exists. Harness shows a `.camel` copy for every file; the pre-existing local folder holds 29 such copies. Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log`.",
+    "reproduction": "Ingest any file and list `input/inprogress/.camel`.",
+    "impact": "Unbounded disk growth and untracked duplicate copies of potentially sensitive documents.",
+    "remediation": "Use Camel `move`/`moveFailed` options instead of manual copies, or `delete=true` after archiving; remove dead delete code.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "After ingesting N files, exactly N files exist in archive/failure and none remain under input/ (integration test)."
+  },
+  {
+    "id": "DEF-012",
+    "severity": "Medium",
+    "title": "Ingestion failure handling lacks reason capture, retry policy and reprocessing path",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/route/DocumentIngestionRoute.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`onException(Exception.class).handled(true)` (lines 26-29) only logs and copies to failure; no DB status, no reason, no redelivery policy; linear provider retry exists inside EmbeddingService (lines 58-85). Harness: corrupt PDF and mid-document failures produce only a file in `failure/`.",
+    "reproduction": "Harness tests `corruptPdf`, `midDocumentEmbeddingFailure`.",
+    "impact": "Operators cannot tell why a document failed or safely retry it.",
+    "remediation": "Persist ingestion job records (status, error class, message, attempt count); classify retryable vs permanent errors; retry endpoint/command.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "Each failed file has a job record with error classification; a retryable failure can be re-run idempotently.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Baseline PR #9 obligation: `StreamingDocumentProcessor.getDocxReader` no longer uses try-with-resources, so a corrupt DOCX that makes `new XWPFDocument(fis)` (or text extraction) throw leaks the `FileInputStream`; `main` closed it in that path (minor failure-path regression; same pattern already in `getXlsxReader`). Corrective obligation in M1.2: close parser input streams on constructor or extraction failure (test with a corrupt DOCX and XLSX)."
+      },
+      {
+        "ref": "M0 post-merge verification, 2026-12-09",
+        "note": "DOCX part of the PR #9 obligation corrected before merge (independent review CHANGES_REQUIRED → commit `a7b9475`, merged in `1d368d2`): `getDocxReader` now closes the `FileInputStream`, `XWPFDocument` and extractor on constructor, extraction or cleanup failure, preserves the original exception (cleanup failures suppressed), and `DocxStreamReader.close()` closes all three even if one close fails. Ten DOCX regression tests in `StreamingDocumentProcessorTest` (13 tests in total) all executed and passed in the post-merge isolated JDK 21 run (Surefire XML). Tests build DOCX fixtures with `java.util.zip` (see ARCH-002 post-merge note). Verified in a Linux container only; Windows file-handle release (the original motivation) was not verified natively on Windows. **Remaining in M1.2 (unchanged):** the same failure-path leak in `getXlsxReader` (XLSX resource management, test with a corrupt XLSX), and this finding's original scope (job records, error classification, retry). Not closed."
+      }
+    ]
+  },
+  {
+    "id": "DEF-016",
+    "severity": "Medium",
+    "title": "Basic RAG has no context budget and non-deterministic document order",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/RagService.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`buildContextFromChunks` (lines 146-180) groups with `Collectors.groupingBy` (HashMap, unordered) and appends every chunk without a length limit.",
+    "reproduction": "Static; order depends on HashMap iteration of document ids.",
+    "impact": "Prompt size grows with top-K and chunk size (cost/latency, context-window errors); ordering not reproducible across runs/JVMs, harming evaluation stability.",
+    "remediation": "Shared, deterministic context builder with token budget used by both strategies (keeping Basic semantics otherwise).",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Identical inputs produce byte-identical prompts across runs; prompt token count never exceeds the configured budget."
+  },
+  {
+    "id": "DEF-017",
+    "severity": "Medium",
+    "title": "Similarity semantics assume unit-normalized vectors; threshold 0.3 is uncalibrated and paths differ",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/ChunkResult.java, ChunkRetrievalService.java, DebugController.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`similarity = -(embedding <#> q)` = dot product (`ChunkResult.java:36-38`), equal to cosine only for unit vectors. No normalization or norm check anywhere; Gemini embeddings at reduced output dimensions are documented by the provider as not normalized. Disposable DB with synthetic unit vectors: self-match similarity 1.0000, unrelated ≈0.02. Threshold 0.3 (`demorag/src/main/resources/application.properties:55`) vs 0.5 in `DebugController.java:53` (Spring AI path). Calibration on real Gemini embeddings is BLOCKED (no paid-call authorization).",
+    "reproduction": "Harness `similarityScores`.",
+    "impact": "Thresholds are not comparable across embedding profiles; a profile change can silently filter everything or nothing.",
+    "remediation": "Normalize (or verify norm) at write and query time; store profile; calibrate thresholds per profile from evaluation data; prefer rank-based cut-offs until calibrated.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Vectors stored and queried are unit-norm within 1e-3 (tested); threshold documented per embedding profile with calibration evidence (M3)."
+  },
+  {
+    "id": "DEF-019",
+    "severity": "Medium",
+    "title": "API contract gaps: untyped maps, no citations/scores, hard-coded feature flags, silent default query",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/controller/RagController.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "Responses are `Map<String,Object>` (lines 35-153); no sources, chunk ids or scores returned; `features` always true (lines 88-92) regardless of `fetch-adjacent-chunks`; GET endpoints default `query` to 'What is RAG?' (lines 36, 69) so a missing parameter triggers a paid call; POST `enhanced` is a string; no OpenAPI.",
+    "reproduction": "Static; `GET /api/rag/v1/ask` without parameters.",
+    "impact": "Clients cannot show evidence; evaluation of citations impossible; contract evolution risky.",
+    "remediation": "Typed DTOs + OpenAPI; additive v1 fields (sources[], retrievalMode, errorCode) keeping existing fields; reject missing query with 400.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Existing fields unchanged (contract test against recorded v1 responses); new optional fields documented in OpenAPI; missing query → 400."
+  },
+  {
+    "id": "DEF-022",
+    "severity": "Medium",
+    "title": "Chat UI gaps: basic mode only, no sources, no conversation context, hard-coded API URL, weak a11y",
+    "component": "chat-ui",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`chat-ui/src/app/services/chat.ts:37` always POSTs `{query}` (Enhanced mode unreachable); no source display; history not sent; `environment.prod.ts` not wired via fileReplacements and both point to `http://localhost:8081`; `@for ... track message.timestamp` (`app.html:16`) may collide; no `aria-live` region for new messages; production build succeeds (`ng-build.log`).",
+    "reproduction": "Static; build in scratch copy.",
+    "impact": "Existing backend capabilities not reachable from UI; accessibility issues.",
+    "remediation": "Preserve current UI; add mode selector and sources panel in M3; fix environment wiring and track key in M1.4.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Production build uses environment.prod; message list uses a unique id; axe-core scan has no critical violations."
+  },
+  {
+    "id": "DOC-001",
+    "severity": "Medium",
+    "title": "README and module docs contain claims contradicted by verification",
+    "component": "Readme.md, module ReadMe, MAVEN_STRUCTURE.md",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "'Java 21 or higher' (fails on 27); HNSW index presented as working (fails); 'context-load tests for both services' implies DB verification (they pass without DB); streaming/memory claims (DEF-008/PERF-003); eval record example schema mismatch; sample API queries reference Spark/Kafka content.",
+    "reproduction": "Compare README to evidence logs.",
+    "impact": "Misleading for users and blog readers.",
+    "remediation": "Update docs after M1 fixes; generate API docs from OpenAPI.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Every setup command in README executed successfully in CI or a documented smoke script."
+  },
+  {
+    "id": "PERF-001",
+    "severity": "Medium",
+    "title": "One sequential provider call per chunk; batch-size setting does not batch",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/service/EmbeddingService.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`generateEmbeddings` (lines 174-192) loops calling `generateEmbedding` per text; streaming ingestion calls it per chunk; no `batchEmbedContents`; no 429-aware backoff (linear `retryDelayMs * retries`).",
+    "reproduction": "Static.",
+    "impact": "Ingestion throughput bounded by round-trip latency; quota exhaustion on large corpora.",
+    "remediation": "Provider batch API, bounded concurrency, rate limiting, exponential backoff with jitter honoring Retry-After.",
+    "milestone": "M7",
+    "acceptance_criteria": "Ingestion throughput (chunks/s) improves by a measured factor with batch size N on the benchmark corpus; 429 responses back off per Retry-After."
+  },
+  {
+    "id": "PERF-002",
+    "severity": "Medium",
+    "title": "Adjacent-chunk enrichment is an N+1 query pattern",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/EnhancedRagService.java, ChunkRetrievalService.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`enrichWithAdjacentChunks` (lines 129-166) issues one `findChunkByIndex` query per neighbour; harness: 3 hits → 5 extra round trips. `findChunkByIndex` swallows all exceptions (ChunkRetrievalService.java:99-102).",
+    "reproduction": "Harness `basicVsEnhancedContext` (findChunkByIndexCalls).",
+    "impact": "Latency grows linearly with top-K; DB errors during enrichment are silently ignored.",
+    "remediation": "Single batched query `WHERE (document_id, chunk_index) IN (...)` or window query; propagate DB errors.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Enrichment uses exactly one query per request (verified by spy/statement count); DB errors propagate as DATABASE_UNAVAILABLE."
+  },
+  {
+    "id": "PERF-003",
+    "severity": "Medium",
+    "title": "'Streaming' readers materialize whole documents for DOCX/XLSX; PDFBox loads full PDF",
+    "component": "document-streaming-ingestion-service/src/main/java/com/learning/rag/processor/StreamingDocumentProcessor.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`DocxStreamReader` wraps `extractor.getText()` in a StringReader (line 144); `XlsxStreamReader` builds the full text (lines 169-210) using the DOM `XSSFWorkbook`; `Loader.loadPDF(file)` (line 63). README acknowledges partially.",
+    "reproduction": "Static; measure heap with a large XLSX.",
+    "impact": "Large spreadsheets/documents can exhaust heap despite streaming chunking.",
+    "remediation": "SAX-based XLSX (`XSSFReader`), per-paragraph DOCX iteration, PDF memory settings (`MemoryUsageSetting`); size limits.",
+    "milestone": "M6.3",
+    "acceptance_criteria": "Peak heap below a documented bound for a 100k-row XLSX benchmark."
+  },
+  {
+    "id": "PERF-004",
+    "severity": "Medium",
+    "title": "Blocking LLM calls without timeouts or circuit breaking; no streaming to clients",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/service/*RagService.java",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`chatModel.stream(prompt)...reduce(...).block()` (RagService.java:85-88; EnhancedRagService.java:261-264) without timeout; request thread blocked for the full generation; no resilience4j.",
+    "reproduction": "Static.",
+    "impact": "Thread exhaustion under slow provider responses; no time-to-first-token for users.",
+    "remediation": "Timeouts and circuit breaker in M1.3 (classified TIMEOUT error); SSE streaming endpoint in M3.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Provider call exceeding the configured timeout returns TIMEOUT error within timeout + 1 s (test with stubbed slow model)."
+  },
+  {
+    "id": "SEC-003",
+    "severity": "Medium",
+    "title": "User queries and document content logged by default",
+    "component": "demorag, document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`log.info(\"Query: {}\", query)` (RagService.java:50, EnhancedRagService.java:55, RagController.java:38/76/124); DEBUG logging enabled by default for RagService/EnhancedRagService/vectorstore/jdbc (`demorag/src/main/resources/application.properties:80-86`); Gemini error bodies logged (EmbeddingService.java:106); `spring.jpa.show-sql=true` in ingestion.",
+    "reproduction": "Static.",
+    "impact": "Sensitive questions and document fragments persist in logs.",
+    "remediation": "Structured logging with redaction; log query hashes/lengths by default; DEBUG off by default.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Default profile logs contain no raw query or chunk text (log-capture test)."
+  },
+  {
+    "id": "SEC-005",
+    "severity": "Medium",
+    "title": "Untrusted file ingestion without size, type or decompression safeguards",
+    "component": "document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "Type determined by extension only (`DocumentIngestionRoute.java:105-110`); no size/page limits; POI/PDFBox parse untrusted input in-process; no MIME sniffing or malware scanning.",
+    "reproduction": "Static.",
+    "impact": "Denial of service (zip bombs, huge files), parser exploits.",
+    "remediation": "Size/page/ratio limits, Apache Tika MIME detection, isolated parser worker in later milestones.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Files over the configured size or decompression ratio are rejected with reason; tests with crafted inputs."
+  },
+  {
+    "id": "SEC-006",
+    "severity": "Medium",
+    "title": "Secret and configuration hygiene: default DB credentials, DB port on all interfaces, API key in URL, .env loaded by tests",
+    "component": "compose, application.properties, EmbeddingService",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`docker-compose.yaml` hard-codes `rag_password` and publishes `5432:5432` on all interfaces; property defaults `${DB_PASSWORD:rag_password}`; API key passed as `?key=` query parameter (both EmbeddingService.java:95); spring-dotenv loads `.env` from the working directory, so `mvn test` reads the real key (the assessment overrode it); `.claude/settings.json` pre-approves `git commit`, `git add *` and `git rm *`.",
+    "reproduction": "Static.",
+    "impact": "Credential reuse, key leakage via URLs/proxies/logs, accidental paid calls from tests, agent tooling can commit without review.",
+    "remediation": "Required (no default) secrets outside dev; bind DB to 127.0.0.1; `x-goog-api-key` header; tests use a `test` profile that never loads `.env`; review agent permission allow-list.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Tests pass with no `.env` present and make zero outbound provider calls (network-deny test); compose binds 127.0.0.1.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Split (primary milestone unchanged, M1.4): SEC-006a in M1.1 (tests never load `.env`; compose binds 127.0.0.1; no default DB password, including the `.env.example` placeholder from baseline PR #9); SEC-006b in M1.4 (API key in `x-goog-api-key` header; agent permission allow-list review)."
+      }
+    ]
+  },
+  {
+    "id": "SEC-007",
+    "severity": "Medium",
+    "title": "Public-repository content exposure: third-party PDFs and absolute local paths in stored metadata",
+    "component": "document-streaming-ingestion-service/knowledgebase, StreamingIngestionService",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Tracked `knowledgebase/ApacheSparkCheatSheet.pdf`, `KafkaCheatSheet.pdf` (and untracked CoreJava/HTML5/Python/Reactjs cheat sheets) appear to be third-party publications (licensing not verified). `originalPath` metadata stores the absolute path, including the OS user directory (harness document_master.metadata).",
+    "reproduction": "Harness `ingestSyntheticMarkdown` → inspect metadata.",
+    "impact": "Possible copyright issue in a public repo; leakage of local environment details into the DB and any API that returns metadata.",
+    "remediation": "Owner decision on third-party files (remove, replace with synthetic or licensed content); store relative/logical source URIs.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Repository contains only content with documented licence; stored source URIs are relative/logical."
+  },
+  {
+    "id": "SEC-008",
+    "severity": "Medium",
+    "title": "Prompt-injection exposure (direct and indirect)",
+    "component": "demorag/rag/system-prompt-template.st, *RagService",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "Retrieved document text is concatenated into the system message without delimiting or instruction hierarchy (RagService.java:77-80); no-evidence path embeds the raw query in an instruction (DEF-014); no injection test cases in the dataset.",
+    "reproduction": "Static; adversarial cases to be added in M5.",
+    "impact": "Documents or queries can override grounding rules or exfiltrate context.",
+    "remediation": "Context in a delimited user/tool block, instruction hierarchy, output constraints; adversarial evaluation suite (M4/M5) and security regression gate (M16).",
+    "milestone": "M3.1",
+    "acceptance_criteria": "Prompt-injection suite (≥ 30 cases) attack success rate below the approved threshold; gate in CI from M4.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Milestone M3 → M3.1. Umbrella M3 is split; allocated to M3.1."
+      }
+    ]
+  },
+  {
+    "id": "SEC-009",
+    "severity": "Medium",
+    "title": "Raw exception and provider messages returned to clients",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/controller/RagController.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Harness: generation failure → HTTP 500 body `{error, message: 'simulated generation provider failure: 429 quota'}` (RagController.java:54-61 etc.).",
+    "reproduction": "Harness `httpContracts`.",
+    "impact": "Internal details and provider responses leak to callers.",
+    "remediation": "RFC 7807 problem details with stable error codes and correlation id; details only in logs.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Error bodies contain only documented fields (contract test)."
+  },
+  {
+    "id": "TEST-003",
+    "severity": "Medium",
+    "title": "Context-load tests are environment-dependent and start the real file poller",
+    "component": "document-streaming-ingestion-service, demorag",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "`DocumentIngestionServiceApplicationTests` starts Camel polling the configured `./input` folder (log: `Started document-file-polling`); with a DB and `.env` present this can ingest local files and call the provider. Both contextLoads tests pass with no database, so they do not verify DB wiring.",
+    "reproduction": "`mvn test` in the module (assessment redirected input to an empty scratch folder).",
+    "impact": "Unsafe test side effects; false confidence.",
+    "remediation": "`test` profile disabling routes/polling; Testcontainers for DB-backed slices.",
+    "milestone": "M1.1",
+    "acceptance_criteria": "Tests never read the real input folder or `.env`; DB-dependent tests use Testcontainers.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Milestone M1.4 → M1.1. Security and test-isolation correction moved to M1.1 (M-1): today `mvn test` in the real working tree loads the real `.env` and starts the Camel poller on the real `input/` folder (reconfirmed 2026-12-09: the ingestion context test creates `input/` in the build directory). Owns test isolation; SEC-006 keeps compose, header and default-credential items."
+      }
+    ]
+  },
+  {
+    "id": "TEST-005",
+    "severity": "Medium",
+    "title": "Evaluation assets exist but nothing executes them; documented schema differs",
+    "component": "synthetic-data/evaluation",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "12 questions (9 answerable, 3 out-of-scope) and `eval-config.json`; no runner. README example uses `expected_source` vs actual `expected_sources`; README sample questions reference Spark/Kafka PDFs, not the synthetic corpus.",
+    "reproduction": "Static.",
+    "impact": "No measurable baseline; claims about quality are unverified.",
+    "remediation": "M3: deterministic baseline runner (retrieval metrics + abstention); M4: full framework.",
+    "milestone": "M3.1",
+    "acceptance_criteria": "Runner produces a versioned report for both strategies on the synthetic set with zero provider calls in retrieval-only mode.",
+    "reconciliation": [
+      {
+        "ref": "M0 baseline step 1, 2026-12-09",
+        "note": "Milestone M3 → M3.1. Umbrella M3 is split; allocated to M3.1, which produces the reproducible retrieval and generation baseline measurements (M3). The general-purpose evaluation framework follows in M4."
+      }
+    ]
+  },
+  {
+    "id": "ARCH-002",
+    "severity": "Low",
+    "title": "Dead code and conflicting dependencies",
+    "component": "all modules",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Unused: `ChunkingService`, `IngestionService`, `DocumentProcessor` (non-streaming path), `DocumentChunkRepository.findSimilarChunks` (cosine `<=>`, inconsistent), `RagController.javaold`, `google-cloud-aiplatform` (unused, heavy). Resolved classpath contains both `poi-ooxml-lite 5.2.5` and `poi-ooxml-schemas 4.1.2` (duplicate classes). Evidence: `{EV}/logs/deps-*.txt`.",
+    "reproduction": "`mvn dependency:list`.",
+    "impact": "Confusion, larger attack surface, possible class conflicts.",
+    "remediation": "Remove unused code/dependencies after confirming with owner; keep ChunkingService only if retained as a benchmark strategy (M6).",
+    "milestone": "M1.4",
+    "acceptance_criteria": "No unused production classes per static analysis; duplicate-class check (enforcer banDuplicateClasses) passes.",
+    "reconciliation": [
+      {
+        "ref": "M0 post-merge verification, 2026-12-09",
+        "note": "New observation (post-merge, not a new finding ID; whether to register it separately is a human decision): with the resolved `commons-compress` 1.24.0 (direct pin `commons-compress.version` in the root `dependencyManagement`), POI 5.2.5 OOXML **writing** fails at runtime with `NoSuchMethodError: ZipArchiveOutputStream.putArchiveEntry(ZipArchiveEntry)` (observed while writing DOCX test fixtures for the DEF-012 fix; 8 test errors before the fixtures were switched to `java.util.zip`). Production code only reads DOCX/XLSX, and reading passed in all tests, so no production path is known to be affected. It shows that the pin is binary-incompatible with the POI version in use. Allocation unchanged: resolve with the POI/commons-compress alignment under SEC-004b (M1.4), and add a test that writes and re-reads an OOXML file with the resolved classpath."
+      }
+    ]
+  },
+  {
+    "id": "ARCH-005",
+    "severity": "Low",
+    "title": "Single global corpus: no knowledge-base, collection or tenant model",
+    "component": "schema",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`document_master` has no KB/tenant/owner columns; retrieval searches all chunks (ChunkRetrievalService.java:33-51).",
+    "reproduction": "Static.",
+    "impact": "Blocks access control and multi-KB features.",
+    "remediation": "Introduce KB and ownership model with migrations before exposing upload or multi-user features (M3.2/M6.1).",
+    "milestone": "M3.2",
+    "acceptance_criteria": "Every chunk belongs to exactly one KB; retrieval requires a KB scope."
+  },
+  {
+    "id": "DEF-018",
+    "severity": "Low",
+    "title": "System prompt renders a stray '$' before the context",
+    "component": "demorag/src/main/resources/rag/system-prompt-template.st",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Template uses `${context}` while Spring AI's ST renderer uses `{}` delimiters; captured prompt: `--- CONTEXT --- $=== Source: ...`.",
+    "reproduction": "Harness `basicVsEnhancedContext` (systemPromptHead).",
+    "impact": "Cosmetic prompt defect; indicates the template is not tested.",
+    "remediation": "Use `{context}`; add a prompt-rendering unit test.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Rendered prompt snapshot test contains no unresolved/stray template characters."
+  },
+  {
+    "id": "DEF-020",
+    "severity": "Low",
+    "title": "UTF-8 BOMs in synthetic corpus and evaluation JSON/JSONL",
+    "component": "synthetic-data/",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "All 10 files under `synthetic-data/` start with EF BB BF. Python `json.loads` fails on `questions.jsonl` ('Unexpected UTF-8 BOM'); the BOM becomes the first character of the first chunk of every synthetic document (probe `bomInFirstChunk=true`). Evidence: `docs/milestones/M0/evidence/logs/m0-ingestion-harness.log`.",
+    "reproduction": "`python -c \"import json; json.loads(open('synthetic-data/evaluation/questions.jsonl').readline())\"`.",
+    "impact": "Evaluation tooling breaks; invisible characters pollute embeddings and exact-match checks.",
+    "remediation": "Strip BOMs; strip U+FEFF during text extraction; schema-validate datasets in CI.",
+    "milestone": "M1.2",
+    "acceptance_criteria": "No BOM in repository text files (CI check); extracted text never starts with U+FEFF."
+  },
+  {
+    "id": "DEF-021",
+    "severity": "Low",
+    "title": "Configuration knobs that are ignored or undefined",
+    "component": "demorag, document-streaming-ingestion-service",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "`chunking.*` (`demorag/src/main/resources/application.properties:71-73`) unused; chunk size/overlap are constants (`StreamingChunkingService.java:15-17`); `rag.retrieval.adjacent-chunk-count` and `enable-reranking` unused; `rag.retrieval.max-context-length` not defined (code default 8000); `file.monitor.*` unused; `embedding.batch-size` does not batch provider calls.",
+    "reproduction": "Static (grep for property usage).",
+    "impact": "Operators change settings with no effect; experiments become irreproducible.",
+    "remediation": "Typed `@ConfigurationProperties` with validation; remove dead keys; document every knob.",
+    "milestone": "M1.3",
+    "acceptance_criteria": "Every property in application config is bound and validated; startup fails on unknown `rag.*`/`chunking.*` keys."
+  },
+  {
+    "id": "DOC-002",
+    "severity": "Low",
+    "title": "No engineering standards or agent instructions in the repository",
+    "component": "repository",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "No CLAUDE.md, AGENTS.md, CONTRIBUTING, ADRs or coding standards; AIEngineeringStandards not found locally or referenced.",
+    "reproduction": "Static.",
+    "impact": "Inconsistent contributions; no decision record.",
+    "remediation": "M2: engineering standards, ADR process, definition of done, agent instructions.",
+    "milestone": "M2",
+    "acceptance_criteria": "Standards and ADR template merged; referenced from README."
+  },
+  {
+    "id": "DOC-003",
+    "severity": "Low",
+    "title": "Existing PlantUML diagrams partially stale",
+    "component": "puml/",
+    "verification_status": "VERIFIED_STATIC",
+    "evidence": "e.g. `puml/demoragbackendservice/demoragbackendservice.puml` shows a `QueryService` component that does not exist; diagrams assume a working HNSW index. PlantUML not installed on the assessment host, so diagrams were not rendered.",
+    "reproduction": "Static.",
+    "impact": "Architecture documentation diverges from code.",
+    "remediation": "Keep existing diagrams; maintain authoritative C4 diagrams under docs/architecture/diagrams; render in CI.",
+    "milestone": "M2",
+    "acceptance_criteria": "Diagrams render in CI without errors; reviewed against code at each milestone."
+  },
+  {
+    "id": "SEC-010",
+    "severity": "Low",
+    "title": "CORS policy hard-coded to one dev origin and one endpoint",
+    "component": "demorag/src/main/java/com/rag/learning/demorag/config/WebConfig.java",
+    "verification_status": "VERIFIED_RUNTIME",
+    "evidence": "Harness preflights: POST /ask from http://localhost:4200 → 200; GET /ask-enhanced from :4200 → 403; other origins → 403. `allowCredentials(true)` with wildcard headers.",
+    "reproduction": "Harness `httpContracts` (cors lines).",
+    "impact": "Safe default for dev but requires code changes per environment.",
+    "remediation": "Externalize allowed origins per profile.",
+    "milestone": "M1.4",
+    "acceptance_criteria": "Allowed origins configured per profile; preflight tests per profile."
+  }
+]

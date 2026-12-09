@@ -1,0 +1,29 @@
+@startuml 03-existing-ingestion-sequence
+title EXISTING — Ingestion sequence (verified with mocked embeddings in M0)
+participant "Camel route" as R
+participant "StreamingIngestionService" as S
+participant "StreamingDocumentProcessor" as P
+participant "StreamingChunkingService" as C
+participant "EmbeddingService\n(OkHttp)" as E
+database "PostgreSQL" as DB
+R -> R : poll input/, preMove to inprogress/\n(copy left in inprogress/.camel, DEF-011)
+R -> S : ingestDocumentStreaming(file, name, type)
+S -> DB : existsByFilename?
+alt duplicate filename
+  S --> R : exception -> file to failure/ (DEF-010)
+end
+S -> DB : insert documents (PROCESSING)
+S -> P : open reader (PDF per page; DOCX/XLSX materialised, PERF-003)
+loop for each chunk (1000 chars, overlap 200 — lost when buffer yields >1 chunk, DEF-005)
+  C -> S : chunk text
+  S -> E : embed(chunk)
+  E -> E : Gemini embedContent ?key=... (1 call/chunk, PERF-001)
+  S -> DB : insert document_chunks\n(self-invoked REQUIRES_NEW ignored, DEF-008)
+end
+alt any exception
+  S --> R : rollback whole document -> failure/
+else success
+  S -> DB : COMPLETED, total_chunks (0 accepted, DEF-009)
+  R -> R : move to archive/
+end
+@enduml

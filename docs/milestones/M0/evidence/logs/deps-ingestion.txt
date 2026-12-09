@@ -1,0 +1,215 @@
+
+The following files have been resolved:
+   org.springframework.boot:spring-boot-starter:jar:3.5.6:compile -- module spring.boot.starter [auto]
+   org.springframework.boot:spring-boot:jar:3.5.6:compile -- module spring.boot [auto]
+   org.springframework:spring-context:jar:6.2.11:compile -- module spring.context [auto]
+   org.springframework.boot:spring-boot-autoconfigure:jar:3.5.6:compile -- module spring.boot.autoconfigure [auto]
+   org.springframework.boot:spring-boot-starter-logging:jar:3.5.6:compile -- module spring.boot.starter.logging [auto]
+   ch.qos.logback:logback-classic:jar:1.5.18:compile -- module ch.qos.logback.classic
+   ch.qos.logback:logback-core:jar:1.5.18:compile -- module ch.qos.logback.core
+   org.apache.logging.log4j:log4j-to-slf4j:jar:2.24.3:compile -- module org.apache.logging.log4j.to.slf4j
+   org.slf4j:jul-to-slf4j:jar:2.0.17:compile -- module jul.to.slf4j
+   jakarta.annotation:jakarta.annotation-api:jar:2.1.1:compile -- module jakarta.annotation
+   org.springframework:spring-core:jar:6.2.11:compile -- module spring.core [auto]
+   org.springframework:spring-jcl:jar:6.2.11:compile -- module spring.jcl [auto]
+   org.yaml:snakeyaml:jar:2.4:compile -- module org.yaml.snakeyaml
+   org.apache.camel.springboot:camel-spring-boot-starter:jar:4.2.0:compile -- module camel.spring.boot.starter (auto)
+   org.apache.camel.springboot:camel-spring-boot:jar:4.2.0:compile -- module camel.spring.boot (auto)
+   org.apache.camel:camel-spring:jar:4.2.0:compile -- module camel.spring (auto)
+   org.apache.camel:camel-spring-main:jar:4.2.0:compile -- module camel.spring.main (auto)
+   org.apache.camel:camel-main:jar:4.2.0:compile -- module camel.main (auto)
+   org.apache.camel:camel-core-languages:jar:4.2.0:compile -- module camel.core.languages (auto)
+   org.apache.camel:camel-util-json:jar:4.2.0:compile -- module camel.util.json (auto)
+   org.apache.camel:camel-cloud:jar:4.2.0:compile -- module camel.cloud (auto)
+   org.apache.camel:camel-health:jar:4.2.0:compile -- module camel.health (auto)
+   org.apache.camel.springboot:camel-core-starter:jar:4.2.0:compile -- module camel.core.starter (auto)
+   org.apache.camel:camel-core-engine:jar:4.2.0:compile -- module camel.core.engine (auto)
+   org.apache.camel:camel-core-reifier:jar:4.2.0:compile -- module camel.core.reifier (auto)
+   org.apache.camel.springboot:camel-bean-starter:jar:4.2.0:compile -- module camel.bean.starter (auto)
+   org.apache.camel:camel-bean:jar:4.2.0:compile -- module camel.bean (auto)
+   org.apache.camel.springboot:camel-browse-starter:jar:4.2.0:compile -- module camel.browse.starter (auto)
+   org.apache.camel:camel-browse:jar:4.2.0:compile -- module camel.browse (auto)
+   org.apache.camel.springboot:camel-controlbus-starter:jar:4.2.0:compile -- module camel.controlbus.starter (auto)
+   org.apache.camel:camel-controlbus:jar:4.2.0:compile -- module camel.controlbus (auto)
+   org.apache.camel.springboot:camel-dataformat-starter:jar:4.2.0:compile -- module camel.dataformat.starter (auto)
+   org.apache.camel:camel-dataformat:jar:4.2.0:compile -- module camel.dataformat (auto)
+   org.apache.camel.springboot:camel-dataset-starter:jar:4.2.0:compile -- module camel.dataset.starter (auto)
+   org.apache.camel:camel-dataset:jar:4.2.0:compile -- module camel.dataset (auto)
+   org.apache.camel.springboot:camel-direct-starter:jar:4.2.0:compile -- module camel.direct.starter (auto)
+   org.apache.camel:camel-direct:jar:4.2.0:compile -- module camel.direct (auto)
+   org.apache.camel.springboot:camel-file-starter:jar:4.2.0:compile -- module camel.file.starter (auto)
+   org.apache.camel.springboot:camel-language-starter:jar:4.2.0:compile -- module camel.language.starter (auto)
+   org.apache.camel:camel-language:jar:4.2.0:compile -- module camel.language (auto)
+   org.apache.camel.springboot:camel-log-starter:jar:4.2.0:compile -- module camel.log.starter (auto)
+   org.apache.camel:camel-log:jar:4.2.0:compile -- module camel.log (auto)
+   org.apache.camel.springboot:camel-mock-starter:jar:4.2.0:compile -- module camel.mock.starter (auto)
+   org.apache.camel:camel-mock:jar:4.2.0:compile -- module camel.mock (auto)
+   org.apache.camel.springboot:camel-ref-starter:jar:4.2.0:compile -- module camel.ref.starter (auto)
+   org.apache.camel:camel-ref:jar:4.2.0:compile -- module camel.ref (auto)
+   org.apache.camel.springboot:camel-rest-starter:jar:4.2.0:compile -- module camel.rest.starter (auto)
+   org.apache.camel:camel-rest:jar:4.2.0:compile -- module camel.rest (auto)
+   org.apache.camel:camel-tooling-model:jar:4.2.0:compile -- module camel.tooling.model (auto)
+   org.apache.camel.springboot:camel-saga-starter:jar:4.2.0:compile -- module camel.saga.starter (auto)
+   org.apache.camel:camel-saga:jar:4.2.0:compile -- module camel.saga (auto)
+   org.apache.camel.springboot:camel-scheduler-starter:jar:4.2.0:compile -- module camel.scheduler.starter (auto)
+   org.apache.camel:camel-scheduler:jar:4.2.0:compile -- module camel.scheduler (auto)
+   org.apache.camel.springboot:camel-seda-starter:jar:4.2.0:compile -- module camel.seda.starter (auto)
+   org.apache.camel:camel-seda:jar:4.2.0:compile -- module camel.seda (auto)
+   org.apache.camel.springboot:camel-stub-starter:jar:4.2.0:compile -- module camel.stub.starter (auto)
+   org.apache.camel:camel-stub:jar:4.2.0:compile -- module camel.stub (auto)
+   org.apache.camel.springboot:camel-timer-starter:jar:4.2.0:compile -- module camel.timer.starter (auto)
+   org.apache.camel:camel-timer:jar:4.2.0:compile -- module camel.timer (auto)
+   org.apache.camel.springboot:camel-validator-starter:jar:4.2.0:compile -- module camel.validator.starter (auto)
+   org.apache.camel:camel-validator:jar:4.2.0:compile -- module camel.validator (auto)
+   org.apache.camel.springboot:camel-xpath-starter:jar:4.2.0:compile -- module camel.xpath.starter (auto)
+   org.apache.camel:camel-xpath:jar:4.2.0:compile -- module camel.xpath (auto)
+   org.apache.camel.springboot:camel-xslt-starter:jar:4.2.0:compile -- module camel.xslt.starter (auto)
+   org.apache.camel:camel-xslt:jar:4.2.0:compile -- module camel.xslt (auto)
+   org.apache.camel.springboot:camel-xml-jaxp-starter:jar:4.2.0:compile -- module camel.xml.jaxp.starter (auto)
+   org.apache.camel:camel-xml-jaxp:jar:4.2.0:compile -- module camel.xml.jaxp (auto)
+   org.apache.camel:camel-xml-io-util:jar:4.2.0:compile -- module camel.xml.io.util (auto)
+   org.apache.camel:camel-file:jar:4.2.0:compile -- module camel.file (auto)
+   org.apache.camel:camel-support:jar:4.2.0:compile -- module camel.support (auto)
+   org.apache.camel:camel-api:jar:4.2.0:compile -- module camel.api (auto)
+   org.apache.camel:camel-management-api:jar:4.2.0:compile -- module camel.management.api (auto)
+   org.apache.camel:camel-util:jar:4.2.0:compile -- module camel.util (auto)
+   org.apache.camel:camel-xml-jaxp-util:jar:4.2.0:compile -- module camel.xml.jaxp.util (auto)
+   org.slf4j:slf4j-api:jar:2.0.17:compile -- module org.slf4j
+   org.apache.camel:camel-cluster:jar:4.2.0:compile -- module camel.cluster (auto)
+   org.apache.camel:camel-base-engine:jar:4.2.0:compile -- module camel.base.engine (auto)
+   org.apache.camel:camel-base:jar:4.2.0:compile -- module camel.base (auto)
+   org.apache.camel:camel-core-model:jar:4.2.0:compile -- module camel.core.model (auto)
+   org.apache.camel:camel-core-processor:jar:4.2.0:compile -- module camel.core.processor (auto)
+   org.springframework.boot:spring-boot-starter-data-jpa:jar:3.5.6:compile -- module spring.boot.starter.data.jpa [auto]
+   org.springframework.boot:spring-boot-starter-jdbc:jar:3.5.6:compile -- module spring.boot.starter.jdbc [auto]
+   com.zaxxer:HikariCP:jar:6.3.3:compile -- module com.zaxxer.hikari
+   org.springframework:spring-jdbc:jar:6.2.11:compile -- module spring.jdbc [auto]
+   org.hibernate.orm:hibernate-core:jar:6.6.29.Final:compile -- module org.hibernate.orm.core [auto]
+   jakarta.persistence:jakarta.persistence-api:jar:3.1.0:compile -- module jakarta.persistence
+   jakarta.transaction:jakarta.transaction-api:jar:2.0.1:compile -- module jakarta.transaction
+   org.jboss.logging:jboss-logging:jar:3.6.1.Final:compile -- module org.jboss.logging
+   org.hibernate.common:hibernate-commons-annotations:jar:7.0.3.Final:runtime -- module org.hibernate.commons.annotations
+   io.smallrye:jandex:jar:3.2.0:runtime -- module org.jboss.jandex [auto]
+   com.fasterxml:classmate:jar:1.7.0:compile -- module com.fasterxml.classmate
+   net.bytebuddy:byte-buddy:jar:1.17.7:runtime -- module net.bytebuddy
+   org.glassfish.jaxb:jaxb-runtime:jar:4.0.5:runtime -- module org.glassfish.jaxb.runtime
+   org.glassfish.jaxb:jaxb-core:jar:4.0.5:runtime -- module org.glassfish.jaxb.core
+   org.eclipse.angus:angus-activation:jar:2.0.2:runtime -- module org.eclipse.angus.activation
+   org.glassfish.jaxb:txw2:jar:4.0.5:runtime -- module com.sun.xml.txw2
+   com.sun.istack:istack-commons-runtime:jar:4.1.2:runtime -- module com.sun.istack.runtime
+   jakarta.inject:jakarta.inject-api:jar:2.0.1:runtime -- module jakarta.inject
+   org.antlr:antlr4-runtime:jar:4.13.0:compile -- module org.antlr.antlr4.runtime [auto]
+   org.springframework.data:spring-data-jpa:jar:3.5.4:compile -- module spring.data.jpa [auto]
+   org.springframework.data:spring-data-commons:jar:3.5.4:compile -- module spring.data.commons [auto]
+   org.springframework:spring-orm:jar:6.2.11:compile -- module spring.orm [auto]
+   org.springframework:spring-aop:jar:6.2.11:compile -- module spring.aop [auto]
+   org.springframework:spring-tx:jar:6.2.11:compile -- module spring.tx [auto]
+   org.springframework:spring-beans:jar:6.2.11:compile -- module spring.beans [auto]
+   org.springframework:spring-aspects:jar:6.2.11:compile -- module spring.aspects [auto]
+   org.aspectj:aspectjweaver:jar:1.9.24:compile -- module org.aspectj.weaver [auto]
+   org.postgresql:postgresql:jar:42.7.7:compile -- module org.postgresql.jdbc [auto]
+   org.checkerframework:checker-qual:jar:3.49.3:compile -- module org.checkerframework.checker.qual
+   com.pgvector:pgvector:jar:0.1.4:compile -- module pgvector (auto)
+   org.apache.pdfbox:pdfbox:jar:3.0.0:compile -- module org.apache.pdfbox [auto]
+   org.apache.pdfbox:pdfbox-io:jar:3.0.0:compile -- module org.apache.pdfbox.io [auto]
+   org.apache.pdfbox:fontbox:jar:3.0.0:compile -- module org.apache.fontbox [auto]
+   commons-logging:commons-logging:jar:1.2:compile -- module commons.logging (auto)
+   org.apache.poi:poi-ooxml:jar:5.2.5:compile -- module org.apache.poi.ooxml
+   org.apache.poi:poi-ooxml-lite:jar:5.2.5:compile -- module org.apache.poi.ooxml.schemas
+   commons-io:commons-io:jar:2.15.0:compile -- module org.apache.commons.io
+   com.github.virtuald:curvesapi:jar:1.08:compile -- module com.github.virtuald.curvesapi [auto]
+   org.apache.logging.log4j:log4j-api:jar:2.24.3:compile -- module org.apache.logging.log4j
+   org.apache.poi:poi-scratchpad:jar:5.2.5:compile -- module org.apache.poi.scratchpad
+   org.apache.commons:commons-math3:jar:3.6.1:compile -- module commons.math3 (auto)
+   commons-codec:commons-codec:jar:1.18.0:compile -- module org.apache.commons.codec
+   org.apache.poi:poi:jar:5.2.5:compile -- module org.apache.poi.poi
+   com.zaxxer:SparseBitSet:jar:1.3:compile -- module com.zaxxer.sparsebitset [auto]
+   org.apache.poi:poi-ooxml-schemas:jar:4.1.2:compile -- module poi.ooxml.schemas (auto)
+   org.apache.xmlbeans:xmlbeans:jar:5.1.1:compile -- module org.apache.xmlbeans
+   org.apache.commons:commons-compress:jar:1.24.0:compile -- module org.apache.commons.compress
+   org.apache.commons:commons-collections4:jar:4.4:compile -- module org.apache.commons.collections4 [auto]
+   org.projectlombok:lombok:jar:1.18.40:compile (optional) -- module lombok
+   org.springframework.boot:spring-boot-starter-validation:jar:3.5.6:compile -- module spring.boot.starter.validation [auto]
+   org.apache.tomcat.embed:tomcat-embed-el:jar:10.1.46:compile -- module org.apache.tomcat.embed.el
+   org.hibernate.validator:hibernate-validator:jar:8.0.3.Final:compile -- module org.hibernate.validator [auto]
+   jakarta.validation:jakarta.validation-api:jar:3.0.2:compile -- module jakarta.validation
+   org.springframework.boot:spring-boot-starter-web:jar:3.5.6:compile -- module spring.boot.starter.web [auto]
+   org.springframework.boot:spring-boot-starter-json:jar:3.5.6:compile -- module spring.boot.starter.json [auto]
+   com.fasterxml.jackson.datatype:jackson-datatype-jdk8:jar:2.19.2:compile -- module com.fasterxml.jackson.datatype.jdk8
+   com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:2.19.2:compile -- module com.fasterxml.jackson.datatype.jsr310
+   com.fasterxml.jackson.module:jackson-module-parameter-names:jar:2.19.2:compile -- module com.fasterxml.jackson.module.paramnames
+   org.springframework.boot:spring-boot-starter-tomcat:jar:3.5.6:compile -- module spring.boot.starter.tomcat [auto]
+   org.apache.tomcat.embed:tomcat-embed-core:jar:10.1.46:compile -- module org.apache.tomcat.embed.core
+   org.apache.tomcat.embed:tomcat-embed-websocket:jar:10.1.46:compile -- module org.apache.tomcat.embed.websocket
+   org.springframework:spring-web:jar:6.2.11:compile -- module spring.web [auto]
+   io.micrometer:micrometer-observation:jar:1.15.4:compile -- module micrometer.observation [auto]
+   io.micrometer:micrometer-commons:jar:1.15.4:compile -- module micrometer.commons [auto]
+   org.springframework:spring-webmvc:jar:6.2.11:compile -- module spring.webmvc [auto]
+   org.springframework:spring-expression:jar:6.2.11:compile -- module spring.expression [auto]
+   com.google.cloud:google-cloud-aiplatform:jar:3.34.0:compile -- module google.cloud.aiplatform (auto)
+   io.grpc:grpc-api:jar:1.60.0:compile -- module io.grpc [auto]
+   com.google.code.findbugs:jsr305:jar:3.0.2:compile -- module jsr305 (auto)
+   com.google.errorprone:error_prone_annotations:jar:2.23.0:compile -- module com.google.errorprone.annotations [auto]
+   io.grpc:grpc-stub:jar:1.60.0:compile -- module io.grpc.stub [auto]
+   io.grpc:grpc-protobuf:jar:1.60.0:compile -- module io.grpc.protobuf [auto]
+   io.grpc:grpc-protobuf-lite:jar:1.60.0:compile -- module io.grpc.protobuf.lite [auto]
+   com.google.api:api-common:jar:2.22.0:compile -- module com.google.api.apicommon [auto]
+   com.google.auto.value:auto-value-annotations:jar:1.10.4:compile -- module auto.value.annotations (auto)
+   javax.annotation:javax.annotation-api:jar:1.3.2:compile -- module java.annotation [auto]
+   com.google.protobuf:protobuf-java:jar:3.25.1:compile -- module protobuf.java (auto)
+   com.google.api.grpc:proto-google-common-protos:jar:2.30.0:compile -- module proto.google.common.protos (auto)
+   com.google.api.grpc:grpc-google-common-protos:jar:2.30.0:compile -- module grpc.google.common.protos (auto)
+   com.google.guava:failureaccess:jar:1.0.1:compile -- module failureaccess (auto)
+   com.google.guava:listenablefuture:jar:9999.0-empty-to-avoid-conflict-with-guava:compile -- module listenablefuture (auto)
+   com.google.j2objc:j2objc-annotations:jar:2.8:compile -- module j2objc.annotations (auto)
+   com.google.api.grpc:proto-google-cloud-aiplatform-v1beta1:jar:0.50.0:compile -- module proto.google.cloud.aiplatform.v1beta1 (auto)
+   com.google.api.grpc:proto-google-cloud-aiplatform-v1:jar:3.34.0:compile -- module proto.google.cloud.aiplatform.v1 (auto)
+   com.google.guava:guava:jar:32.1.3-jre:compile -- module com.google.common [auto]
+   com.google.api:gax:jar:2.39.0:compile -- module gax (auto)
+   com.google.auth:google-auth-library-credentials:jar:1.21.0:compile -- module com.google.auth [auto]
+   io.opencensus:opencensus-api:jar:0.31.1:compile -- module opencensus.api (auto)
+   io.grpc:grpc-context:jar:1.60.0:compile -- module grpc.context (auto)
+   com.google.auth:google-auth-library-oauth2-http:jar:1.21.0:compile -- module com.google.auth.oauth2 [auto]
+   com.google.http-client:google-http-client:jar:1.43.3:compile -- module com.google.api.client [auto]
+   org.apache.httpcomponents:httpclient:jar:4.5.14:compile -- module org.apache.httpcomponents.httpclient [auto]
+   org.apache.httpcomponents:httpcore:jar:4.4.16:compile -- module org.apache.httpcomponents.httpcore [auto]
+   io.opencensus:opencensus-contrib-http-util:jar:0.31.1:compile -- module opencensus.contrib.http.util (auto)
+   com.google.http-client:google-http-client-gson:jar:1.43.3:compile -- module com.google.api.client.json.gson [auto]
+   com.google.api:gax-grpc:jar:2.39.0:compile -- module gax.grpc (auto)
+   io.grpc:grpc-inprocess:jar:1.60.0:compile -- module io.grpc.inprocess [auto]
+   io.grpc:grpc-core:jar:1.60.0:compile -- module io.grpc.internal [auto]
+   com.google.android:annotations:jar:4.1.1.4:runtime -- module annotations (auto)
+   org.codehaus.mojo:animal-sniffer-annotations:jar:1.23:runtime -- module animal.sniffer.annotations (auto)
+   io.grpc:grpc-util:jar:1.60.0:runtime -- module io.grpc.util [auto]
+   io.grpc:grpc-alts:jar:1.60.0:compile -- module io.grpc.alts [auto]
+   io.grpc:grpc-grpclb:jar:1.60.0:compile -- module io.grpc.grpclb [auto]
+   org.conscrypt:conscrypt-openjdk-uber:jar:2.5.2:compile -- module org.conscrypt [auto]
+   io.grpc:grpc-auth:jar:1.60.0:compile -- module io.grpc.auth [auto]
+   io.grpc:grpc-netty-shaded:jar:1.60.0:compile -- module io.grpc.netty.shaded [auto]
+   io.perfmark:perfmark-api:jar:0.26.0:runtime -- module io.perfmark [auto]
+   io.grpc:grpc-googleapis:jar:1.60.0:runtime -- module io.grpc.googleapis [auto]
+   io.grpc:grpc-xds:jar:1.60.0:runtime -- module io.grpc.xds [auto]
+   io.opencensus:opencensus-proto:jar:0.2.0:runtime -- module opencensus.proto (auto)
+   io.grpc:grpc-services:jar:1.60.0:runtime -- module io.grpc.services [auto]
+   com.google.re2j:re2j:jar:1.7:runtime -- module re2j (auto)
+   org.threeten:threetenbp:jar:1.6.8:compile -- module org.threeten.bp [auto]
+   com.google.api.grpc:proto-google-iam-v1:jar:1.25.0:compile -- module proto.google.iam.v1 (auto)
+   com.google.api.grpc:grpc-google-iam-v1:jar:1.25.0:compile -- module grpc.google.iam.v1 (auto)
+   com.google.code.gson:gson:jar:2.13.2:runtime -- module com.google.gson
+   com.google.protobuf:protobuf-java-util:jar:3.25.1:compile -- module protobuf.java.util (auto)
+   com.squareup.okhttp3:okhttp:jar:4.12.0:compile -- module okhttp3 [auto]
+   com.squareup.okio:okio:jar:3.6.0:compile -- module okio (auto)
+   com.squareup.okio:okio-jvm:jar:3.6.0:compile -- module okio [auto]
+   org.jetbrains.kotlin:kotlin-stdlib-common:jar:1.9.25:compile -- module kotlin.stdlib.common (auto)
+   org.jetbrains.kotlin:kotlin-stdlib-jdk8:jar:1.9.25:compile -- module kotlin.stdlib.jdk8
+   org.jetbrains.kotlin:kotlin-stdlib:jar:1.9.25:compile -- module kotlin.stdlib
+   org.jetbrains:annotations:jar:13.0:compile -- module annotations (auto)
+   org.jetbrains.kotlin:kotlin-stdlib-jdk7:jar:1.9.25:compile -- module kotlin.stdlib.jdk7
+   com.fasterxml.jackson.core:jackson-databind:jar:2.19.2:compile -- module com.fasterxml.jackson.databind
+   com.fasterxml.jackson.core:jackson-annotations:jar:2.19.2:compile -- module com.fasterxml.jackson.annotation
+   com.fasterxml.jackson.core:jackson-core:jar:2.19.2:compile -- module com.fasterxml.jackson.core
+   jakarta.xml.bind:jakarta.xml.bind-api:jar:4.0.2:compile -- module jakarta.xml.bind
+   jakarta.activation:jakarta.activation-api:jar:2.1.4:compile -- module jakarta.activation
+   me.paulschwarz:spring-dotenv:jar:4.0.0:compile -- module spring.dotenv (auto)
+   io.github.cdimascio:dotenv-java:jar:3.0.0:runtime -- module io.github.cdimascio.dotenv.java
+

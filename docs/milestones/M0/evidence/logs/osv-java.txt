@@ -1,0 +1,27 @@
+269 artifacts checked; 26 with advisories
+ch.qos.logback:logback-core:1.5.18 | demorag,document-streaming-ingestion-service | 4 | GHSA-25qh-j22f-pwp8 GHSA-jhq6-gfmj-v8fx GHSA-p47f-322f-whfh GHSA-qqpg-mvqg-649v
+com.fasterxml.jackson.core:jackson-core:2.19.2 | demorag,document-streaming-ingestion-service | 4 | GHSA-72hv-8253-57qq GHSA-7hhh-6rmp-j9qf GHSA-p6pp-m3f8-5c89 GHSA-r7wm-3cxj-wff9
+com.fasterxml.jackson.core:jackson-databind:2.19.2 | demorag,document-streaming-ingestion-service | 12 | GHSA-3pjw-73gf-8qr5 GHSA-5gvw-p9qm-jgwh GHSA-5jmj-h7xm-6q6v GHSA-cxp5-3px4-pw24 GHSA-gx83-3vf8-gh7j GHSA-hgj6-7826-r7m5 GHSA-j3rv-43j4-c7qm GHSA-q4xh-88c3-wmh7
+com.google.guava:guava:32.1.3-jre | document-streaming-ingestion-service | 1 | GHSA-xxph-c9ww-hj94
+com.google.guava:guava:33.4.0-android | demorag | 1 | GHSA-xxph-c9ww-hj94
+com.google.protobuf:protobuf-java:3.25.1 | demorag,document-streaming-ingestion-service | 1 | GHSA-735f-pc8j-v9w8
+io.grpc:grpc-netty-shaded:1.60.0 | document-streaming-ingestion-service | 1 | GHSA-prj3-ccx8-p6x4
+io.micrometer:micrometer-core:1.15.4 | demorag | 2 | GHSA-g3pr-3p32-fp23 GHSA-w737-wx49-qj23
+org.apache.camel:camel-support:4.2.0 | document-streaming-ingestion-service | 2 | GHSA-2c2h-2855-mf97 GHSA-96v5-c2h5-56hm
+org.apache.commons:commons-compress:1.24.0 | document-streaming-ingestion-service | 2 | GHSA-4265-ccf5-phj5 GHSA-4g9r-vxhx-9pgx
+org.apache.logging.log4j:log4j-api:2.24.3 | demorag,document-streaming-ingestion-service | 1 | GHSA-qv9r-c865-cp47
+org.apache.poi:poi-ooxml:5.2.5 | document-streaming-ingestion-service | 1 | GHSA-gmg8-593g-7mv3
+org.apache.tomcat.embed:tomcat-embed-core:10.1.46 | demorag,document-streaming-ingestion-service | 20 | GHSA-563x-q5rq-57qp GHSA-5m62-pw8w-7w9f GHSA-5mp6-jrq3-r938 GHSA-5v3h-fjv2-54fg GHSA-9m3c-qcxr-9x87 GHSA-9m89-8frq-c98c GHSA-9xv2-5v5q-p794 GHSA-fpj8-gq4v-p354
+org.postgresql:postgresql:42.7.7 | demorag,document-streaming-ingestion-service | 2 | GHSA-98qh-xjc8-98pq GHSA-j92g-9f8w-j867
+org.springframework:spring-core:6.2.11 | demorag,document-streaming-ingestion-service | 1 | GHSA-659m-px2c-25wj
+org.springframework:spring-expression:6.2.11 | demorag,document-streaming-ingestion-service | 3 | GHSA-9f52-rjqv-25qv GHSA-r5w3-xv2f-j59q GHSA-wxpp-56q6-5pcg
+org.springframework:spring-web:6.2.11 | demorag,document-streaming-ingestion-service | 2 | GHSA-549f-4rpc-3rw9 GHSA-7m2p-62gw-p8qq
+org.springframework:spring-webmvc:6.2.11 | demorag,document-streaming-ingestion-service | 13 | GHSA-3chg-m5w7-qfv5 GHSA-4773-3jfm-qmx3 GHSA-6hcq-hmm3-jj3c GHSA-6p4f-wcwh-5vvm GHSA-72pg-x5f8-j25j GHSA-957g-f97v-vppc GHSA-cjpg-rgq5-fr37 GHSA-h3qp-gqrc-q736
+org.springframework.ai:spring-ai-client-chat:1.1.0-M3 | demorag | 2 | GHSA-5852-phmh-8fhr GHSA-q62f-h9x2-gcqc
+org.springframework.ai:spring-ai-model:1.1.0-M3 | demorag | 1 | GHSA-q62f-h9x2-gcqc
+org.springframework.ai:spring-ai-vector-store:1.1.0-M3 | demorag | 2 | GHSA-fvh3-672c-7p6c GHSA-rp9g-qx29-88cp
+org.springframework.boot:spring-boot:3.5.6 | demorag,document-streaming-ingestion-service | 1 | GHSA-wwpq-f5c3-7hvx
+org.springframework.boot:spring-boot-autoconfigure:3.5.6 | demorag,document-streaming-ingestion-service | 1 | GHSA-ggg2-9786-hwc8
+org.springframework.boot:spring-boot-devtools:3.5.6 | demorag | 1 | GHSA-56v8-86gj-66jp
+org.springframework.data:spring-data-commons:3.5.4 | document-streaming-ingestion-service | 4 | GHSA-5m4m-73w9-8433 GHSA-5vpf-xvv7-c8vh GHSA-88fw-v6x4-3f58 GHSA-9fw2-h3hf-293r
+org.springframework.retry:spring-retry:2.0.12 | demorag | 1 | GHSA-2827-2mxx-j8pv

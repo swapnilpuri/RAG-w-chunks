@@ -1,0 +1,32 @@
+@startuml 06-proposed-containers
+title PROPOSED — Containers (EXISTING components marked)
+node "Browser" {
+  [Studio UI (Angular)\nEXISTING chat-ui, extended] as ui
+}
+node "Application" {
+  [API / Query service\nEXISTING demorag, extended:\nauth, strategy registry, citations, traces] as api
+  [Ingestion service\nEXISTING, extended:\nupload API, chunking strategies,\nembedding jobs, index lifecycle] as ing
+  [rag-core library\nPROPOSED: Flyway schema, provider\ninterfaces, chunk/citation model] as core
+  [Evaluation worker\nPROPOSED (HD-09)] as eval
+}
+database "PostgreSQL + pgvector (pinned)\nchunks vector(3072) + halfvec HNSW\nFTS (HD-10), eval store, registries" as db
+database "Graph store\nPROPOSED: AGE or Neo4j (HD-17)" as g
+storage "Object storage\nPROPOSED (HD-12)" as obj
+cloud "Model providers" as mp
+rectangle "OTEL backend (HD-14)" as otel
+ui --> api : REST + SSE (typed DTOs)
+api ..> core
+ing ..> core
+eval ..> core
+api --> db
+ing --> db
+eval --> db
+api --> g
+ing --> g : graph extraction jobs
+ing --> obj
+api --> mp
+ing --> mp
+eval --> mp : judge (budgeted)
+api --> otel
+ing --> otel
+@enduml

@@ -1,0 +1,96 @@
+Register consistency check (gen.py)
+{
+ "findings_total": 49,
+ "by_severity": {
+  "Critical": 2,
+  "High": 16,
+  "Medium": 23,
+  "Low": 8
+ },
+ "by_type": {
+  "DEF": 22,
+  "PERF": 4,
+  "SEC": 10,
+  "TEST": 5,
+  "ARCH": 5,
+  "DOC": 3
+ },
+ "by_status": {
+  "VERIFIED_RUNTIME": 28,
+  "VERIFIED_STATIC": 21
+ },
+ "fr_total": 220,
+ "fr_priority": {
+  "MUST": 166,
+  "SHOULD": 47,
+  "COULD": 7
+ },
+ "nfr_total": 43,
+ "metrics_total": 58,
+ "caps_existing": {
+  "IMPLEMENTED_AND_VERIFIED": 15,
+  "IMPLEMENTED_NOT_VERIFIED": 10,
+  "PARTIALLY_IMPLEMENTED": 9,
+  "NOT_IMPLEMENTED": 5,
+  "DOCUMENTED_ONLY": 2,
+  "BLOCKED": 1
+ },
+ "caps_target": 51,
+ "wireframes": {
+  "REQUIRED": 15,
+  "REQUIRED_LATER": 7,
+  "MERGE_CANDIDATE": 5,
+  "OPTIONAL": 1
+ },
+ "m1_findings": {
+  "M1.1": [
+   "DEF-001",
+   "DEF-002",
+   "DEF-003",
+   "DEF-004",
+   "ARCH-001"
+  ],
+  "M1.2": [
+   "DEF-005",
+   "DEF-006",
+   "DEF-007",
+   "DEF-008",
+   "DEF-009",
+   "DEF-010",
+   "DEF-011",
+   "DEF-012",
+   "DEF-020",
+   "TEST-002"
+  ],
+  "M1.3": [
+   "DEF-013",
+   "DEF-014",
+   "DEF-015",
+   "DEF-016",
+   "DEF-017",
+   "DEF-018",
+   "DEF-019",
+   "DEF-021",
+   "PERF-002",
+   "PERF-004",
+   "SEC-009"
+  ],
+  "M1.4": [
+   "DEF-022",
+   "SEC-001",
+   "SEC-002",
+   "SEC-003",
+   "SEC-004",
+   "SEC-005",
+   "SEC-006",
+   "SEC-007",
+   "SEC-010",
+   "TEST-001",
+   "TEST-003",
+   "TEST-004",
+   "ARCH-002",
+   "DOC-001"
+  ]
+ },
+ "errors": []
+}

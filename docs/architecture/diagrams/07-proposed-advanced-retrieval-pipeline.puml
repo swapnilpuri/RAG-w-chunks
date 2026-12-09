@@ -1,0 +1,31 @@
+@startuml 07-proposed-advanced-retrieval-pipeline
+title PROPOSED — Advanced retrieval pipeline (strategy registry)
+start
+:Request (query, KB, strategy id/version, budget);
+:Load strategy config from registry;
+:Query transform (optional):\nrewrite / HyDE / decomposition / multi-query;
+fork
+  :Dense retriever\nhalfvec HNSW candidates\n+ exact vector(3072) rerank;
+fork again
+  :Sparse retriever (M8)\nPostgreSQL FTS / BM25;
+fork again
+  :Graph retriever (M11)\nentity link + expansion;
+end fork
+:Fusion (RRF / weighted);
+:Rerank (M9): cross-encoder or LLM;
+:Context builder: budget in tokens,\nrank-preserving, dedup, adjacency within budget,\ncitation ids;
+if (evidence sufficient?) then (yes)
+  :Generate (prompt version X);
+  :Post-checks: citation validity, groundedness;
+  :outcome = ANSWERED;
+else (no)
+  :outcome = ABSTAINED_NO_EVIDENCE\n(no generation call);
+endif
+:Response DTO: answer, citations, scores,\nstrategy@version, trace id, outcome;
+stop
+note right
+On any technical failure:
+outcome = FAILED, HTTP 5xx/503,
+stable error code, no LLM call.
+end note
+@enduml

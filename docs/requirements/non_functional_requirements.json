@@ -1,0 +1,503 @@
+[
+  {
+    "id": "NFR-SEC-001",
+    "category": "Security",
+    "statement": "All non-health API endpoints require authentication outside the `dev` profile.",
+    "target": "100% of endpoints covered by security tests",
+    "target_class": "FIXED",
+    "measurement": "Automated endpoint inventory test",
+    "milestone": "M1.4 (API key) / M3.2 (OIDC)",
+    "findings": [
+      "SEC-001"
+    ]
+  },
+  {
+    "id": "NFR-SEC-002",
+    "category": "Security",
+    "statement": "No debug/diagnostic endpoint is reachable in non-dev profiles.",
+    "target": "0 reachable",
+    "target_class": "FIXED",
+    "measurement": "Endpoint inventory test",
+    "milestone": "M1.4",
+    "findings": [
+      "SEC-002"
+    ]
+  },
+  {
+    "id": "NFR-SEC-003",
+    "category": "Security",
+    "statement": "Runtime dependencies have no unremediated Critical/High advisories applicable to the deployment.",
+    "target": "0 applicable Critical/High older than 14 days (proposed SLA)",
+    "target_class": "PROPOSED",
+    "measurement": "OSV-Scanner/dependency-check in CI + triage log",
+    "milestone": "M1.4",
+    "findings": [
+      "SEC-004"
+    ]
+  },
+  {
+    "id": "NFR-SEC-004",
+    "category": "Security",
+    "statement": "Secrets are never committed, logged, returned by APIs or placed in URLs.",
+    "target": "0 findings",
+    "target_class": "FIXED",
+    "measurement": "Secret scanning (gitleaks) in CI; log-capture tests",
+    "milestone": "M1.4",
+    "findings": [
+      "SEC-006"
+    ]
+  },
+  {
+    "id": "NFR-SEC-005",
+    "category": "Security",
+    "statement": "Prompt-injection attack success rate on the adversarial suite.",
+    "target": "≤ 5% (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Adversarial suite (FR-SYN-006) in gate",
+    "milestone": "M4.2",
+    "findings": [
+      "SEC-008"
+    ]
+  },
+  {
+    "id": "NFR-SEC-006",
+    "category": "Security",
+    "statement": "Text-to-Cypher and any generated query execution is read-only and resource-limited.",
+    "target": "0 write executions in adversarial suite",
+    "target_class": "FIXED",
+    "measurement": "Adversarial tests",
+    "milestone": "M11",
+    "findings": []
+  },
+  {
+    "id": "NFR-PRV-001",
+    "category": "Privacy",
+    "statement": "Default logs contain no raw queries, document text or personal data.",
+    "target": "0 occurrences in log-capture tests",
+    "target_class": "FIXED",
+    "measurement": "Log-capture test",
+    "milestone": "M1.4",
+    "findings": [
+      "SEC-003"
+    ]
+  },
+  {
+    "id": "NFR-PRV-002",
+    "category": "Privacy",
+    "statement": "Stored metadata uses logical source URIs, not absolute host paths.",
+    "target": "0 absolute paths",
+    "target_class": "FIXED",
+    "measurement": "DB assertion test",
+    "milestone": "M1.4",
+    "findings": [
+      "SEC-007"
+    ]
+  },
+  {
+    "id": "NFR-PRV-003",
+    "category": "Privacy",
+    "statement": "Trace payload capture is configurable with redaction and retention limits.",
+    "target": "Redaction on by default",
+    "target_class": "FIXED",
+    "measurement": "Config test",
+    "milestone": "M3.1",
+    "findings": []
+  },
+  {
+    "id": "NFR-AUTHN-001",
+    "category": "Authentication",
+    "statement": "Interactive users authenticate via OIDC; service accounts via client credentials.",
+    "target": "OIDC conformance of login flow",
+    "target_class": "FIXED",
+    "measurement": "E2E login test",
+    "milestone": "M3.2",
+    "findings": [
+      "SEC-001"
+    ]
+  },
+  {
+    "id": "NFR-AUTHZ-001",
+    "category": "Authorization",
+    "statement": "Authorization decisions enforced server-side for every KB/document access including retrieval and evaluation jobs.",
+    "target": "0 unauthorized chunks returned in probing suite",
+    "target_class": "FIXED",
+    "measurement": "Authorization test suite",
+    "milestone": "M3.2",
+    "findings": [
+      "ARCH-005"
+    ]
+  },
+  {
+    "id": "NFR-DAC-001",
+    "category": "Document-level access control",
+    "statement": "Document ACLs are applied before ranking (pre-filtering) so restricted content never enters prompts.",
+    "target": "0 leaks; latency overhead ≤ 10% P95 (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Authorization + performance tests",
+    "milestone": "M3.2",
+    "findings": []
+  },
+  {
+    "id": "NFR-TEN-001",
+    "category": "Tenant isolation",
+    "statement": "Data model carries tenant/KB scope on every row to allow future multi-tenancy.",
+    "target": "100% of content tables scoped",
+    "target_class": "FIXED",
+    "measurement": "Schema lint",
+    "milestone": "M3.2",
+    "findings": [
+      "ARCH-005"
+    ]
+  },
+  {
+    "id": "NFR-REL-001",
+    "category": "Reliability",
+    "statement": "Classified error responses for every failure class; no technical failure returned as an abstention.",
+    "target": "100% of error-class tests pass",
+    "target_class": "FIXED",
+    "measurement": "Contract tests",
+    "milestone": "M1.3",
+    "findings": [
+      "DEF-013"
+    ]
+  },
+  {
+    "id": "NFR-REL-002",
+    "category": "Reliability",
+    "statement": "Provider calls use timeouts, retries with exponential backoff+jitter and circuit breakers.",
+    "target": "Timeout ≤ configured + 1 s",
+    "target_class": "FIXED",
+    "measurement": "Fault-injection tests",
+    "milestone": "M1.3",
+    "findings": [
+      "PERF-004"
+    ]
+  },
+  {
+    "id": "NFR-REL-003",
+    "category": "Reliability",
+    "statement": "Ingestion is idempotent: retrying a job never duplicates chunks.",
+    "target": "0 duplicates in retry tests",
+    "target_class": "FIXED",
+    "measurement": "Integration tests",
+    "milestone": "M1.2",
+    "findings": [
+      "DEF-012"
+    ]
+  },
+  {
+    "id": "NFR-AVL-001",
+    "category": "Availability",
+    "statement": "Query API availability in the target deployment.",
+    "target": "≥ 99.5% monthly (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Uptime probe",
+    "milestone": "M19",
+    "findings": []
+  },
+  {
+    "id": "NFR-PERF-001",
+    "category": "Performance",
+    "statement": "Retrieval latency (excluding generation) for top-10 on the reference corpus.",
+    "target": "P95 ≤ 300 ms at 100k chunks (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Load test with Gatling/k6",
+    "milestone": "M3.1 baseline / M7",
+    "findings": [
+      "DEF-002",
+      "PERF-002"
+    ]
+  },
+  {
+    "id": "NFR-PERF-002",
+    "category": "Performance",
+    "statement": "End-to-end answer latency with the default cloud model.",
+    "target": "P95 ≤ 8 s; TTFT P95 ≤ 2 s with streaming (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Load test + traces",
+    "milestone": "M3.1",
+    "findings": [
+      "PERF-004"
+    ]
+  },
+  {
+    "id": "NFR-PERF-003",
+    "category": "Performance",
+    "statement": "Ingestion throughput with batch embeddings.",
+    "target": "≥ 20 chunks/s per worker with mocked provider (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Benchmark",
+    "milestone": "M7",
+    "findings": [
+      "PERF-001"
+    ]
+  },
+  {
+    "id": "NFR-SCL-001",
+    "category": "Scalability",
+    "statement": "Corpus scale supported by a single PostgreSQL node with ANN index.",
+    "target": "≥ 1M chunks at NFR-PERF-001 latency (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Scale benchmark",
+    "milestone": "M7",
+    "findings": [
+      "DEF-002"
+    ]
+  },
+  {
+    "id": "NFR-SCL-002",
+    "category": "Scalability",
+    "statement": "Stateless API instances scale horizontally.",
+    "target": "Linear throughput to 4 instances ±20% (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Load test",
+    "milestone": "M18",
+    "findings": []
+  },
+  {
+    "id": "NFR-MNT-001",
+    "category": "Maintainability",
+    "statement": "Static analysis and formatting enforced in CI; no new High issues.",
+    "target": "0 new High issues",
+    "target_class": "FIXED",
+    "measurement": "Sonar/SpotBugs/ESLint",
+    "milestone": "M2",
+    "findings": [
+      "ARCH-002"
+    ]
+  },
+  {
+    "id": "NFR-MNT-002",
+    "category": "Maintainability",
+    "statement": "Architecture decisions recorded as ADRs.",
+    "target": "1 ADR per significant decision",
+    "target_class": "FIXED",
+    "measurement": "Review checklist",
+    "milestone": "M2",
+    "findings": [
+      "DOC-002"
+    ]
+  },
+  {
+    "id": "NFR-EXT-001",
+    "category": "Extensibility",
+    "statement": "New retrieval strategy, provider adapter or metric added without modifying core orchestration code.",
+    "target": "Demonstrated by one sample extension per SPI",
+    "target_class": "FIXED",
+    "measurement": "Architecture test",
+    "milestone": "M3.1 / M7",
+    "findings": [
+      "ARCH-003"
+    ]
+  },
+  {
+    "id": "NFR-TST-001",
+    "category": "Testability",
+    "statement": "Every pipeline stage runnable with deterministic fakes; CI makes zero paid provider calls.",
+    "target": "0 outbound provider calls in CI (network-deny)",
+    "target_class": "FIXED",
+    "measurement": "CI network policy",
+    "milestone": "M1.4",
+    "findings": [
+      "TEST-003",
+      "SEC-006"
+    ]
+  },
+  {
+    "id": "NFR-TST-002",
+    "category": "Testability",
+    "statement": "Line coverage for core modules.",
+    "target": "≥ 70% (proposed; set in M2)",
+    "target_class": "PROPOSED",
+    "measurement": "JaCoCo",
+    "milestone": "M2",
+    "findings": [
+      "TEST-002"
+    ]
+  },
+  {
+    "id": "NFR-ACC-001",
+    "category": "Accessibility",
+    "statement": "UI conforms to WCAG 2.2 AA.",
+    "target": "0 critical/serious axe violations; keyboard-only flows pass",
+    "target_class": "FIXED",
+    "measurement": "axe-core in CI + manual audit",
+    "milestone": "M1.4 (chat) / each UI milestone",
+    "findings": [
+      "DEF-022"
+    ]
+  },
+  {
+    "id": "NFR-AUD-001",
+    "category": "Auditability",
+    "statement": "Audit events for ingestion, deletion, permission, promotion and cloud-usage authorization changes.",
+    "target": "100% of listed actions audited",
+    "target_class": "FIXED",
+    "measurement": "Audit tests",
+    "milestone": "M3.2 / M18",
+    "findings": []
+  },
+  {
+    "id": "NFR-OBS-001",
+    "category": "Observability",
+    "statement": "Every request has a correlation/trace id propagated to logs and traces.",
+    "target": "100% of requests",
+    "target_class": "FIXED",
+    "measurement": "Trace tests",
+    "milestone": "M3.1",
+    "findings": [
+      "ARCH-004"
+    ]
+  },
+  {
+    "id": "NFR-OBS-002",
+    "category": "Observability",
+    "statement": "Golden-signal metrics (latency, traffic, errors, saturation) exported for API and ingestion.",
+    "target": "Exported and dashboarded",
+    "target_class": "FIXED",
+    "measurement": "Dashboard review",
+    "milestone": "M3.1",
+    "findings": [
+      "ARCH-004"
+    ]
+  },
+  {
+    "id": "NFR-CON-001",
+    "category": "Data consistency",
+    "statement": "Chunks, embeddings, index and graph facts reference the same document version; no orphan rows.",
+    "target": "0 orphans in consistency check",
+    "target_class": "FIXED",
+    "measurement": "Scheduled consistency job",
+    "milestone": "M6.1",
+    "findings": [
+      "DEF-010"
+    ]
+  },
+  {
+    "id": "NFR-CON-002",
+    "category": "Data consistency",
+    "statement": "Single schema migration history (Flyway) for all environments.",
+    "target": "100% of schema changes via migrations",
+    "target_class": "FIXED",
+    "measurement": "CI migration test",
+    "milestone": "M1.1",
+    "findings": [
+      "ARCH-001"
+    ]
+  },
+  {
+    "id": "NFR-RET-001",
+    "category": "Data retention",
+    "statement": "Configurable retention for traces, logs, feedback and deleted document versions.",
+    "target": "Policies documented and enforced",
+    "target_class": "FIXED",
+    "measurement": "Retention job tests",
+    "milestone": "M18",
+    "findings": []
+  },
+  {
+    "id": "NFR-BCK-001",
+    "category": "Backup and recovery",
+    "statement": "Database and object storage backups with tested restore.",
+    "target": "RPO ≤ 24 h, RTO ≤ 4 h (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Restore drill",
+    "milestone": "M18",
+    "findings": []
+  },
+  {
+    "id": "NFR-DR-001",
+    "category": "Disaster recovery",
+    "statement": "Documented DR procedure for the production deployment.",
+    "target": "DR drill passes once per release (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Drill record",
+    "milestone": "M19",
+    "findings": []
+  },
+  {
+    "id": "NFR-PORT-001",
+    "category": "Deployment portability",
+    "statement": "Runs locally via Docker Compose and in Kubernetes via Helm with the same images.",
+    "target": "Both paths pass smoke tests",
+    "target_class": "FIXED",
+    "measurement": "CI smoke",
+    "milestone": "M1.1 (compose) / M18 (Helm)",
+    "findings": [
+      "ARCH-001"
+    ]
+  },
+  {
+    "id": "NFR-RES-001",
+    "category": "Resource utilization",
+    "statement": "Ingestion heap bounded independent of document size for text formats.",
+    "target": "Peak heap ≤ 512 MB for 50 MB text (proposed)",
+    "target_class": "PROPOSED",
+    "measurement": "Benchmark",
+    "milestone": "M1.2 / M6.3",
+    "findings": [
+      "DEF-008",
+      "PERF-003"
+    ]
+  },
+  {
+    "id": "NFR-COST-001",
+    "category": "Cost management",
+    "statement": "Per-request and per-period token/cost budgets enforced; cost per query reported.",
+    "target": "Budget breaches blocked; cost tracked for 100% of calls",
+    "target_class": "FIXED",
+    "measurement": "Budget tests + metrics",
+    "milestone": "M3.1",
+    "findings": [
+      "SEC-001",
+      "DEF-014"
+    ]
+  },
+  {
+    "id": "NFR-PIND-001",
+    "category": "Model provider independence",
+    "statement": "Switching providers for any role requires configuration only.",
+    "target": "Demonstrated for generation + embedding",
+    "target_class": "FIXED",
+    "measurement": "Contract tests",
+    "milestone": "M7",
+    "findings": [
+      "ARCH-003"
+    ]
+  },
+  {
+    "id": "NFR-COMP-001",
+    "category": "API backward compatibility",
+    "statement": "Existing v1 endpoints and fields preserved; changes additive; breaking changes only in a new version with deprecation notice.",
+    "target": "0 breaking changes to v1 (contract tests)",
+    "target_class": "FIXED",
+    "measurement": "Recorded-response contract tests",
+    "milestone": "M1.3 onward",
+    "findings": [
+      "DEF-019"
+    ]
+  },
+  {
+    "id": "NFR-REPRO-001",
+    "category": "Reproducibility",
+    "statement": "Deterministic evaluation runs reproduce identical metrics from a snapshot; stochastic runs report variance.",
+    "target": "Identical for deterministic; CI width reported for stochastic",
+    "target_class": "FIXED",
+    "measurement": "Re-run test",
+    "milestone": "M4.1",
+    "findings": []
+  },
+  {
+    "id": "NFR-REPRO-002",
+    "category": "Reproducibility",
+    "statement": "Builds are reproducible across supported JDKs and pinned images.",
+    "target": "Enforcer + pinned digests",
+    "target_class": "FIXED",
+    "measurement": "CI",
+    "milestone": "M1.1",
+    "findings": [
+      "DEF-003",
+      "ARCH-001"
+    ]
+  }
+]

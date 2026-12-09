@@ -1,0 +1,25 @@
+@startuml 05-proposed-system-context
+title PROPOSED — System Context (AdvancedRAGStudio target, pending approval)
+actor "End user" as u
+actor "KB owner" as kb
+actor "Evaluator" as ev
+actor "Administrator" as adm
+rectangle "AdvancedRAGStudio" as sys #E8F0FE
+cloud "Model providers\n(Gemini today; others/local via abstraction)" as mp
+rectangle "Identity provider (OIDC)\n[HD-11]" as idp
+rectangle "Object storage\n[optional, HD-12]" as obj
+rectangle "Tracing backend\n[HD-14]" as tr
+rectangle "CI (GitHub Actions)" as ci
+u --> sys : ask, view citations
+kb --> sys : manage KBs, documents
+ev --> sys : datasets, runs, comparisons
+adm --> sys : models, budgets, access
+sys --> mp : embeddings, chat, judge, rerank (budgeted)
+sys --> idp : authenticate
+sys --> obj : originals, extracted text
+sys --> tr : OpenTelemetry traces
+ci --> sys : tests + evaluation gates
+legend right
+PROPOSED. Bracketed items depend on human decisions.
+end legend
+@enduml

@@ -1,0 +1,22 @@
+@startuml 08-proposed-graph-rag-pipeline
+title PROPOSED — Graph RAG pipeline (M10–M12)
+partition "Build (offline, per KB version)" {
+  start
+  :Chunks of document version;
+  :Entity + relation extraction (LLM / rules)\nwith provenance (chunk id, span);
+  :Ontology mapping + entity resolution;
+  :Write versioned graph snapshot (AGE / Neo4j, HD-17);
+  :Community detection + summaries (optional);
+  :Consistency checks (dangling, duplicates);
+  stop
+}
+partition "Query (online)" {
+  start
+  :Query -> entity linking;
+  :Neighbourhood / path expansion (bounded hops);
+  :Collect supporting chunks via provenance;
+  :Fuse with vector results (M12 hybrid);
+  :Context builder + generation with\ngraph-path explanations;
+  stop
+}
+@enduml

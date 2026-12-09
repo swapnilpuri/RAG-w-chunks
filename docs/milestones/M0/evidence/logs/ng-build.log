@@ -1,0 +1,18 @@
+[1m[33m[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`[39m[22m
+[33m❯[39m Building...
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[32m✔[39m Building...
+[1mInitial chunk files[22m  [2m | [22m[1mNames[22m        [2m | [22m [1mRaw size[22m[2m | [22m[1mEstimated transfer size[22m
+[32mmain-KACF4FZX.js[39m     [2m | [22m[2mmain[22m         [2m | [22m[36m264.48 kB[39m[2m | [22m               [36m71.39 kB[39m
+[32mpolyfills-5CFQRCPP.js[39m[2m | [22m[2mpolyfills[22m    [2m | [22m [36m34.59 kB[39m[2m | [22m               [36m11.33 kB[39m
+[32mstyles-LZ6IPE4F.css[39m  [2m | [22m[2mstyles[22m       [2m | [22m[36m275 bytes[39m[2m | [22m              [36m275 bytes[39m
+
+[1m [22m                    [2m | [22m[1mInitial total[22m[2m | [22m[1m299.34 kB[22m[2m | [22m               [1m83.00 kB[22m
+
+Application bundle generation complete. [3.051 seconds] - 2026-12-09T06:24:30.854Z
+
+Output location: <M0_SCRATCH>\ui\chat-ui\dist\chat-ui
+
