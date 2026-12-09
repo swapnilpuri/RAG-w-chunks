@@ -25,6 +25,9 @@
     
     <!-- Modules -->
     <modules>
+        <!-- M1.1-B (HD-04): the single schema owner. Built first; the services depend on its schema
+             contract and conformance checks, never on Flyway. -->
+        <module>database-migrations</module>
         <module>demorag</module>
         <module>document-streaming-ingestion-service</module>
     </modules>
@@ -53,6 +56,16 @@
         <commons-collections4.version>4.4</commons-collections4.version>
         <google-cloud-aiplatform.version>3.34.0</google-cloud-aiplatform.version>
         <spring-dotenv.version>4.0.0</spring-dotenv.version>
+        <!-- M1.1-B: Flyway pinned explicitly to the release Spring Boot 3.5.6 manages (verified on
+             Java 21 against PostgreSQL 17.12 / pgvector 1.0.0). Used only by database-migrations. -->
+        <flyway.version>11.7.2</flyway.version>
+        <!-- M1.1-B: disposable database integration-test lane (profile db-it), see
+             scripts/ci/run-db-integration-tests.sh. Unit tests can be skipped in that lane only,
+             because the ordinary hermetic lane has already run them. -->
+        <rag.it.skip-unit-tests>false</rag.it.skip-unit-tests>
+        <!-- Each module that owns database integration tests sets this to true, so its suite can never
+             pass by running nothing. The aggregator itself has no tests. -->
+        <rag.it.require-tests>false</rag.it.require-tests>
     </properties>
     
     <!-- Dependency Management -->
@@ -238,5 +251,56 @@
             </plugin>
         </plugins>
     </build>
-    
+
+    <profiles>
+        <!-- M1.1-B: disposable database integration tests (*IT classes), run by
+             scripts/ci/run-db-integration-tests.sh inside an internal Docker network with a pinned
+             PostgreSQL/pgvector fixture and no route to the internet. Never active in an ordinary
+             build, so `mvnw verify` never connects to a database. -->
+        <profile>
+            <id>db-it</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <skipTests>${rag.it.skip-unit-tests}</skipTests>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <!-- A required suite must never pass by running nothing. -->
+                            <failIfNoTests>${rag.it.require-tests}</failIfNoTests>
+                            <workingDirectory>${project.build.directory}/it-work</workingDirectory>
+                            <systemPropertyVariables>
+                                <rag.it.lane>db</rag.it.lane>
+                                <hermetic.test.workdir>${project.build.directory}/it-work</hermetic.test.workdir>
+                                <hermetic.module.basedir>${project.basedir}</hermetic.module.basedir>
+                                <rag.it.report.dir>${project.build.directory}/it-reports</rag.it.report.dir>
+                            </systemPropertyVariables>
+                            <environmentVariables>
+                                <!-- Provider credentials are never inherited (same as the unit lane). -->
+                                <GOOGLE_API_KEY>hermetic-test-dummy-not-a-key</GOOGLE_API_KEY>
+                                <GEMINI_API_KEY>hermetic-test-dummy-not-a-key</GEMINI_API_KEY>
+                                <DB_PASSWORD>hermetic-test-disposable-not-a-secret</DB_PASSWORD>
+                                <DB_USERNAME>hermetic_test_user</DB_USERNAME>
+                            </environmentVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

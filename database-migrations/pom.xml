@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- HD-04 / ARCH-001 (M1.1-B): the single, independently executable owner of the application
+         database schema. Inherits the root Java 21 Enforcer, encoding and hermetic Surefire setup. -->
+    <parent>
+        <groupId>com.rag.learning</groupId>
+        <artifactId>rag-parent</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>database-migrations</artifactId>
+    <packaging>jar</packaging>
+    <name>database-migrations</name>
+    <description>Versioned Flyway migrations, schema contract, conformance checks and the explicit
+        migration/adoption command line for the AdvancedRAGStudio database (HD-04).</description>
+
+    <properties>
+        <!-- Database integration tests of this module are mandatory in the db-it lane. -->
+        <rag.it.require-tests>true</rag.it.require-tests>
+    </properties>
+
+    <dependencies>
+        <!-- Needed by the schema contract and conformance checks, which the services also use. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+
+        <!-- Flyway is optional: it is packaged into the command-line JAR (classifier "cli"), but never
+             reaches the services that depend on this module, so they can neither run Flyway nor have
+             Spring Boot auto-configure it (HD-04: services validate only). -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>${flyway.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>${flyway.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The plain JAR (schema contract, conformance checks, migration scripts) is what the
+                 services depend on. The executable command line is a separate JAR with classifier
+                 "cli". Nothing in an ordinary build connects to a database or migrates anything. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>cli-jar</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>cli</classifier>
+                            <mainClass>com.rag.learning.db.cli.RagDbCli</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Shared disposable-database test support for the service modules' integration tests. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
