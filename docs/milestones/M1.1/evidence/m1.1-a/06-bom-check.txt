@@ -1,0 +1,20 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+=== sh scripts/ci/check-no-bom.sh --self-test   (temporary git repository, never the real tree)
+  ok   - valid UTF-8, non-ASCII and binary files pass (exit 0)
+  ok   - injected leading BOM in a Java source is rejected (exit 1)
+  ok   - offending path reported without file contents
+  ok   - allow-listed BOM file passes (exit 0)
+  ok   - stale allow-list entry (BOM removed) fails (exit 1)
+  ok   - stale allow-list entry (file missing) fails (exit 1)
+  ok   - leading BOM in a .properties file is rejected (exit 1)
+  ok   - non-repository directory is a usage error (exit 2)
+check-no-bom self-test: PASS
+
+=== sh scripts/ci/check-no-bom.sh .   (final tree)
+check-no-bom: checked=210 allow-listed=11 violations=0
+
+=== Disposable copy of the M1.1-A tree with a leading BOM injected into a real Java source
+$ scripts/ci/check-no-bom.sh .   # disposable copy of the M1.1-A tree, leading BOM injected into document-streaming-ingestion-service/src/main/java/com/learning/rag/route/DocumentIngestionRoute.java
+BOM: document-streaming-ingestion-service/src/main/java/com/learning/rag/route/DocumentIngestionRoute.java
+check-no-bom: checked=202 allow-listed=11 violations=1
+exit=1

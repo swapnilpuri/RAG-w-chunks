@@ -1,0 +1,20 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Pinned: apache-maven-3.9.12-bin.zip, distributionSha256Sum=305773a68d6ddfd413df58c82b3f8050e89778e777f3a745c8e5b8cbea4018ef
+Derivation: SHA-512 of the downloaded zip equals the official Maven Central .sha512
+  (0ef0d074761a55e7b982fd7f2cd6ea2da028289c73156ebd488c0513efbff8a64ac5bc0c11c3b8bbced930ce15238ecef344b0e065ae54f7cdca8c86cf39e736); SHA-256 computed from the same file.
+
+=== Linux, JDK 21 container with unzip, fresh wrapper home: ./mvnw -B -v
+Apache Maven 3.9.12 (848fbb4bf2d427b72bdb2471c22fced7ebd9a7a1)
+Maven home: /root/.m2/wrapper/dists/apache-maven-3.9.12/6068d197
+Java version: 21.0.10, vendor: Eclipse Adoptium, runtime: /opt/java/openjdk
+
+=== Linux, checksum tampered to 000...0, fresh wrapper home: ./mvnw -B -v   -> must fail
+Error: Failed to validate Maven distribution SHA-256, your Maven distribution might be compromised.
+If you updated your Maven version, you need to update the specified distributionSha256Sum property.
+
+=== Linux image without unzip: the official only-script wrapper falls back to .tar.gz, whose SHA-256 differs -> rejected (fail closed)
+Error: Failed to validate Maven distribution SHA-256, your Maven distribution might be compromised.
+
+=== Windows native, fresh MAVEN_USER_HOME: .\mvnw.cmd -B -v   (PowerShell download + SHA-256 validation)
+Apache Maven 3.9.12 (848fbb4bf2d427b72bdb2471c22fced7ebd9a7a1)
+Java version: 27, vendor: Oracle Corporation, runtime: <host-jdk-27>

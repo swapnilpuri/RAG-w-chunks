@@ -33,8 +33,12 @@ Set credentials through environment variables or a local `.env` file. Do not com
 ```bash
 GOOGLE_API_KEY=your-gemini-api-key
 DB_USERNAME=rag_user
-DB_PASSWORD=rag_password
+DB_PASSWORD=   # required, no default: choose a local password
 ```
+
+`DB_PASSWORD` is required by both the service and `docker-compose.yaml`; neither has a default.
+Compose publishes PostgreSQL on `127.0.0.1:5432` only. Set `document.polling.enabled=false` to start the
+service without the file poller.
 
 Important settings in `src/main/resources/application.properties`:
 
@@ -93,11 +97,14 @@ The route accepts `.md` and `.markdown`, so the synthetic corpus can be ingested
 
 ## Tests
 
-Run all module tests:
+Run all tests from the repository root (Java 21 only, see the root README):
 
 ```bash
-mvn test
+./mvnw -B clean verify        # Windows: .\mvnw.cmd -B clean verify
 ```
+
+Tests are hermetic: `.env` is never loaded, model providers are mocked and name resolution of provider
+hosts is denied, and the file polling route is not registered.
 
 The tests include coverage for chunking and Markdown/text extraction.
 

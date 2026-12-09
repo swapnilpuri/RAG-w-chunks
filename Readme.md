@@ -173,8 +173,8 @@ This is important for reducing hallucination and making out-of-scope behavior te
 
 ## Prerequisites
 
-- Java 21 or higher
-- Maven 3.8+
+- Java 21 (exactly; the build enforces `[21,22)`)
+- Maven 3.9+ (or the included root Maven wrapper, `mvnw` / `mvnw.cmd`)
 - Node.js and npm for the Angular UI
 - Docker and Docker Compose
 - Google Gemini API key
@@ -194,8 +194,11 @@ Example values:
 ```bash
 GOOGLE_API_KEY=your-gemini-api-key
 DB_USERNAME=rag_user
-DB_PASSWORD=rag_password
+DB_PASSWORD=   # required, no default: choose a local password
 ```
+
+`DB_PASSWORD` has no default in the application configuration or in Docker Compose. The services and
+`docker compose` refuse to start without it. Compose publishes PostgreSQL on `127.0.0.1` only.
 
 Important configuration values:
 
@@ -255,9 +258,24 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 
 From the repository root:
 
+The root Maven wrapper is the authoritative entry point. It pins Maven 3.9.12 and verifies the
+downloaded distribution against a SHA-256 checksum. Java 21 is the only supported JDK: Maven Enforcer
+(`requireJavaVersion [21,22)`) stops the build in the `validate` phase on any other JDK, including
+direct module builds.
+
 ```bash
-mvn clean test
+# Windows
+.\mvnw.cmd -B clean verify
+
+# Linux/macOS (needs `unzip` for the checksum-verified distribution download)
+./mvnw -B clean verify
+
+# System Maven 3.9+
+mvn -B clean verify
 ```
+
+Point `JAVA_HOME` at a JDK 21 for the current shell only if your default JDK is different. Tests are
+hermetic: they never load a `.env`, never call a model provider and never start the file poller.
 
 Build the Angular UI:
 

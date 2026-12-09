@@ -1,0 +1,24 @@
+M1.1-A verification extract (sanitised: local paths replaced by <scratch>/<home>; selected lines only).
+Source tree: d9e5d559b4b527b7ce078f012f3fbe520d39409a (pom.xml identical to final)
+Command: mvn -B -o -f <module>/pom.xml help:effective-pom   (JDK 21 container); count of matching lines
+
+== demorag
+      2 <artifactId>maven-enforcer-plugin</artifactId>
+      1 <id>enforce-java-21-and-maven</id>
+      1 <maven.compiler.release>21</maven.compiler.release>
+      1 <phase>validate</phase>
+      1 <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+      1 <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+      1 <skip>false</skip>
+      1 <version>[21,22)</version>
+      1 <version>[3.9.0,)</version>
+== document-streaming-ingestion-service
+      2 <artifactId>maven-enforcer-plugin</artifactId>
+      1 <id>enforce-java-21-and-maven</id>
+      1 <maven.compiler.release>21</maven.compiler.release>
+      1 <phase>validate</phase>
+      1 <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+      1 <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+      1 <skip>false</skip>
+      1 <version>[21,22)</version>
+      1 <version>[3.9.0,)</version>
