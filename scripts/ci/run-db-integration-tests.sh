@@ -24,6 +24,13 @@
 #   RAG_IT_LOG           log file (default db-it.log)
 #   RAG_IT_RUNNER_USER   uid:gid of the runner (default the invoking user; Docker Desktop on Windows may
 #                        need 0:0 when earlier container builds wrote target/ as root)
+#   RAG_IT_ALLOW_EMPTY_MODULES=1
+#                        LOCAL, FILTERED developer runs only (e.g. -pl demorag -am -Dit.test=X): accept
+#                        upstream modules that ran no integration test. CI never sets it.
+#
+# Zero-test guard: Failsafe passes a module whose filter selected no test (it writes no summary), so
+# after Maven every module that took part must have run at least one integration test and skipped
+# none; stale reports are removed before the run so they cannot stand in for this run's results.
 set -euo pipefail
 
 PG_IMAGE="pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061"
@@ -130,9 +137,35 @@ docker run --rm --name "$RUNNER" --label "$LABEL" --network "$NET" \
   -e RAG_IT_LEGACY_ADMIN_USER=rag_it_admin -e RAG_IT_LEGACY_ADMIN_PASSWORD="$LEGACY_PW" \
   -v "$M2_DIR:/m2" -v "$WORK_DIR:/work" -w /work \
   "$RUNNER_IMAGE" \
-  bash -c "java -version 2>&1 | head -1 && $MAVEN_CMD -B -o -ntp -Pdb-it verify -Drag.it.skip-unit-tests=true $*" \
+  bash -c "java -version 2>&1 | head -1 && rm -rf ./*/target/failsafe-reports && $MAVEN_CMD -B -o -ntp -Pdb-it verify -Drag.it.skip-unit-tests=true $*" \
   2>&1 | tee "$LOG"
 status=${PIPESTATUS[0]}
 set -e
 echo "db-it: Maven exit status $status"
+# Sum one attribute over the <testsuite> elements of a module's Failsafe reports (0 when none).
+suite_total() {
+  cat "$1"/TEST-*.xml 2>/dev/null | grep -o '<testsuite [^>]*' | grep -o " $2=\"[0-9]*\"" \
+    | grep -o '[0-9][0-9]*' | awk '{ s += $1 } END { print s + 0 }' || true
+}
+if [ "$status" -eq 0 ]; then
+  for reports in ./*/target/failsafe-reports; do
+    [ -d "$reports" ] || continue
+    module="${reports#./}"; module="${module%%/*}"
+    ran=$(suite_total "$reports" tests)
+    skipped=$(suite_total "$reports" skipped)
+    if [ "$skipped" -ne 0 ]; then
+      echo "db-it: FAIL: $module skipped $skipped integration test(s); skips are failures" | tee -a "$LOG"
+      status=1
+    elif [ "$ran" -eq 0 ]; then
+      if [ "${RAG_IT_ALLOW_EMPTY_MODULES:-0}" = "1" ]; then
+        echo "db-it: WARNING: $module ran no integration test (accepted: RAG_IT_ALLOW_EMPTY_MODULES=1, local filtered run)" | tee -a "$LOG"
+      else
+        echo "db-it: FAIL: $module ran no integration test; a zero-test suite is a failure" | tee -a "$LOG"
+        status=1
+      fi
+    else
+      echo "db-it: $module ran $ran integration test(s), 0 skipped" | tee -a "$LOG"
+    fi
+  done
+fi
 exit "$status"
