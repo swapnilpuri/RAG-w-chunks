@@ -84,7 +84,7 @@ public class DocumentIngestionRoute extends RouteBuilder {
         
         // File polling route example (if you want to poll a directory)
         from("file:{{document.input.path}}"
-         + "?include=.*\\.(pdf|PDF|xlsx|XLSX|docx|DOCX)"
+         + "?include=.*\\.(pdf|PDF|xlsx|XLSX|docx|DOCX|txt|TXT|md|MD|markdown|MARKDOWN)"
             + "&noop=false"
             + "&preMove=inprogress"
             + "&readLock=changed"
