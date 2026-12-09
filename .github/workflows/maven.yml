@@ -122,7 +122,7 @@ jobs:
         run: >
           python3 scripts/ci/check-test-evidence.py --db-it db-it.log
           database-migrations=DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RuntimeRolePrivilegeIT
-          demorag=DemoragDatabaseIT
+          demorag=DemoragDatabaseIT,RetrievalCorrectnessIT,RetrievalBenchmarkIT
           document-streaming-ingestion-service=IngestionDatabaseIT
 
       - name: Root compose database smoke test (disposable project, refusals, explicit migration)
@@ -143,6 +143,7 @@ jobs:
           path: |
             */target/surefire-reports/
             */target/failsafe-reports/
+            */target/it-reports/
             build-jdk21.log
             db-it.log
           retention-days: 14

@@ -8,6 +8,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.SystemPromptTemplate;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import com.rag.learning.demorag.config.RetrievalProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -28,23 +29,23 @@ public class EnhancedRagService {
     @Value("classpath:/rag/system-prompt-template.st")
     private Resource systemPromptTemplate;
 
-    @Value("${rag.retrieval.top-k:5}")
-    private int topK;
+    private final int topK;
 
-    @Value("${rag.retrieval.similarity-threshold:0.3}")
-    private double similarityThreshold;
+    private final double similarityThreshold;
 
-    @Value("${rag.retrieval.max-context-length:8000}")
-    private int maxContextLength;
+    private final int maxContextLength;
 
-    @Value("${rag.retrieval.fetch-adjacent-chunks:true}")
-    private boolean fetchAdjacentChunks;
+    private final boolean fetchAdjacentChunks;
 
     public EnhancedRagService(GoogleGenAiChatModel chatModel, EmbeddingService embeddingService,
-                               ChunkRetrievalService chunkRetrievalService) {
+                               ChunkRetrievalService chunkRetrievalService, RetrievalProperties retrievalProperties) {
         this.chatModel = chatModel;
         this.embeddingService = embeddingService;
         this.chunkRetrievalService = chunkRetrievalService;
+        this.topK = retrievalProperties.getTopK();
+        this.similarityThreshold = retrievalProperties.getSimilarityThreshold();
+        this.maxContextLength = retrievalProperties.getMaxContextLength();
+        this.fetchAdjacentChunks = retrievalProperties.isFetchAdjacentChunks();
     }
 
     /**
@@ -92,35 +93,30 @@ public class EnhancedRagService {
     }
 
     /**
-     * Retrieve relevant chunks via similarity search
+     * Retrieve relevant chunks: ANN candidates re-scored exactly (or the exact path), the similarity
+     * threshold on the exact cosine similarity, then at most top-K (M1.1-C). Failures propagate to
+     * {@link #generateResponse}; they are never reported as "no results".
      */
-    private List<ChunkResult> retrieveRelevantChunks(String query) {
-        try {
-            float[] queryEmbedding = embeddingService.generateEmbedding(query);
-            log.info("Query embedding generated: {} dimensions", queryEmbedding.length);
+    private List<ChunkResult> retrieveRelevantChunks(String query) throws java.io.IOException {
+        float[] queryEmbedding = embeddingService.generateEmbedding(query);
+        log.info("Query embedding generated: {} dimensions", queryEmbedding.length);
 
-            // Fetch more than topK so there's still `topK` left after threshold filtering
-            List<ChunkResult> chunks = chunkRetrievalService.searchSimilarChunks(queryEmbedding, topK * 2);
+        ChunkRetrievalService.RetrievalOutcome outcome = chunkRetrievalService.retrieve(queryEmbedding);
+        List<ChunkResult> chunks = outcome.rankedCandidates();
 
-            // Filter by threshold
-            List<ChunkResult> filtered = chunks.stream()
-                .filter(chunk -> chunk.getSimilarity() >= similarityThreshold)
-                .limit(topK)
-                .collect(Collectors.toList());
+        List<ChunkResult> filtered = chunks.stream()
+            .filter(chunk -> chunk.getSimilarity() >= similarityThreshold)
+            .limit(topK)
+            .collect(Collectors.toList());
 
-            log.info("Retrieved {} chunks (filtered from {} candidates)",
-                filtered.size(), chunks.size());
+        log.info("Retrieved {} chunks (filtered from {} candidates, path={}, fallbackReason={})",
+            filtered.size(), chunks.size(), outcome.path(), outcome.fallbackReason());
 
-            filtered.forEach(chunk ->
-                log.debug("Chunk: doc={}, idx={}, sim={}",
-                    chunk.getFilename(), chunk.getChunkIndex(), String.format("%.3f", chunk.getSimilarity())));
+        filtered.forEach(chunk ->
+            log.debug("Chunk: doc={}, idx={}, sim={}",
+                chunk.getFilename(), chunk.getChunkIndex(), String.format("%.3f", chunk.getSimilarity())));
 
-            return filtered;
-
-        } catch (Exception e) {
-            log.error("Error retrieving chunks", e);
-            return List.of();
-        }
+        return filtered;
     }
 
     /**

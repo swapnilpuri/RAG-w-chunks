@@ -10,12 +10,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.learning.rag.DocumentIngestionServiceApplication;
 import com.learning.rag.config.DatabaseSchemaReadiness;
 import com.learning.rag.service.EmbeddingService;
 import com.learning.rag.service.StreamingIngestionService;
 import com.learning.rag.support.HermeticSpringBootTest;
+import com.rag.learning.db.contract.EmbeddingValidationException;
 import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.db.conformance.RuntimeSchemaVerifier.SchemaNotReadyException;
 import com.rag.learning.db.it.DisposablePostgres;
@@ -44,6 +46,8 @@ import static org.mockito.Mockito.when;
  *   <li>Startup verifies the migrated schema with the least-privilege runtime role and changes no
  *       schema object (no DDL, no migration).</li>
  *   <li>Ingestion persists documents, chunks and exact 3072-dimension vectors through the real schema.</li>
+ *   <li>An embedding of the wrong dimension is rejected with a classified error before persistence and
+ *       the whole document is rolled back (M1.1-C, DEF-004): no truncation, padding or partial rows.</li>
  *   <li>Startup fails, without changing anything, on an unmigrated database, with the wrong role, or on
  *       an unmanaged legacy-shaped database.</li>
  * </ul>
@@ -134,6 +138,38 @@ class IngestionDatabaseIT {
                         .as("component %d", i).isEqualTo(Float.floatToIntBits(expected[i]));
             }
         });
+        assertThat(DisposablePostgres.catalogSnapshot(Server.PG17, database)).isEqualTo(catalogBeforeStartup);
+    }
+
+    @Test
+    void aWrongDimensionEmbeddingIsRejectedBeforePersistenceAndTheDocumentIsRolledBack() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        // The first chunk gets a valid vector, later chunks a 768-dimension one: nothing may remain.
+        when(embeddingService.generateEmbedding(anyString())).thenAnswer(inv -> calls.getAndIncrement() == 0
+                ? SyntheticCorpus.vector(SEED, 1, 3072) : SyntheticCorpus.vector(SEED, 2, 768));
+        Path dir = Files.createTempDirectory(Path.of(System.getProperty("user.dir")), "ingest-it");
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            text.append("Paragraph ").append(i).append(": synthetic text for a rejected embedding.\n\n");
+        }
+        Path file = Files.writeString(dir.resolve("synthetic-rejected.md"), text, StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> ingestion.ingestDocumentStreaming(file.toFile(), "synthetic-rejected.md", "md"))
+                .hasRootCauseInstanceOf(EmbeddingValidationException.class)
+                .rootCause().satisfies(root -> assertThat(((EmbeddingValidationException) root).code())
+                        .isEqualTo(EmbeddingValidationException.Code.EMBEDDING_DIMENSION_MISMATCH));
+        assertThat(calls.get()).isGreaterThanOrEqualTo(2);
+
+        try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT (SELECT count(*) FROM document_master WHERE filename = 'synthetic-rejected.md'), "
+                     + "(SELECT count(*) FROM document_chunks ch JOIN document_master dm ON dm.id = ch.document_id "
+                     + "WHERE dm.filename = 'synthetic-rejected.md'), "
+                     + "(SELECT count(*) FROM document_chunks WHERE content LIKE '%for a rejected embedding%')")) {
+            rs.next();
+            assertThat(rs.getInt(1)).as("document rows").isZero();
+            assertThat(rs.getInt(2)).as("chunk rows").isZero();
+            assertThat(rs.getInt(3)).as("orphan chunk rows").isZero();
+        }
         assertThat(DisposablePostgres.catalogSnapshot(Server.PG17, database)).isEqualTo(catalogBeforeStartup);
     }
 
