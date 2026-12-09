@@ -1,0 +1,45 @@
+ extversion 
+------------
+ 0.5.1
+(1 row)
+
+                               Table "public.document_master"
+    Column    |            Type             | Collation | Nullable |         Default         
+--------------+-----------------------------+-----------+----------+-------------------------
+ id           | text                        |           | not null | gen_random_uuid()::text
+ filename     | character varying(500)      |           | not null | 
+ file_type    | character varying(10)       |           | not null | 
+ total_chunks | integer                     |           | not null | 0
+ metadata     | jsonb                       |           |          | 
+ ingested_at  | timestamp without time zone |           |          | CURRENT_TIMESTAMP
+Indexes:
+    "document_master_pkey" PRIMARY KEY, btree (id)
+    "document_master_filename_key" UNIQUE CONSTRAINT, btree (filename)
+Referenced by:
+    TABLE "document_chunks" CONSTRAINT "fk_document" FOREIGN KEY (document_id) REFERENCES document_master(id) ON DELETE CASCADE
+
+                               Table "public.document_chunks"
+   Column    |            Type             | Collation | Nullable |         Default         
+-------------+-----------------------------+-----------+----------+-------------------------
+ id          | text                        |           | not null | gen_random_uuid()::text
+ document_id | text                        |           | not null | 
+ chunk_index | integer                     |           | not null | 
+ content     | text                        |           | not null | 
+ embedding   | vector(3072)                |           |          | 
+ token_count | integer                     |           |          | 
+ metadata    | jsonb                       |           |          | 
+ created_at  | timestamp without time zone |           |          | CURRENT_TIMESTAMP
+Indexes:
+    "document_chunks_pkey" PRIMARY KEY, btree (id)
+    "document_chunks_document_id_chunk_index_key" UNIQUE CONSTRAINT, btree (document_id, chunk_index)
+Foreign-key constraints:
+    "fk_document" FOREIGN KEY (document_id) REFERENCES document_master(id) ON DELETE CASCADE
+
+                  indexname                  
+---------------------------------------------
+ document_master_pkey
+ document_master_filename_key
+ document_chunks_pkey
+ document_chunks_document_id_chunk_index_key
+(4 rows)
+

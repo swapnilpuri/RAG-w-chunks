@@ -1,0 +1,1223 @@
+[
+  {
+    "id": "CAP-EX-001",
+    "name": "Folder-polling ingestion (Apache Camel)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness: file → archive, rows created (m0-ingestion-harness.log). DocumentIngestionRoute.java:86-99",
+    "findings": [
+      "DEF-011",
+      "DEF-012"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-KB-004"
+    ]
+  },
+  {
+    "id": "CAP-EX-002",
+    "name": "PDF text extraction (page-by-page reader)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Corrupt-PDF failure path verified; successful PDF extraction not executed in M0. StreamingDocumentProcessor.java:62-132",
+    "findings": [
+      "PERF-003"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-KB-005"
+    ]
+  },
+  {
+    "id": "CAP-EX-003",
+    "name": "DOCX text extraction",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Static only. StreamingDocumentProcessor.java:67-72,134-159 (HEAD version closed the document before reading; fixed in uncommitted working tree)",
+    "findings": [
+      "PERF-003"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-004",
+    "name": "XLSX text extraction",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Static only; local failure/ folder contains two XLSX files from earlier user runs (cause unknown). StreamingDocumentProcessor.java:74-78,161-245",
+    "findings": [
+      "PERF-003"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-005",
+    "name": "TXT/Markdown extraction",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Working tree only (uncommitted): unit tests pass in BOM-stripped scratch copy; harness ingested .md. Not present at HEAD cc3a174.",
+    "findings": [
+      "DEF-001",
+      "DEF-020"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-006",
+    "name": "Streaming chunk generation",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Unit tests + probe. StreamingChunkingService.java:23-82",
+    "findings": [
+      "DEF-005",
+      "DEF-006"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-007",
+    "name": "Boundary-aware splitting (sentence/paragraph/whitespace, 100-char lookback)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Probe + existing tests. StreamingChunkingService.java:87-120",
+    "findings": [
+      "DEF-007"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHK-013"
+    ]
+  },
+  {
+    "id": "CAP-EX-008",
+    "name": "Chunk overlap (streaming)",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Overlap lost on 28/30 boundaries (probe); stored overlap 0 (harness).",
+    "findings": [
+      "DEF-005",
+      "DEF-006"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHK-002"
+    ]
+  },
+  {
+    "id": "CAP-EX-009",
+    "name": "Gemini document embeddings (ingestion)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Live call BLOCKED (no paid-call authorization); mocked in harness. EmbeddingService.java:42-158",
+    "findings": [
+      "PERF-001",
+      "SEC-006"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-010",
+    "name": "Document/chunk persistence with pgvector",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness: 3072-dim vectors stored, UUID ids, FK cascade.",
+    "findings": [
+      "DEF-008"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-011",
+    "name": "Duplicate filename rejection",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness duplicateFilenameIsRejected.",
+    "findings": [
+      "DEF-010"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-012",
+    "name": "Archive/failure routing",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness; leaves extra .camel copies.",
+    "findings": [
+      "DEF-011"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-013",
+    "name": "All-or-nothing document ingestion",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness mid-document failure: no partial rows (accidental, via single transaction).",
+    "findings": [
+      "DEF-008"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-014",
+    "name": "Embedding retry with linear backoff",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Static. EmbeddingService.java:58-85",
+    "findings": [
+      "PERF-001"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-015",
+    "name": "Schema initialization (init.sql)",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Tables created; index creation fails; container exits on first boot.",
+    "findings": [
+      "DEF-002",
+      "ARCH-001"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-016",
+    "name": "HNSW vector index",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "DDL present but cannot be created at 3072 dims (pgvector 0.5.1 and 1.0.0).",
+    "findings": [
+      "DEF-002"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-017",
+    "name": "Query embedding (demorag)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Mocked in harness; live call BLOCKED.",
+    "findings": [
+      "ARCH-003"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-018",
+    "name": "Basic Vector RAG (top-K, threshold, grouped context)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness against disposable DB with synthetic vectors and mocked models.",
+    "findings": [
+      "DEF-013",
+      "DEF-014",
+      "DEF-016"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-RET-001"
+    ]
+  },
+  {
+    "id": "CAP-EX-019",
+    "name": "Enhanced Vector RAG (adjacent chunks)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness; evidence displacement observed.",
+    "findings": [
+      "DEF-015",
+      "PERF-002"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-RET-002"
+    ]
+  },
+  {
+    "id": "CAP-EX-020",
+    "name": "Chunk deduplication",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Static (no duplicate scenario in harness). EnhancedRagService.java:171-180",
+    "findings": [
+      "-"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-QRY-014"
+    ]
+  },
+  {
+    "id": "CAP-EX-021",
+    "name": "Context length constraint (Enhanced, 8000 chars)",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Harness: enforced but displaces top evidence; Basic has none.",
+    "findings": [
+      "DEF-015",
+      "DEF-016"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-QRY-016"
+    ]
+  },
+  {
+    "id": "CAP-EX-022",
+    "name": "Prompt grounding via system prompt",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Rendered prompt captured (stray '$'); grounding effectiveness BLOCKED (needs live model).",
+    "findings": [
+      "DEF-018",
+      "SEC-008"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHAT-012"
+    ]
+  },
+  {
+    "id": "CAP-EX-023",
+    "name": "Grounded answer generation (Gemini 2.5 Flash)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Live generation BLOCKED; mocked.",
+    "findings": [
+      "PERF-004"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-024",
+    "name": "Unanswerable-query handling",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Harness: abstention via extra LLM call; conflated with errors.",
+    "findings": [
+      "DEF-013",
+      "DEF-014"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHAT-014"
+    ]
+  },
+  {
+    "id": "CAP-EX-025",
+    "name": "Source attribution in API responses",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "API returns no sources; only 'Source: filename' headers inside the prompt.",
+    "findings": [
+      "DEF-019"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-026",
+    "name": "REST API: GET/POST /api/rag/v1/ask, GET /ask-enhanced, GET /health",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Harness httpContracts.",
+    "findings": [
+      "DEF-019",
+      "SEC-001"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-027",
+    "name": "Error responses",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "500 with raw message for generation failure; 200 for retrieval failures.",
+    "findings": [
+      "DEF-013",
+      "SEC-009"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHAT-015"
+    ]
+  },
+  {
+    "id": "CAP-EX-028",
+    "name": "Debug endpoints",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "GET /api/debug/config verified; others static.",
+    "findings": [
+      "SEC-002"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-029",
+    "name": "Angular chat UI (send, loading, error, history list)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Production build passes; served locally; unit tests fail; not exercised against a live backend.",
+    "findings": [
+      "TEST-001",
+      "DEF-022"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-CHAT-016"
+    ]
+  },
+  {
+    "id": "CAP-EX-030",
+    "name": "Enhanced mode selection in UI",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "chat.ts:37",
+    "findings": [
+      "DEF-022"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-031",
+    "name": "Conversation-aware retrieval",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "History not sent to backend.",
+    "findings": [
+      "DEF-022"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-032",
+    "name": "Synthetic corpus (5 Markdown documents)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Files present; ingested in harness.",
+    "findings": [
+      "DEF-020"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-033",
+    "name": "Evaluation questions and expected sources (12 items)",
+    "status": "IMPLEMENTED_AND_VERIFIED",
+    "evidence": "Parsed (utf-8-sig); all expected_sources resolve to corpus files.",
+    "findings": [
+      "DEF-020",
+      "TEST-005"
+    ],
+    "kind": "existing",
+    "requirements": [
+      "FR-SYN-001"
+    ]
+  },
+  {
+    "id": "CAP-EX-034",
+    "name": "Evaluation runner",
+    "status": "DOCUMENTED_ONLY",
+    "evidence": "README/BLOG describe evaluation; no executable runner.",
+    "findings": [
+      "TEST-005"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-035",
+    "name": "Local DB via Docker Compose",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Image runs; init fails (DEF-002).",
+    "findings": [
+      "ARCH-001"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-036",
+    "name": "CI build",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "demorag only (static).",
+    "findings": [
+      "TEST-004"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-037",
+    "name": "Architecture diagrams (PlantUML)",
+    "status": "IMPLEMENTED_NOT_VERIFIED",
+    "evidence": "Not rendered (PlantUML unavailable); partially stale.",
+    "findings": [
+      "DOC-003"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-038",
+    "name": "Reranking",
+    "status": "DOCUMENTED_ONLY",
+    "evidence": "`rag.retrieval.enable-reranking=false` flag with no implementation.",
+    "findings": [
+      "DEF-021"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-039",
+    "name": "Streaming responses to client",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Server blocks on stream().",
+    "findings": [
+      "PERF-004"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-040",
+    "name": "Authentication/authorization",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "No security dependency.",
+    "findings": [
+      "SEC-001"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-041",
+    "name": "Observability (logs, processingTimeMs)",
+    "status": "PARTIALLY_IMPLEMENTED",
+    "evidence": "Logs and processingTimeMs only; no actuator/metrics/tracing.",
+    "findings": [
+      "ARCH-004"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-EX-042",
+    "name": "Live end-to-end answer quality",
+    "status": "BLOCKED",
+    "evidence": "Requires paid Gemini calls; not authorized in M0.",
+    "findings": [
+      "-"
+    ],
+    "kind": "existing",
+    "requirements": []
+  },
+  {
+    "id": "CAP-KB-01",
+    "name": "Knowledge bases, collections and metadata",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-001",
+      "FR-KB-002",
+      "FR-KB-009"
+    ]
+  },
+  {
+    "id": "CAP-KB-02",
+    "name": "Document upload, deletion and reprocessing",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-003",
+      "FR-KB-014",
+      "FR-KB-015"
+    ]
+  },
+  {
+    "id": "CAP-KB-03",
+    "name": "Extended extraction (HTML, OCR, tables)",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-006",
+      "FR-KB-007",
+      "FR-KB-008"
+    ]
+  },
+  {
+    "id": "CAP-KB-04",
+    "name": "Content identity, versioning and lineage",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-010",
+      "FR-KB-011",
+      "FR-KB-012",
+      "FR-KB-013",
+      "FR-KB-018"
+    ]
+  },
+  {
+    "id": "CAP-KB-05",
+    "name": "Ingestion jobs, failure capture and recovery",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-016",
+      "FR-KB-017",
+      "FR-KB-020"
+    ]
+  },
+  {
+    "id": "CAP-CHK-01",
+    "name": "Chunking strategies (fixed, recursive, semantic, sentence, token-aware)",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHK-001",
+      "FR-CHK-003",
+      "FR-CHK-004",
+      "FR-CHK-005",
+      "FR-CHK-009"
+    ]
+  },
+  {
+    "id": "CAP-CHK-02",
+    "name": "Structure-aware, parent-child and hierarchical chunking",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHK-006",
+      "FR-CHK-007",
+      "FR-CHK-008"
+    ]
+  },
+  {
+    "id": "CAP-CHK-03",
+    "name": "Chunking profiles, provenance and offsets",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHK-010",
+      "FR-CHK-012",
+      "FR-CHK-014"
+    ]
+  },
+  {
+    "id": "CAP-EMB-01",
+    "name": "Embedding provider adapters, batching and cache",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EMB-001",
+      "FR-EMB-002",
+      "FR-EMB-005",
+      "FR-EMB-007"
+    ]
+  },
+  {
+    "id": "CAP-EMB-02",
+    "name": "Embedding profiles, dimensions and normalization",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EMB-003",
+      "FR-EMB-004",
+      "FR-EMB-006",
+      "FR-EMB-014"
+    ]
+  },
+  {
+    "id": "CAP-EMB-03",
+    "name": "Vector indexes, exact/ANN search and re-embedding",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EMB-008",
+      "FR-EMB-009",
+      "FR-EMB-010"
+    ]
+  },
+  {
+    "id": "CAP-EMB-04",
+    "name": "Embedding visualization",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EMB-013"
+    ]
+  },
+  {
+    "id": "CAP-RET-01",
+    "name": "Strategy registry, dense retrieval and filters",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-003",
+      "FR-RET-009",
+      "FR-RET-020"
+    ]
+  },
+  {
+    "id": "CAP-RET-02",
+    "name": "Sparse, BM25, hybrid retrieval and fusion",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-004",
+      "FR-RET-005",
+      "FR-RET-006",
+      "FR-QRY-009",
+      "FR-QRY-010"
+    ]
+  },
+  {
+    "id": "CAP-RET-03",
+    "name": "Hierarchical and parent-child retrieval",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-007",
+      "FR-RET-008"
+    ]
+  },
+  {
+    "id": "CAP-RET-04",
+    "name": "Adaptive and corrective RAG",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-015",
+      "FR-RET-016",
+      "FR-QRY-008",
+      "FR-CHAT-011"
+    ]
+  },
+  {
+    "id": "CAP-RET-05",
+    "name": "Self-reflective and agentic RAG, answer verification",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-017",
+      "FR-RET-018",
+      "FR-CHAT-013"
+    ]
+  },
+  {
+    "id": "CAP-RET-06",
+    "name": "Multimodal extension",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-019"
+    ]
+  },
+  {
+    "id": "CAP-QRY-01",
+    "name": "Query transformation (rewrite, expand, decompose, multi-query, HyDE, step-back, contextualize)",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-QRY-001",
+      "FR-QRY-002",
+      "FR-QRY-003",
+      "FR-QRY-004",
+      "FR-QRY-005",
+      "FR-QRY-006",
+      "FR-QRY-007"
+    ]
+  },
+  {
+    "id": "CAP-QRY-02",
+    "name": "Reranking, MMR, compression, dynamic top-K",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-QRY-011",
+      "FR-QRY-012",
+      "FR-QRY-013",
+      "FR-QRY-015"
+    ]
+  },
+  {
+    "id": "CAP-KG-01",
+    "name": "Graph construction, extraction, resolution, provenance",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KG-001",
+      "FR-KG-002",
+      "FR-KG-003",
+      "FR-KG-004",
+      "FR-KG-007"
+    ]
+  },
+  {
+    "id": "CAP-KG-02",
+    "name": "Graph RAG local/global/multi-hop, communities, safe text-to-Cypher",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-010",
+      "FR-RET-011",
+      "FR-RET-012",
+      "FR-KG-010",
+      "FR-KG-011",
+      "FR-KG-013"
+    ]
+  },
+  {
+    "id": "CAP-KG-03",
+    "name": "Hybrid graph-vector(-lexical) retrieval",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-RET-013",
+      "FR-RET-014",
+      "FR-KG-012"
+    ]
+  },
+  {
+    "id": "CAP-KG-04",
+    "name": "Ontology, validation, versioning, consistency",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KG-005",
+      "FR-KG-006",
+      "FR-KG-008",
+      "FR-KG-009",
+      "FR-KG-016"
+    ]
+  },
+  {
+    "id": "CAP-KG-05",
+    "name": "Graph visualization and impact analysis",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KG-014",
+      "FR-KG-015"
+    ]
+  },
+  {
+    "id": "CAP-MDL-01",
+    "name": "Provider-independent model adapters and roles",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-MDL-001",
+      "FR-MDL-002",
+      "FR-MDL-003",
+      "FR-MDL-004",
+      "FR-MDL-005",
+      "FR-MDL-006",
+      "FR-MDL-007"
+    ]
+  },
+  {
+    "id": "CAP-MDL-02",
+    "name": "Model and prompt registry with versioning",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-MDL-008",
+      "FR-MDL-009",
+      "FR-MDL-010",
+      "FR-MDL-011"
+    ]
+  },
+  {
+    "id": "CAP-MDL-03",
+    "name": "Model lifecycle, fine-tuning, promotion and rollback",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EMB-012",
+      "FR-MDL-015",
+      "FR-MDL-016"
+    ]
+  },
+  {
+    "id": "CAP-MDL-04",
+    "name": "Execution profiles, cloud authorization and budgets",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-MDL-012",
+      "FR-MDL-013",
+      "FR-MDL-014",
+      "FR-ADM-003"
+    ]
+  },
+  {
+    "id": "CAP-CHAT-01",
+    "name": "Chat with selectable pipelines, streaming, conversation context",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHAT-001",
+      "FR-CHAT-005",
+      "FR-CHAT-006"
+    ]
+  },
+  {
+    "id": "CAP-CHAT-02",
+    "name": "Citations, evidence inspection and score visualization",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHAT-002",
+      "FR-CHAT-003",
+      "FR-CHAT-004"
+    ]
+  },
+  {
+    "id": "CAP-CHAT-03",
+    "name": "Versioned pipelines and visual designer",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHAT-007",
+      "FR-CHAT-008"
+    ]
+  },
+  {
+    "id": "CAP-SYN-01",
+    "name": "Synthetic document and question generation",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-SYN-002",
+      "FR-SYN-003",
+      "FR-SYN-004"
+    ]
+  },
+  {
+    "id": "CAP-SYN-02",
+    "name": "Question taxonomy, adversarial cases and reference annotations",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-SYN-005",
+      "FR-SYN-006",
+      "FR-SYN-007"
+    ]
+  },
+  {
+    "id": "CAP-SYN-03",
+    "name": "Dataset validation, annotation, versioning, golden/holdout, contamination control",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-SYN-008",
+      "FR-SYN-009",
+      "FR-SYN-010",
+      "FR-SYN-011",
+      "FR-SYN-012",
+      "FR-SYN-013",
+      "FR-SYN-014"
+    ]
+  },
+  {
+    "id": "CAP-EVAL-01",
+    "name": "Retrieval and context metrics",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-REVAL-001",
+      "FR-REVAL-002",
+      "FR-REVAL-003",
+      "FR-REVAL-004",
+      "FR-REVAL-005",
+      "FR-OBS-003",
+      "FR-OBS-004"
+    ]
+  },
+  {
+    "id": "CAP-EVAL-02",
+    "name": "Evaluation runner and reproducibility",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-REVAL-006",
+      "FR-REVAL-007",
+      "FR-EXP-016"
+    ]
+  },
+  {
+    "id": "CAP-EVAL-03",
+    "name": "Generation evaluation and judge calibration",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-GEVAL-001",
+      "FR-GEVAL-002",
+      "FR-GEVAL-003",
+      "FR-GEVAL-004",
+      "FR-GEVAL-005",
+      "FR-GEVAL-006",
+      "FR-GEVAL-007",
+      "FR-GEVAL-008"
+    ]
+  },
+  {
+    "id": "CAP-EVAL-04",
+    "name": "Graph evaluation",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-GREVAL-001",
+      "FR-GREVAL-002",
+      "FR-GREVAL-003",
+      "FR-GREVAL-004",
+      "FR-GREVAL-005"
+    ]
+  },
+  {
+    "id": "CAP-OBS-01",
+    "name": "Metrics, health and alerts",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-OBS-001",
+      "FR-OBS-002",
+      "FR-OBS-005",
+      "FR-OBS-006",
+      "FR-OBS-007",
+      "FR-OBS-008",
+      "FR-OBS-009",
+      "FR-OBS-010",
+      "FR-OBS-014",
+      "FR-CE-015"
+    ]
+  },
+  {
+    "id": "CAP-OBS-02",
+    "name": "Tracing, structured logging and execution traces",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHAT-009",
+      "FR-OBS-011",
+      "FR-OBS-012",
+      "FR-OBS-013"
+    ]
+  },
+  {
+    "id": "CAP-EXP-01",
+    "name": "Experiment management and comparisons",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CHK-011",
+      "FR-EMB-011",
+      "FR-CHAT-010",
+      "FR-EXP-001",
+      "FR-EXP-002",
+      "FR-EXP-003",
+      "FR-EXP-005",
+      "FR-EXP-006",
+      "FR-EXP-007",
+      "FR-EXP-008",
+      "FR-EXP-009",
+      "FR-EXP-010",
+      "FR-EXP-011",
+      "FR-EXP-012",
+      "FR-EXP-013",
+      "FR-EXP-015"
+    ]
+  },
+  {
+    "id": "CAP-EXP-02",
+    "name": "Online A/B testing",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EXP-004"
+    ]
+  },
+  {
+    "id": "CAP-EXP-03",
+    "name": "Failure analysis",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-EXP-014",
+      "FR-CE-010"
+    ]
+  },
+  {
+    "id": "CAP-CE-01",
+    "name": "Baselines, triggers and metric history",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CE-001",
+      "FR-CE-002",
+      "FR-CE-003",
+      "FR-CE-014"
+    ]
+  },
+  {
+    "id": "CAP-CE-02",
+    "name": "Regression gates (quality, security, cost, latency)",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CE-004",
+      "FR-CE-005",
+      "FR-CE-006",
+      "FR-CE-007",
+      "FR-CE-008",
+      "FR-CE-009",
+      "FR-CE-018"
+    ]
+  },
+  {
+    "id": "CAP-CE-03",
+    "name": "Promotion, canary and rollback",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CE-011",
+      "FR-CE-012",
+      "FR-CE-013"
+    ]
+  },
+  {
+    "id": "CAP-CE-04",
+    "name": "Feedback and continuous improvement",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-CE-016",
+      "FR-CE-017"
+    ]
+  },
+  {
+    "id": "CAP-SEC-01",
+    "name": "Identity, roles and KB/document authorization",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-019",
+      "FR-RET-021",
+      "FR-ADM-001",
+      "FR-ADM-002"
+    ]
+  },
+  {
+    "id": "CAP-SEC-02",
+    "name": "Ingestion safety controls",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-KB-021"
+    ]
+  },
+  {
+    "id": "CAP-SEC-03",
+    "name": "Audit logging",
+    "status": "NOT_IMPLEMENTED",
+    "evidence": "Target capability (no existing implementation)",
+    "findings": [],
+    "kind": "target",
+    "requirements": [
+      "FR-ADM-004"
+    ]
+  }
+]

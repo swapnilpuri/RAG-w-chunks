@@ -1,0 +1,82 @@
+                                                       version                                                        
+----------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+CREATE EXTENSION
+ extversion 
+------------
+ 1.0.0
+(1 row)
+
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+--- A: current DDL (vector(3072) HNSW ip) ---
+--- B: ivfflat 3072 ---
+psql:/tmp/c1.sql:9: ERROR:  vector column cannot have more than 2000 dimensions for hnsw index
+HINT:  Use halfvec or binary quantization.
+psql:/tmp/c1.sql:11: ERROR:  vector column cannot have more than 2000 dimensions for ivfflat index
+HINT:  Use halfvec or binary quantization.
+--- C: halfvec(3072) expression HNSW ip ---
+CREATE INDEX
+--- D: vector(1536) HNSW ip ---
+CREATE INDEX
+--- E: vector(768) HNSW ip ---
+CREATE INDEX
+--- F: binary quantize 3072 expression HNSW hamming ---
+CREATE INDEX
+CREATE FUNCTION
+INSERT 0 3000
+ANALYZE
+--- sign check: <#> on unit vectors equals -(dot) ---
+ self_neg_ip | self_cos_dist 
+-------------+---------------
+          -1 |             0
+(1 row)
+
+--- plan: current query form (exact) ---
+                         QUERY PLAN                          
+-------------------------------------------------------------
+ Limit
+   InitPlan 1
+     ->  Index Scan using t3072_pkey on t3072 t3072_1
+           Index Cond: (id = 1)
+   ->  Sort
+         Sort Key: ((t3072.embedding <#> (InitPlan 1).col1))
+         ->  Seq Scan on t3072
+               Filter: (embedding IS NOT NULL)
+(8 rows)
+
+--- plan: halfvec expression query form ---
+SET
+                                      QUERY PLAN                                       
+---------------------------------------------------------------------------------------
+ Limit
+   InitPlan 1
+     ->  Index Scan using t3072_pkey on t3072 t3072_1
+           Index Cond: (id = 1)
+   ->  Index Scan using c_idx on t3072
+         Order By: ((embedding)::halfvec(3072) <#> ((InitPlan 1).col1)::halfvec(3072))
+(6 rows)
+
+--- recall@10 approx(halfvec HNSW) vs exact, 20 queries (synthetic random data; NOT representative of real embeddings) ---
+SELECT 20
+ avg_recall_at10 | min 
+-----------------+-----
+           0.905 | 0.5
+(1 row)
+
+--- index sizes ---
+ indexrelname | pg_size_pretty 
+--------------+----------------
+ t3072_pkey   | 88 kB
+ c_idx        | 23 MB
+ f_idx        | 2048 kB
+(3 rows)
+
+ total_t3072 
+-------------
+ 65 MB
+(1 row)
+

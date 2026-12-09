@@ -1,0 +1,350 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------< com.rag.learning:document-streaming-ingestion-service >--------
+[INFO] Building document-streaming-ingestion-service 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ document-streaming-ingestion-service ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.0:compile (default-compile) @ document-streaming-ingestion-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ document-streaming-ingestion-service ---
+[INFO] skip non existing resourceDirectory <M0_SCRATCH>\wt\document-streaming-ingestion-service\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.0:testCompile (default-testCompile) @ document-streaming-ingestion-service ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 7 source files with javac [debug parameters release 21] to target\test-classes
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by lombok.permit.Permit
+WARNING: Please consider reporting this to the maintainers of class lombok.permit.Permit
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ document-streaming-ingestion-service ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.learning.rag.m0.M0ChunkingProbeTest
+00:28:47.439 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 60 chunks created
+M0PROBE|streaming/uniform60k/8192-reads|textLen=58000|chunks=60|pairs=59|pairsWithZeroOverlap=0|distinct=3|maxChunkLen=985|lastChunkLen=521|lastChunkFullyContainedInPrevious=true|overlaps(first25)=985 985 985 985 985 985 985 954 927 985 985 985 985 985 985 985 985 985 985 985 985 985 985 985 954
+00:28:47.444 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 75 chunks created
+M0PROBE|streaming/uniform60k/700-char-reads|textLen=58000|chunks=75|pairs=74|pairsWithZeroOverlap=0|distinct=3|maxChunkLen=985|lastChunkLen=316|lastChunkFullyContainedInPrevious=true|overlaps(first25)=954 954 954 954 954 954 954 927 954 954 954 954 954 954 954 954 927 954 954 954 954 954 954 954 954
+00:28:47.445 [main] INFO com.learning.rag.service.ChunkingService -- Split text into 77 chunks
+M0PROBE|inMemory/uniform60k|textLen=58000|chunks=77|pairs=76|pairsWithZeroOverlap=0|distinct=3|maxChunkLen=985|lastChunkLen=664|lastChunkFullyContainedInPrevious=true|overlaps(first25)=954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954 954
+00:28:47.446 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 31 chunks created
+M0PROBE|streaming/unique30k|textLen=30012|chunks=31|pairs=30|pairsWithZeroOverlap=28|distinct=31|maxChunkLen=999|lastChunkLen=556|lastChunkFullyContainedInPrevious=false|overlaps(first25)=0 0 0 0 0 0 0 199 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+00:28:47.446 [main] INFO com.learning.rag.service.ChunkingService -- Split text into 38 chunks
+M0PROBE|inMemory/unique30k|textLen=30012|chunks=38|pairs=37|pairsWithZeroOverlap=0|distinct=38|maxChunkLen=999|lastChunkLen=451|lastChunkFullyContainedInPrevious=false|overlaps(first25)=200 200 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199 199
+00:28:47.447 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/1011chars|textLen=1011|chunks=2|pairs=1|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=1000|lastChunkLen=211|lastChunkFullyContainedInPrevious=false|overlaps(first25)=200
+00:28:47.448 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 0 chunks created
+M0PROBE|streaming/whitespaceOnly|textLen=4000|chunks=0|pairs=-1|pairsWithZeroOverlap=0|distinct=0|maxChunkLen=0|lastChunkLen=0|lastChunkFullyContainedInPrevious=false|overlaps(first25)=
+00:28:47.448 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 4 chunks created
+M0PROBE|streaming/emoji-no-whitespace|chunks=4|chunksWithSplitSurrogatePair=0
+00:28:47.449 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 5 chunks created
+M0PROBE|streaming/cjk-no-whitespace|textLen=4000|chunks=5|pairs=4|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=1000|lastChunkLen=200|lastChunkFullyContainedInPrevious=true|overlaps(first25)=1000 1000 1000 200
+00:28:47.452 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/synthetic/app-a-payment-gateway.md|textLen=1385|chunks=2|pairs=1|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=937|lastChunkLen=645|lastChunkFullyContainedInPrevious=false|overlaps(first25)=199
+M0PROBE|bomInFirstChunk/app-a-payment-gateway.md|true
+00:28:47.453 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/synthetic/app-b-customer-loyalty.md|textLen=1338|chunks=2|pairs=1|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=940|lastChunkLen=595|lastChunkFullyContainedInPrevious=false|overlaps(first25)=199
+M0PROBE|bomInFirstChunk/app-b-customer-loyalty.md|true
+00:28:47.454 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/synthetic/app-c-hr-onboarding.md|textLen=1337|chunks=2|pairs=1|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=980|lastChunkLen=555|lastChunkFullyContainedInPrevious=false|overlaps(first25)=200
+M0PROBE|bomInFirstChunk/app-c-hr-onboarding.md|true
+00:28:47.455 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/synthetic/architecture-decisions.md|textLen=1376|chunks=2|pairs=1|pairsWithZeroOverlap=0|distinct=2|maxChunkLen=989|lastChunkLen=585|lastChunkFullyContainedInPrevious=false|overlaps(first25)=200
+M0PROBE|bomInFirstChunk/architecture-decisions.md|true
+00:28:47.455 [main] INFO com.learning.rag.service.StreamingChunkingService -- Streaming chunking complete: 2 chunks created
+M0PROBE|streaming/synthetic/incident-reports.md|textLen=1881|chunks=2|pairs=1|pairsWithZeroOverlap=1|distinct=2|maxChunkLen=995|lastChunkLen=883|lastChunkFullyContainedInPrevious=false|overlaps(first25)=0
+M0PROBE|bomInFirstChunk/incident-reports.md|true
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.071 s -- in com.learning.rag.m0.M0ChunkingProbeTest
+[INFO] Running com.learning.rag.m0.M0IngestionHarnessIT
+00:28:47.529 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.learning.rag.m0.M0IngestionHarnessIT]: M0IngestionHarnessIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:28:47.602 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.learning.rag.DocumentIngestionServiceApplication for test class com.learning.rag.m0.M0IngestionHarnessIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.5.6)
+
+2026-12-09T00:28:47.878-06:00  INFO 37488 --- [document-ingestion-service] [           main] c.learning.rag.m0.M0IngestionHarnessIT   : Starting M0IngestionHarnessIT using Java 25.0.2 with PID 37488 (started by <USER> in <M0_SCRATCH>\wt\document-streaming-ingestion-service)
+2026-12-09T00:28:47.879-06:00  INFO 37488 --- [document-ingestion-service] [           main] c.learning.rag.m0.M0IngestionHarnessIT   : No active profile set, falling back to 1 default profile: "default"
+2026-12-09T00:28:48.417-06:00  INFO 37488 --- [document-ingestion-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-09T00:28:48.467-06:00  INFO 37488 --- [document-ingestion-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 42 ms. Found 2 JPA repository interfaces.
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (<USER_HOME>\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.7\byte-buddy-agent-1.17.7.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-09T00:28:49.368-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-09T00:28:49.410-06:00  INFO 37488 --- [document-ingestion-service] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.29.Final
+2026-12-09T00:28:49.435-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-09T00:28:49.529-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-09T00:28:49.550-06:00  INFO 37488 --- [document-ingestion-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-09T00:28:49.653-06:00  INFO 37488 --- [document-ingestion-service] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@146db8a6
+2026-12-09T00:28:49.654-06:00  INFO 37488 --- [document-ingestion-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-09T00:28:49.700-06:00  WARN 37488 --- [document-ingestion-service] [           main] org.hibernate.orm.deprecation            : HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-12-09T00:28:49.723-06:00  INFO 37488 --- [document-ingestion-service] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 15.4
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-09T00:28:51.053-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-09T00:28:51.055-06:00  INFO 37488 --- [document-ingestion-service] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-09T00:28:51.308-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-09T00:28:51.609-06:00  WARN 37488 --- [document-ingestion-service] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-09T00:28:52.144-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   : Apache Camel 4.2.0 (document-ingestion-service) is starting
+2026-12-09T00:28:52.151-06:00  INFO 37488 --- [document-ingestion-service] [           main] c.s.b.CamelSpringBootApplicationListener : Starting CamelMainRunController to ensure the main thread keeps running
+2026-12-09T00:28:52.151-06:00  INFO 37488 --- [document-ingestion-service] [inRunController] org.apache.camel.main.MainSupport        : Apache Camel (Main) 4.2.0 is starting
+2026-12-09T00:28:52.160-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   : Routes startup (started:4)
+2026-12-09T00:28:52.161-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   :     Started document-ingestion-route (direct://ingest-document)
+2026-12-09T00:28:52.161-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   :     Started ingestion-success-handler (direct://ingestion-success)
+2026-12-09T00:28:52.161-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   :     Started ingestion-error-handler (direct://ingestion-error)
+2026-12-09T00:28:52.161-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   :     Started document-file-polling (file://<M0_SCRATCH>%5Charness%5Cinput)
+2026-12-09T00:28:52.161-06:00  INFO 37488 --- [document-ingestion-service] [           main] o.a.c.impl.engine.AbstractCamelContext   : Apache Camel 4.2.0 (document-ingestion-service) started in 16ms (build:0ms init:0ms start:16ms)
+2026-12-09T00:28:52.167-06:00  INFO 37488 --- [document-ingestion-service] [           main] c.learning.rag.m0.M0IngestionHarnessIT   : Started M0IngestionHarnessIT in 4.467 seconds (process running for 5.153)
+2026-12-09T00:29:02.174-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-file-polling                    : Picked up file: incident-reports.md
+2026-12-09T00:29:02.177-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Received document for ingestion: incident-reports.md
+2026-12-09T00:29:02.177-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.rag.route.DocumentIngestionRoute     : Starting streaming ingestion for: incident-reports.md
+2026-12-09T00:29:02.183-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Starting streaming ingestion for file: incident-reports.md
+2026-12-09T00:29:02.293-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Created document with ID: 6dd42c49-90ea-421d-8eb4-0071da34e733
+2026-12-09T00:29:02.293-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.p.StreamingDocumentProcessor       : Creating reader for file type: md
+2026-12-09T00:29:02.321-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingChunkingService   : Streaming chunking complete: 2 chunks created
+2026-12-09T00:29:02.330-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Updated document 6dd42c49-90ea-421d-8eb4-0071da34e733 with 2 total chunks
+2026-12-09T00:29:02.331-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Successfully ingested document: incident-reports.md with 2 chunks (1878 total characters)
+2026-12-09T00:29:02.343-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Document ingestion completed: incident-reports.md
+2026-12-09T00:29:02.343-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] ingestion-success-handler                : Successfully processed
+M0HARNESS|after-success|document_master=[{id=6dd42c49-90ea-421d-8eb4-0071da34e733, filename=incident-reports.md, file_type=md, total_chunks=2, md={"fileSize": 1883, "totalChunks": 2, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/incident-reports.md", "contentLength": 1878}}]
+M0HARNESS|after-success|chunks=[{filename=incident-reports.md, n=2, mn=0, mx=1, withemb=2}]
+M0HARNESS|after-success|files input=[input/inprogress/.camel/incident-reports.md] archive=[archive/incident-reports.md] failure=(missing)
+M0HARNESS|after-success|embeddingCalls=2
+M0HARNESS|chunkRows=[{id=75156b6c-1933-4625-8550-fe409673b411, chunk_index=0, len=995, token_count=248, dims=3072}, {id=17c5ca76-ad96-49b7-8ac2-f4f3c99ab960, chunk_index=1, len=883, token_count=220, dims=3072}]
+M0HARNESS|storedOverlap 0->1 = 0
+M0HARNESS|idLooksLikeUuid=[true]
+2026-12-09T00:29:09.357-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-file-polling                    : Picked up file: incident-reports.md
+2026-12-09T00:29:09.357-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Received document for ingestion: incident-reports.md
+2026-12-09T00:29:09.357-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.rag.route.DocumentIngestionRoute     : Starting streaming ingestion for: incident-reports.md
+2026-12-09T00:29:09.359-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Starting streaming ingestion for file: incident-reports.md
+2026-12-09T00:29:09.362-06:00  WARN 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Document already exists: incident-reports.md
+2026-12-09T00:29:09.365-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Error ingesting document: Document already ingested: incident-reports.md
+2026-12-09T00:29:09.365-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] ingestion-error-handler                  : Failed to process document: Document already ingested: incident-reports.md
+M0HARNESS|after-duplicate|document_master=[{id=6dd42c49-90ea-421d-8eb4-0071da34e733, filename=incident-reports.md, file_type=md, total_chunks=2, md={"fileSize": 1883, "totalChunks": 2, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/incident-reports.md", "contentLength": 1878}}]
+M0HARNESS|after-duplicate|chunks=[{filename=incident-reports.md, n=2, mn=0, mx=1, withemb=2}]
+M0HARNESS|after-duplicate|files input=[input/inprogress/.camel/incident-reports.md] archive=[archive/incident-reports.md] failure=[failure/incident-reports.md]
+M0HARNESS|after-duplicate|embeddingCalls=2
+M0HARNESS|duplicate embeddingCallsDuringDuplicate=0
+2026-12-09T00:29:16.375-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-file-polling                    : Picked up file: partial-failure.md
+2026-12-09T00:29:16.375-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Received document for ingestion: partial-failure.md
+2026-12-09T00:29:16.375-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.rag.route.DocumentIngestionRoute     : Starting streaming ingestion for: partial-failure.md
+2026-12-09T00:29:16.376-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Starting streaming ingestion for file: partial-failure.md
+2026-12-09T00:29:16.380-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Created document with ID: 0111891c-a7c7-46f6-bf47-b268f483b850
+2026-12-09T00:29:16.380-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.p.StreamingDocumentProcessor       : Creating reader for file type: md
+2026-12-09T00:29:16.401-06:00 ERROR 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Error processing chunk 4
+
+java.io.IOException: M0 simulated embedding provider failure
+	at com.learning.rag.m0.M0IngestionHarnessIT.lambda$stubEmbeddings$0(M0IngestionHarnessIT.java:75) ~[test-classes/:na]
+	at org.mockito.internal.stubbing.StubbedInvocationMatcher.answer(StubbedInvocationMatcher.java:42) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.MockHandlerImpl.handle(MockHandlerImpl.java:103) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.NullResultGuardian.handle(NullResultGuardian.java:29) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.InvocationNotifierHandler.handle(InvocationNotifierHandler.java:34) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.creation.bytebuddy.access.MockMethodInterceptor.doIntercept(MockMethodInterceptor.java:84) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.creation.bytebuddy.MockMethodAdvice.handle(MockMethodAdvice.java:136) ~[mockito-core-5.17.0.jar:na]
+	at com.learning.rag.service.EmbeddingService.generateEmbedding(EmbeddingService.java:43) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.processAndSaveChunk(StreamingIngestionService.java:114) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.lambda$ingestDocumentStreaming$0(StreamingIngestionService.java:77) ~[classes/:na]
+	at com.learning.rag.service.StreamingChunkingService.streamChunks(StreamingChunkingService.java:42) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.ingestDocumentStreaming(StreamingIngestionService.java:71) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:728) ~[spring-aop-6.2.11.jar:6.2.11]
+	at com.learning.rag.service.StreamingIngestionService$$SpringCGLIB$$0.ingestDocumentStreaming(<generated>) ~[classes/:na]
+	at com.learning.rag.route.DocumentIngestionRoute.lambda$configure$0(DocumentIngestionRoute.java:47) ~[classes/:na]
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.doRun(RedeliveryErrorHandler.java:838) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.run(RedeliveryErrorHandler.java:746) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:354) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:330) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processExchange(GenericFileConsumer.java:491) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processBatch(GenericFileConsumer.java:244) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.poll(GenericFileConsumer.java:205) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.doRun(ScheduledPollConsumer.java:203) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.run(ScheduledPollConsumer.java:117) ~[camel-support-4.2.0.jar:4.2.0]
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:545) ~[na:na]
+	at java.base/java.util.concurrent.FutureTask.runAndReset(FutureTask.java:369) ~[na:na]
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:310) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+
+2026-12-09T00:29:16.403-06:00 ERROR 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Error during streaming ingestion
+
+java.lang.RuntimeException: Failed to process chunk: 4
+	at com.learning.rag.service.StreamingIngestionService.lambda$ingestDocumentStreaming$0(StreamingIngestionService.java:89) ~[classes/:na]
+	at com.learning.rag.service.StreamingChunkingService.streamChunks(StreamingChunkingService.java:42) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.ingestDocumentStreaming(StreamingIngestionService.java:71) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:728) ~[spring-aop-6.2.11.jar:6.2.11]
+	at com.learning.rag.service.StreamingIngestionService$$SpringCGLIB$$0.ingestDocumentStreaming(<generated>) ~[classes/:na]
+	at com.learning.rag.route.DocumentIngestionRoute.lambda$configure$0(DocumentIngestionRoute.java:47) ~[classes/:na]
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.doRun(RedeliveryErrorHandler.java:838) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.run(RedeliveryErrorHandler.java:746) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:354) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:330) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processExchange(GenericFileConsumer.java:491) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processBatch(GenericFileConsumer.java:244) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.poll(GenericFileConsumer.java:205) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.doRun(ScheduledPollConsumer.java:203) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.run(ScheduledPollConsumer.java:117) ~[camel-support-4.2.0.jar:4.2.0]
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:545) ~[na:na]
+	at java.base/java.util.concurrent.FutureTask.runAndReset(FutureTask.java:369) ~[na:na]
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:310) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.io.IOException: M0 simulated embedding provider failure
+	at com.learning.rag.m0.M0IngestionHarnessIT.lambda$stubEmbeddings$0(M0IngestionHarnessIT.java:75) ~[test-classes/:na]
+	at org.mockito.internal.stubbing.StubbedInvocationMatcher.answer(StubbedInvocationMatcher.java:42) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.MockHandlerImpl.handle(MockHandlerImpl.java:103) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.NullResultGuardian.handle(NullResultGuardian.java:29) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.handler.InvocationNotifierHandler.handle(InvocationNotifierHandler.java:34) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.creation.bytebuddy.access.MockMethodInterceptor.doIntercept(MockMethodInterceptor.java:84) ~[mockito-core-5.17.0.jar:na]
+	at org.mockito.internal.creation.bytebuddy.MockMethodAdvice.handle(MockMethodAdvice.java:136) ~[mockito-core-5.17.0.jar:na]
+	at com.learning.rag.service.EmbeddingService.generateEmbedding(EmbeddingService.java:43) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.processAndSaveChunk(StreamingIngestionService.java:114) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.lambda$ingestDocumentStreaming$0(StreamingIngestionService.java:77) ~[classes/:na]
+	... 35 common frames omitted
+
+2026-12-09T00:29:16.407-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Error ingesting document: Failed to process chunk: 4
+2026-12-09T00:29:16.407-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] ingestion-error-handler                  : Failed to process document: Failed to process chunk: 4
+M0HARNESS|after-mid-failure|document_master=[{id=6dd42c49-90ea-421d-8eb4-0071da34e733, filename=incident-reports.md, file_type=md, total_chunks=2, md={"fileSize": 1883, "totalChunks": 2, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/incident-reports.md", "contentLength": 1878}}]
+M0HARNESS|after-mid-failure|chunks=[{filename=incident-reports.md, n=2, mn=0, mx=1, withemb=2}]
+M0HARNESS|after-mid-failure|files input=[input/inprogress/.camel/incident-reports.md, input/inprogress/.camel/partial-failure.md] archive=[archive/incident-reports.md] failure=[failure/incident-reports.md, failure/partial-failure.md]
+M0HARNESS|after-mid-failure|embeddingCalls=6
+2026-12-09T00:29:23.416-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-file-polling                    : Picked up file: corrupt.pdf
+2026-12-09T00:29:23.417-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Received document for ingestion: corrupt.pdf
+2026-12-09T00:29:23.417-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.rag.route.DocumentIngestionRoute     : Starting streaming ingestion for: corrupt.pdf
+2026-12-09T00:29:23.419-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Starting streaming ingestion for file: corrupt.pdf
+2026-12-09T00:29:23.422-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Created document with ID: 281e6643-e8db-4cf3-b5f2-d20949234ea8
+2026-12-09T00:29:23.422-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.p.StreamingDocumentProcessor       : Creating reader for file type: pdf
+2026-12-09T00:29:23.434-06:00 ERROR 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Error during streaming ingestion
+
+java.io.IOException: Error: End-of-File, expected line at offset 17
+	at org.apache.pdfbox.pdfparser.BaseParser.readLine(BaseParser.java:1092) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.pdfparser.COSParser.parseHeader(COSParser.java:1572) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.pdfparser.COSParser.parsePDFHeader(COSParser.java:1551) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.pdfparser.PDFParser.parse(PDFParser.java:177) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.pdfparser.PDFParser.parse(PDFParser.java:156) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.Loader.loadPDF(Loader.java:466) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.Loader.loadPDF(Loader.java:348) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.Loader.loadPDF(Loader.java:303) ~[pdfbox-3.0.0.jar:3.0.0]
+	at org.apache.pdfbox.Loader.loadPDF(Loader.java:246) ~[pdfbox-3.0.0.jar:3.0.0]
+	at com.learning.rag.processor.StreamingDocumentProcessor.getPdfReader(StreamingDocumentProcessor.java:63) ~[classes/:na]
+	at com.learning.rag.processor.StreamingDocumentProcessor.getDocumentReader(StreamingDocumentProcessor.java:41) ~[classes/:na]
+	at com.learning.rag.service.StreamingIngestionService.ingestDocumentStreaming(StreamingIngestionService.java:68) ~[classes/:na]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119) ~[spring-tx-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184) ~[spring-aop-6.2.11.jar:6.2.11]
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:728) ~[spring-aop-6.2.11.jar:6.2.11]
+	at com.learning.rag.service.StreamingIngestionService$$SpringCGLIB$$0.ingestDocumentStreaming(<generated>) ~[classes/:na]
+	at com.learning.rag.route.DocumentIngestionRoute.lambda$configure$0(DocumentIngestionRoute.java:47) ~[classes/:na]
+	at org.apache.camel.support.processor.DelegateSyncProcessor.process(DelegateSyncProcessor.java:65) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.doRun(RedeliveryErrorHandler.java:838) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.errorhandler.RedeliveryErrorHandler$RedeliveryTask.run(RedeliveryErrorHandler.java:746) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.doRun(DefaultReactiveExecutor.java:199) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.executeReactiveWork(DefaultReactiveExecutor.java:189) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.tryExecuteReactiveWork(DefaultReactiveExecutor.java:166) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor$Worker.schedule(DefaultReactiveExecutor.java:148) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.DefaultReactiveExecutor.scheduleMain(DefaultReactiveExecutor.java:59) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.processor.Pipeline.process(Pipeline.java:163) ~[camel-core-processor-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.processNonTransacted(CamelInternalProcessor.java:354) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.impl.engine.CamelInternalProcessor.process(CamelInternalProcessor.java:330) ~[camel-base-engine-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processExchange(GenericFileConsumer.java:491) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.processBatch(GenericFileConsumer.java:244) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.component.file.GenericFileConsumer.poll(GenericFileConsumer.java:205) ~[camel-file-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.doRun(ScheduledPollConsumer.java:203) ~[camel-support-4.2.0.jar:4.2.0]
+	at org.apache.camel.support.ScheduledPollConsumer.run(ScheduledPollConsumer.java:117) ~[camel-support-4.2.0.jar:4.2.0]
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:545) ~[na:na]
+	at java.base/java.util.concurrent.FutureTask.runAndReset(FutureTask.java:369) ~[na:na]
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:310) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+
+2026-12-09T00:29:23.442-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Error ingesting document: Error: End-of-File, expected line at offset 17
+2026-12-09T00:29:23.442-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] ingestion-error-handler                  : Failed to process document: Error: End-of-File, expected line at offset 17
+M0HARNESS|after-corrupt-pdf|document_master=[{id=6dd42c49-90ea-421d-8eb4-0071da34e733, filename=incident-reports.md, file_type=md, total_chunks=2, md={"fileSize": 1883, "totalChunks": 2, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/incident-reports.md", "contentLength": 1878}}]
+M0HARNESS|after-corrupt-pdf|chunks=[{filename=incident-reports.md, n=2, mn=0, mx=1, withemb=2}]
+M0HARNESS|after-corrupt-pdf|files input=[input/inprogress/.camel/corrupt.pdf, input/inprogress/.camel/incident-reports.md, input/inprogress/.camel/partial-failure.md] archive=[archive/incident-reports.md] failure=[failure/corrupt.pdf, failure/incident-reports.md, failure/partial-failure.md]
+M0HARNESS|after-corrupt-pdf|embeddingCalls=6
+2026-12-09T00:29:30.452-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-file-polling                    : Picked up file: empty.txt
+2026-12-09T00:29:30.452-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Received document for ingestion: empty.txt
+2026-12-09T00:29:30.452-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.rag.route.DocumentIngestionRoute     : Starting streaming ingestion for: empty.txt
+2026-12-09T00:29:30.454-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Starting streaming ingestion for file: empty.txt
+2026-12-09T00:29:30.457-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Created document with ID: 92bd59fb-4261-42a7-9922-d6a3b41f2f8c
+2026-12-09T00:29:30.457-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.p.StreamingDocumentProcessor       : Creating reader for file type: txt
+2026-12-09T00:29:30.457-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingChunkingService   : Streaming chunking complete: 0 chunks created
+2026-12-09T00:29:30.457-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Updated document 92bd59fb-4261-42a7-9922-d6a3b41f2f8c with 0 total chunks
+2026-12-09T00:29:30.458-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] c.l.r.service.StreamingIngestionService  : Successfully ingested document: empty.txt with 0 chunks (0 total characters)
+2026-12-09T00:29:30.464-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] document-ingestion-route                 : Document ingestion completed: empty.txt
+2026-12-09T00:29:30.464-06:00  INFO 37488 --- [document-ingestion-service] [harness%5Cinput] ingestion-success-handler                : Successfully processed
+M0HARNESS|after-empty|document_master=[{id=6dd42c49-90ea-421d-8eb4-0071da34e733, filename=incident-reports.md, file_type=md, total_chunks=2, md={"fileSize": 1883, "totalChunks": 2, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/incident-reports.md", "contentLength": 1878}}, {id=92bd59fb-4261-42a7-9922-d6a3b41f2f8c, filename=empty.txt, file_type=txt, total_chunks=0, md={"fileSize": 3, "totalChunks": 0, "originalPath": "<M0_SCRATCH>/harness/input/inprogress/empty.txt", "contentLength": 0}}]
+M0HARNESS|after-empty|chunks=[{filename=empty.txt, n=0, mn=null, mx=null, withemb=0}, {filename=incident-reports.md, n=2, mn=0, mx=1, withemb=2}]
+M0HARNESS|after-empty|files input=[input/inprogress/.camel/corrupt.pdf, input/inprogress/.camel/empty.txt, input/inprogress/.camel/incident-reports.md, input/inprogress/.camel/partial-failure.md] archive=[archive/empty.txt, archive/incident-reports.md] failure=[failure/corrupt.pdf, failure/incident-reports.md, failure/partial-failure.md]
+M0HARNESS|after-empty|embeddingCalls=6
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 51.12 s -- in com.learning.rag.m0.M0IngestionHarnessIT
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  54.225 s
+[INFO] Finished at: 2026-12-09T00:29:38-06:00
+[INFO] ------------------------------------------------------------------------

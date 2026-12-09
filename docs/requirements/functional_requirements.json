@@ -1,0 +1,2772 @@
+[
+  {
+    "id": "FR-KB-001",
+    "title": "Multiple knowledge bases",
+    "statement": "The system shall support creating, listing, renaming and archiving multiple knowledge bases (KBs), each with an isolated document and index scope.",
+    "priority": "MUST",
+    "acceptance": "Two KBs with disjoint corpora: 100 queries scoped to KB A return 0 chunks from KB B.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-01",
+    "findings": [
+      "ARCH-005"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-001"
+  },
+  {
+    "id": "FR-KB-002",
+    "title": "Collections within a knowledge base",
+    "statement": "The system shall allow grouping documents into named collections inside a KB and filtering retrieval by collection.",
+    "priority": "SHOULD",
+    "acceptance": "Retrieval filtered by collection returns only chunks of that collection (integration test).",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-01",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-002"
+  },
+  {
+    "id": "FR-KB-003",
+    "title": "Document upload API",
+    "statement": "The system shall accept document uploads through an authenticated REST endpoint and return an ingestion job identifier.",
+    "priority": "MUST",
+    "acceptance": "Multipart upload of each supported format ≤ configured max size returns 202 + job id; job reaches READY or FAILED with reason.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-02",
+    "findings": [
+      "SEC-005"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-003"
+  },
+  {
+    "id": "FR-KB-004",
+    "title": "Folder-based ingestion (preserve)",
+    "statement": "The existing Apache Camel folder-polling ingestion shall remain available as an ingestion channel.",
+    "priority": "MUST",
+    "acceptance": "Dropping a supported file in the input folder produces a READY document; regression test from M1.2 onward.",
+    "milestone": "M1.2",
+    "capability": "CAP-EX-001",
+    "findings": [
+      "DEF-011",
+      "DEF-012"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-004"
+  },
+  {
+    "id": "FR-KB-005",
+    "title": "Core formats PDF, DOCX, XLSX, Markdown, TXT",
+    "statement": "The system shall extract text from PDF, DOCX, XLSX, Markdown and TXT documents.",
+    "priority": "MUST",
+    "acceptance": "Golden-file extraction tests per format (≥ 2 fixtures each) pass; extracted text never starts with U+FEFF.",
+    "milestone": "M1.2",
+    "capability": "CAP-EX-002",
+    "findings": [
+      "DEF-020"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-005"
+  },
+  {
+    "id": "FR-KB-006",
+    "title": "HTML ingestion",
+    "statement": "The system shall ingest HTML, removing scripts, styles and navigation boilerplate.",
+    "priority": "SHOULD",
+    "acceptance": "Fixture pages: no script/style text in output; main-content recall ≥ calibrate.",
+    "milestone": "M6.3",
+    "capability": "CAP-KB-03",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-006"
+  },
+  {
+    "id": "FR-KB-007",
+    "title": "OCR",
+    "statement": "The system shall extract text from scanned PDFs and images with a local OCR engine by default.",
+    "priority": "SHOULD",
+    "acceptance": "Character error rate on a labelled 20-page sample ≤ proposed 5% (calibrate).",
+    "milestone": "M6.3",
+    "capability": "CAP-KB-03",
+    "findings": [
+      "DEF-009"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-007"
+  },
+  {
+    "id": "FR-KB-008",
+    "title": "Structured table extraction",
+    "statement": "The system shall extract tables from PDF/DOCX/XLSX/HTML as structured rows with header association.",
+    "priority": "SHOULD",
+    "acceptance": "Cell-level accuracy on a labelled table set ≥ calibrate; header-cell linkage preserved in chunk metadata.",
+    "milestone": "M6.3",
+    "capability": "CAP-KB-03",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-008"
+  },
+  {
+    "id": "FR-KB-009",
+    "title": "Metadata management",
+    "statement": "The system shall store system metadata and user-defined key/value metadata per document and make it filterable.",
+    "priority": "MUST",
+    "acceptance": "Metadata CRUD via API; metadata filter in retrieval returns only matching documents.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-01",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-009"
+  },
+  {
+    "id": "FR-KB-010",
+    "title": "Content hashing",
+    "statement": "The system shall compute and store a SHA-256 hash of each document's raw bytes and of normalized extracted text.",
+    "priority": "MUST",
+    "acceptance": "Hash stored for 100% of documents; identical bytes under different names produce equal hashes.",
+    "milestone": "M1.2",
+    "capability": "CAP-KB-04",
+    "findings": [
+      "DEF-010"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-010"
+  },
+  {
+    "id": "FR-KB-011",
+    "title": "Duplicate detection policy",
+    "statement": "The system shall detect duplicate content and apply a configurable policy (skip, new version, reject) with an audit record.",
+    "priority": "MUST",
+    "acceptance": "Each policy covered by an integration test; zero provider calls for a skipped duplicate.",
+    "milestone": "M1.2",
+    "capability": "CAP-KB-04",
+    "findings": [
+      "DEF-010"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-011"
+  },
+  {
+    "id": "FR-KB-012",
+    "title": "Document versioning",
+    "statement": "The system shall keep versions of a document; chunks, embeddings and graph facts reference a specific version.",
+    "priority": "MUST",
+    "acceptance": "Re-ingesting changed content creates version n+1; retrieval defaults to latest; older versions retrievable by explicit version.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-04",
+    "findings": [
+      "DEF-010"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-012"
+  },
+  {
+    "id": "FR-KB-013",
+    "title": "Incremental ingestion",
+    "statement": "The system shall re-process only new or changed documents.",
+    "priority": "SHOULD",
+    "acceptance": "Re-running ingestion on an unchanged corpus makes zero embedding calls.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-04",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-013"
+  },
+  {
+    "id": "FR-KB-014",
+    "title": "Document deletion",
+    "statement": "Deleting a document (or version) shall remove its chunks, embeddings, index entries and graph facts and record an audit event.",
+    "priority": "MUST",
+    "acceptance": "After deletion, 0 rows reference the document; queries cannot return its content; audit event present.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-02",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-014"
+  },
+  {
+    "id": "FR-KB-015",
+    "title": "Reprocessing",
+    "statement": "An authorized user shall be able to re-chunk and/or re-embed a document with a selected profile.",
+    "priority": "MUST",
+    "acceptance": "Reprocess job creates new chunk set under the selected profile; previous set retained until promotion.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-02",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-015"
+  },
+  {
+    "id": "FR-KB-016",
+    "title": "Failed ingestion recovery",
+    "statement": "Ingestion failures shall be recorded with error class, message and attempt count and be retryable idempotently.",
+    "priority": "MUST",
+    "acceptance": "Simulated transient failure then retry yields one READY document and no duplicate chunks.",
+    "milestone": "M1.2",
+    "capability": "CAP-KB-05",
+    "findings": [
+      "DEF-012",
+      "DEF-008"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-016"
+  },
+  {
+    "id": "FR-KB-017",
+    "title": "Ingestion job tracking",
+    "statement": "The system shall expose ingestion job status (QUEUED, RUNNING, READY, FAILED) with progress.",
+    "priority": "MUST",
+    "acceptance": "Status endpoint reflects each state transition in an integration test.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-05",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-017"
+  },
+  {
+    "id": "FR-KB-018",
+    "title": "Document lineage",
+    "statement": "The system shall record lineage: source → version → extraction → chunking profile → embedding profile → index build.",
+    "priority": "SHOULD",
+    "acceptance": "Lineage query returns the full chain for any chunk id.",
+    "milestone": "M6.1",
+    "capability": "CAP-KB-04",
+    "findings": [],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-018"
+  },
+  {
+    "id": "FR-KB-019",
+    "title": "Document-level access control",
+    "statement": "Access to KBs and documents shall be governed by roles/ACLs and enforced inside retrieval, not only in the UI.",
+    "priority": "MUST",
+    "acceptance": "User without access receives 0 chunks from protected documents across 100 probing queries (including adversarial).",
+    "milestone": "M3.2",
+    "capability": "CAP-SEC-01",
+    "findings": [
+      "SEC-001",
+      "ARCH-005"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-019"
+  },
+  {
+    "id": "FR-KB-020",
+    "title": "No-text and unsupported content handling",
+    "statement": "Documents without extractable text or with unsupported types shall end in FAILED with an explicit reason.",
+    "priority": "MUST",
+    "acceptance": "Empty, whitespace-only and image-only fixtures produce FAILED/NO_EXTRACTABLE_TEXT; no READY row with 0 chunks.",
+    "milestone": "M1.2",
+    "capability": "CAP-KB-05",
+    "findings": [
+      "DEF-009"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-020"
+  },
+  {
+    "id": "FR-KB-021",
+    "title": "Ingestion safety limits",
+    "statement": "Ingestion shall enforce configurable size, page-count and decompression-ratio limits and detect MIME type by content.",
+    "priority": "MUST",
+    "acceptance": "Crafted oversized/zip-bomb/mislabelled fixtures are rejected with reason codes.",
+    "milestone": "M1.4",
+    "capability": "CAP-SEC-02",
+    "findings": [
+      "SEC-005"
+    ],
+    "group": "FR-KB",
+    "acceptance_id": "AC-FR-KB-021"
+  },
+  {
+    "id": "FR-CHK-001",
+    "title": "Fixed-size chunking",
+    "statement": "The system shall provide fixed-size chunking (characters or tokens) as a selectable strategy.",
+    "priority": "MUST",
+    "acceptance": "Chunk length within configured size for 100% of chunks except the last.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-01",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-001"
+  },
+  {
+    "id": "FR-CHK-002",
+    "title": "Sliding-window overlap correctness",
+    "statement": "Consecutive chunks of the same section shall overlap by the configured amount, and chunking shall not lose or duplicate content.",
+    "priority": "MUST",
+    "acceptance": "Property-based tests: overlap = configured ± boundary adjustment for 100% of pairs; source reconstruction exact; no overlap-only chunks.",
+    "milestone": "M1.2",
+    "capability": "CAP-EX-008",
+    "findings": [
+      "DEF-005",
+      "DEF-006"
+    ],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-002"
+  },
+  {
+    "id": "FR-CHK-003",
+    "title": "Recursive chunking",
+    "statement": "The system shall provide recursive separator-based chunking (sections → paragraphs → sentences → words).",
+    "priority": "SHOULD",
+    "acceptance": "Fixture docs: no chunk exceeds max size; splits occur at highest-level separator available.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-01",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-003"
+  },
+  {
+    "id": "FR-CHK-004",
+    "title": "Semantic chunking",
+    "statement": "The system shall provide embedding-similarity-based semantic chunking.",
+    "priority": "SHOULD",
+    "acceptance": "Compared to fixed-size on the benchmark, span-level recall@5 difference reported with CI.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-01",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-004"
+  },
+  {
+    "id": "FR-CHK-005",
+    "title": "Sentence and paragraph-aware chunking",
+    "statement": "The system shall split at sentence/paragraph boundaries using locale-aware boundary detection.",
+    "priority": "MUST",
+    "acceptance": "≥ 99% of chunk boundaries fall on sentence or paragraph boundaries on prose fixtures.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-01",
+    "findings": [
+      "DEF-007"
+    ],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-005"
+  },
+  {
+    "id": "FR-CHK-006",
+    "title": "Structure-aware chunking",
+    "statement": "Chunking shall respect document structure (headings, lists, tables, sheets, pages) and record section paths.",
+    "priority": "SHOULD",
+    "acceptance": "Chunks never span two top-level sections in fixtures; section path stored per chunk.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-02",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-006"
+  },
+  {
+    "id": "FR-CHK-007",
+    "title": "Parent-child chunking",
+    "statement": "The system shall produce small child chunks for retrieval linked to larger parent chunks for context.",
+    "priority": "MUST",
+    "acceptance": "Every child chunk references exactly one parent; parent text contains child text.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-02",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-007"
+  },
+  {
+    "id": "FR-CHK-008",
+    "title": "Hierarchical chunking",
+    "statement": "The system shall build multi-level chunk hierarchies (document → section → chunk) for hierarchical retrieval.",
+    "priority": "SHOULD",
+    "acceptance": "Hierarchy depth and linkage validated on fixtures.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-02",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-008"
+  },
+  {
+    "id": "FR-CHK-009",
+    "title": "Token-aware chunking",
+    "statement": "Chunk sizes and token counts shall be computed with the tokenizer of the target model or a documented approximation with measured error.",
+    "priority": "MUST",
+    "acceptance": "Stored token_count within ±2% (or documented error) of tokenizer count on 1,000 sampled chunks.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-01",
+    "findings": [
+      "DEF-007"
+    ],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-009"
+  },
+  {
+    "id": "FR-CHK-010",
+    "title": "Versioned chunking profiles",
+    "statement": "Chunking parameters shall be externalized into versioned profiles; no hard-coded sizes.",
+    "priority": "MUST",
+    "acceptance": "Changing a profile changes output without code change; profile id stored on every chunk.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-03",
+    "findings": [
+      "DEF-021"
+    ],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-010"
+  },
+  {
+    "id": "FR-CHK-011",
+    "title": "Chunking strategy comparison",
+    "statement": "The system shall compare chunking strategies on the same corpus using span-level retrieval metrics.",
+    "priority": "MUST",
+    "acceptance": "Comparison report with ≥ 2 strategies and confidence intervals produced by the evaluation framework.",
+    "milestone": "M6.2",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-011"
+  },
+  {
+    "id": "FR-CHK-012",
+    "title": "Chunk provenance and visualization",
+    "statement": "Each chunk shall carry source offsets (char/page/sheet/cell) and be viewable highlighted in its source.",
+    "priority": "SHOULD",
+    "acceptance": "For 100% of chunks, offsets map back to the identical source text.",
+    "milestone": "M6.2",
+    "capability": "CAP-CHK-03",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-012"
+  },
+  {
+    "id": "FR-CHK-013",
+    "title": "Unicode-safe boundaries",
+    "statement": "Chunk boundaries shall never split surrogate pairs or grapheme clusters.",
+    "priority": "MUST",
+    "acceptance": "Fuzz test with 10k random Unicode strings: 0 invalid boundaries.",
+    "milestone": "M1.2",
+    "capability": "CAP-EX-007",
+    "findings": [
+      "DEF-007"
+    ],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-013"
+  },
+  {
+    "id": "FR-CHK-014",
+    "title": "Source span offsets for evaluation",
+    "statement": "Every chunk shall store start/end offsets into the normalized document text.",
+    "priority": "MUST",
+    "acceptance": "Offsets present for 100% of chunks; text[start:end] equals chunk text minus documented normalization.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHK-03",
+    "findings": [],
+    "group": "FR-CHK",
+    "acceptance_id": "AC-FR-CHK-014"
+  },
+  {
+    "id": "FR-EMB-001",
+    "title": "Multiple embedding providers",
+    "statement": "Embeddings shall be produced through a provider-independent adapter interface.",
+    "priority": "MUST",
+    "acceptance": "Two providers (one cloud, one local) pass the same adapter contract test suite.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-01",
+    "findings": [
+      "ARCH-003"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-001"
+  },
+  {
+    "id": "FR-EMB-002",
+    "title": "Local and cloud embedding models",
+    "statement": "The system shall support local (e.g. Ollama/Sentence Transformers) and cloud embedding models.",
+    "priority": "MUST",
+    "acceptance": "Local-only profile ingests and retrieves the synthetic corpus with zero outbound provider calls.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-01",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-002"
+  },
+  {
+    "id": "FR-EMB-003",
+    "title": "Configurable dimensions",
+    "statement": "Embedding dimension shall be configurable per profile (including Matryoshka-style reduced dimensions).",
+    "priority": "MUST",
+    "acceptance": "Profiles at 768/1536/3072 dims ingest and retrieve; dimension mismatch fails fast with classified error.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-02",
+    "findings": [
+      "DEF-004"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-003"
+  },
+  {
+    "id": "FR-EMB-004",
+    "title": "Versioned embedding profiles",
+    "statement": "Every stored embedding shall reference an immutable embedding profile (provider, model, version, dims, normalization, task type).",
+    "priority": "MUST",
+    "acceptance": "100% of embeddings carry a profile id; changing a profile requires a new id.",
+    "milestone": "M3.1",
+    "capability": "CAP-EMB-02",
+    "findings": [
+      "DEF-004",
+      "DEF-017"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-004"
+  },
+  {
+    "id": "FR-EMB-005",
+    "title": "Batch embeddings",
+    "statement": "The system shall batch embedding requests with bounded concurrency and provider-aware rate limiting.",
+    "priority": "MUST",
+    "acceptance": "Throughput improvement on the benchmark corpus reported; 429 handling verified with a stub.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-01",
+    "findings": [
+      "PERF-001"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-005"
+  },
+  {
+    "id": "FR-EMB-006",
+    "title": "Embedding normalization",
+    "statement": "Vectors shall be unit-normalized (or verified) at write and query time when the similarity metric assumes it.",
+    "priority": "MUST",
+    "acceptance": "Stored and query vectors have L2 norm 1 ± 1e-3 (test).",
+    "milestone": "M1.3",
+    "capability": "CAP-EMB-02",
+    "findings": [
+      "DEF-017"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-006"
+  },
+  {
+    "id": "FR-EMB-007",
+    "title": "Embedding cache",
+    "statement": "The system shall cache embeddings by (profile id, content hash).",
+    "priority": "SHOULD",
+    "acceptance": "Re-embedding unchanged content performs 0 provider calls; cache hit rate exported.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-01",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-007"
+  },
+  {
+    "id": "FR-EMB-008",
+    "title": "Re-embedding workflow",
+    "statement": "The system shall re-embed a corpus into a new index side by side and switch atomically with rollback.",
+    "priority": "MUST",
+    "acceptance": "Blue/green switch with zero failed queries during switch in a load test; rollback restores previous profile.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-03",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-008"
+  },
+  {
+    "id": "FR-EMB-009",
+    "title": "Exact and approximate search",
+    "statement": "Retrieval shall support exact and ANN search per profile and report ANN recall against exact.",
+    "priority": "MUST",
+    "acceptance": "ANN recall@10 vs exact reported per index build; exact mode selectable per request for evaluation.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-03",
+    "findings": [
+      "DEF-002"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-009"
+  },
+  {
+    "id": "FR-EMB-010",
+    "title": "Vector index optimization",
+    "statement": "Index type and parameters (HNSW m/ef, halfvec, quantization) shall be configurable and benchmarked.",
+    "priority": "MUST",
+    "acceptance": "Index builds successfully for all supported profiles; benchmark of recall vs latency for ≥ 3 settings.",
+    "milestone": "M1.1",
+    "capability": "CAP-EMB-03",
+    "findings": [
+      "DEF-002"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-010"
+  },
+  {
+    "id": "FR-EMB-011",
+    "title": "Embedding model comparison",
+    "statement": "The system shall compare embedding profiles with the evaluation framework.",
+    "priority": "MUST",
+    "acceptance": "Comparison report for ≥ 2 profiles with CIs.",
+    "milestone": "M7",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-011"
+  },
+  {
+    "id": "FR-EMB-012",
+    "title": "Optional embedding fine-tuning",
+    "statement": "The system may fine-tune embedding models on approved training data, gated by evaluation.",
+    "priority": "COULD",
+    "acceptance": "Fine-tuned candidate promoted only after passing regression gates and human approval.",
+    "milestone": "M15",
+    "capability": "CAP-MDL-03",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-012"
+  },
+  {
+    "id": "FR-EMB-013",
+    "title": "Embedding visualization",
+    "statement": "The system should visualize embeddings (2-D projections) with metadata coloring.",
+    "priority": "COULD",
+    "acceptance": "Vector Explorer renders projections for ≤ 50k points within proposed 5 s (calibrate).",
+    "milestone": "M7",
+    "capability": "CAP-EMB-04",
+    "findings": [],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-013"
+  },
+  {
+    "id": "FR-EMB-014",
+    "title": "Task-type-aware embeddings",
+    "statement": "Where supported, document and query embeddings shall use the provider's document/query task types.",
+    "priority": "SHOULD",
+    "acceptance": "Profile records task types; evaluation shows effect on recall.",
+    "milestone": "M7",
+    "capability": "CAP-EMB-02",
+    "findings": [
+      "ARCH-003"
+    ],
+    "group": "FR-EMB",
+    "acceptance_id": "AC-FR-EMB-014"
+  },
+  {
+    "id": "FR-RET-001",
+    "title": "Preserve Basic Vector RAG",
+    "statement": "The existing Basic Vector RAG shall remain available, with defects fixed, as a benchmark strategy with a stable configuration id.",
+    "priority": "MUST",
+    "acceptance": "`basic-vector-v1` executes through the strategy registry; contract tests for `/api/rag/v1/ask` pass.",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-018",
+    "findings": [
+      "DEF-013",
+      "DEF-016"
+    ],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-001"
+  },
+  {
+    "id": "FR-RET-002",
+    "title": "Preserve Enhanced Vector RAG",
+    "statement": "The existing Enhanced Vector RAG (adjacent chunks, dedup, context budget) shall remain available as a benchmark strategy.",
+    "priority": "MUST",
+    "acceptance": "`enhanced-vector-v1` executes through the registry; `/ask-enhanced` contract tests pass.",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-019",
+    "findings": [
+      "DEF-015",
+      "PERF-002"
+    ],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-002"
+  },
+  {
+    "id": "FR-RET-003",
+    "title": "Dense retrieval",
+    "statement": "Dense vector retrieval shall support top-K, thresholds, metadata filters and KB scope.",
+    "priority": "MUST",
+    "acceptance": "Dense strategy passes retrieval unit/integration tests and reports metrics in M3 baseline.",
+    "milestone": "M3.1",
+    "capability": "CAP-RET-01",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-003"
+  },
+  {
+    "id": "FR-RET-004",
+    "title": "Sparse retrieval",
+    "statement": "The system shall support sparse lexical retrieval.",
+    "priority": "MUST",
+    "acceptance": "Sparse strategy returns ranked results with scores; evaluated against dense on the benchmark.",
+    "milestone": "M8",
+    "capability": "CAP-RET-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-004"
+  },
+  {
+    "id": "FR-RET-005",
+    "title": "BM25",
+    "statement": "Sparse retrieval shall provide BM25 (or a documented equivalent ranking) with configurable parameters.",
+    "priority": "MUST",
+    "acceptance": "BM25 ranking matches a reference implementation on a fixture within tolerance.",
+    "milestone": "M8",
+    "capability": "CAP-RET-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-005"
+  },
+  {
+    "id": "FR-RET-006",
+    "title": "Hybrid search",
+    "statement": "The system shall fuse dense and sparse results (RRF/weighted).",
+    "priority": "MUST",
+    "acceptance": "Hybrid strategy evaluated vs dense and sparse with CIs.",
+    "milestone": "M8",
+    "capability": "CAP-RET-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-006"
+  },
+  {
+    "id": "FR-RET-007",
+    "title": "Hierarchical RAG",
+    "statement": "The system shall retrieve over hierarchical chunk structures (summaries → sections → chunks).",
+    "priority": "SHOULD",
+    "acceptance": "Hierarchical strategy evaluated on multi-section questions.",
+    "milestone": "M9",
+    "capability": "CAP-RET-03",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-007"
+  },
+  {
+    "id": "FR-RET-008",
+    "title": "Parent-child retrieval",
+    "statement": "Retrieve on child chunks and return parent context within the token budget.",
+    "priority": "MUST",
+    "acceptance": "Strategy returns parents for matched children; budget respected.",
+    "milestone": "M9",
+    "capability": "CAP-RET-03",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-008"
+  },
+  {
+    "id": "FR-RET-009",
+    "title": "Metadata filtering",
+    "statement": "Retrieval shall accept metadata filters (KB, collection, document, tags, dates).",
+    "priority": "MUST",
+    "acceptance": "Filtered queries return only matching chunks (property tests).",
+    "milestone": "M8",
+    "capability": "CAP-RET-01",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-009"
+  },
+  {
+    "id": "FR-RET-010",
+    "title": "Graph RAG local search",
+    "statement": "Entity-centric local search over the knowledge graph with linked text evidence.",
+    "priority": "MUST",
+    "acceptance": "Local search strategy evaluated on graph question set.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-010"
+  },
+  {
+    "id": "FR-RET-011",
+    "title": "Graph RAG global search",
+    "statement": "Community-summary-based global search for corpus-level questions.",
+    "priority": "MUST",
+    "acceptance": "Global search strategy evaluated on summarization questions.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-011"
+  },
+  {
+    "id": "FR-RET-012",
+    "title": "Multi-hop graph retrieval",
+    "statement": "Bounded multi-hop traversal returning paths with provenance.",
+    "priority": "MUST",
+    "acceptance": "Path accuracy reported on multi-hop set; hop/time limits enforced.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-012"
+  },
+  {
+    "id": "FR-RET-013",
+    "title": "Vector-guided graph traversal",
+    "statement": "Seed graph traversal from vector-retrieved entities/chunks.",
+    "priority": "SHOULD",
+    "acceptance": "Strategy evaluated vs pure graph and pure vector.",
+    "milestone": "M12",
+    "capability": "CAP-KG-03",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-013"
+  },
+  {
+    "id": "FR-RET-014",
+    "title": "Hybrid graph-vector search",
+    "statement": "Fuse graph and vector evidence into one ranked context.",
+    "priority": "MUST",
+    "acceptance": "Hybrid graph-vector strategy evaluated with CIs.",
+    "milestone": "M12",
+    "capability": "CAP-KG-03",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-014"
+  },
+  {
+    "id": "FR-RET-015",
+    "title": "Adaptive RAG",
+    "statement": "Route queries to strategies based on classified intent/complexity.",
+    "priority": "MUST",
+    "acceptance": "Router accuracy and end-to-end quality/cost vs fixed strategies reported.",
+    "milestone": "M13",
+    "capability": "CAP-RET-04",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-015"
+  },
+  {
+    "id": "FR-RET-016",
+    "title": "Corrective RAG",
+    "statement": "Assess retrieved evidence quality and trigger corrective retrieval (rewrite, expand, alternate source).",
+    "priority": "MUST",
+    "acceptance": "Corrective loop bounded (max iterations); quality delta reported.",
+    "milestone": "M13",
+    "capability": "CAP-RET-04",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-016"
+  },
+  {
+    "id": "FR-RET-017",
+    "title": "Self-reflective RAG",
+    "statement": "Critique and revise answers against evidence with bounded iterations.",
+    "priority": "MUST",
+    "acceptance": "Faithfulness delta and added latency/cost reported.",
+    "milestone": "M14",
+    "capability": "CAP-RET-05",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-017"
+  },
+  {
+    "id": "FR-RET-018",
+    "title": "Agentic RAG",
+    "statement": "Tool-using agent orchestration over retrieval tools with hard limits on steps, tokens, cost and time.",
+    "priority": "MUST",
+    "acceptance": "Limits enforced in tests; every step traced.",
+    "milestone": "M14",
+    "capability": "CAP-RET-05",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-018"
+  },
+  {
+    "id": "FR-RET-019",
+    "title": "Multimodal extension point",
+    "statement": "The pipeline shall define extension points for image/table modalities.",
+    "priority": "COULD",
+    "acceptance": "Interface documented; no implementation required before M19.",
+    "milestone": "post-M19",
+    "capability": "CAP-RET-06",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-019"
+  },
+  {
+    "id": "FR-RET-020",
+    "title": "Strategy registry",
+    "statement": "Every retrieval strategy shall be independently configurable (versioned config), executable via API and measurable by the evaluation framework.",
+    "priority": "MUST",
+    "acceptance": "Registry lists strategies; each runs via one API and via the evaluation runner with the same config id.",
+    "milestone": "M3.1",
+    "capability": "CAP-RET-01",
+    "findings": [],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-020"
+  },
+  {
+    "id": "FR-RET-021",
+    "title": "Scoped and authorized retrieval",
+    "statement": "Every retrieval shall be scoped to KBs the caller may access.",
+    "priority": "MUST",
+    "acceptance": "Authorization tests (see FR-KB-019) pass for every strategy.",
+    "milestone": "M3.2",
+    "capability": "CAP-SEC-01",
+    "findings": [
+      "SEC-001"
+    ],
+    "group": "FR-RET",
+    "acceptance_id": "AC-FR-RET-021"
+  },
+  {
+    "id": "FR-QRY-001",
+    "title": "Query rewriting",
+    "statement": "LLM-based query rewriting as an optional pipeline stage.",
+    "priority": "MUST",
+    "acceptance": "Stage toggleable; effect on recall reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-001"
+  },
+  {
+    "id": "FR-QRY-002",
+    "title": "Query expansion",
+    "statement": "Lexical/semantic query expansion.",
+    "priority": "SHOULD",
+    "acceptance": "Effect on recall reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-002"
+  },
+  {
+    "id": "FR-QRY-003",
+    "title": "Query decomposition",
+    "statement": "Decompose complex questions into sub-queries.",
+    "priority": "MUST",
+    "acceptance": "Multi-hop recall delta reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-003"
+  },
+  {
+    "id": "FR-QRY-004",
+    "title": "Multi-query generation",
+    "statement": "Generate N query variants and fuse results.",
+    "priority": "SHOULD",
+    "acceptance": "Recall/cost trade-off reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-004"
+  },
+  {
+    "id": "FR-QRY-005",
+    "title": "HyDE",
+    "statement": "Hypothetical document embeddings as an optional stage.",
+    "priority": "SHOULD",
+    "acceptance": "Effect reported; disabled by default until evidence supports.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-005"
+  },
+  {
+    "id": "FR-QRY-006",
+    "title": "Step-back prompting",
+    "statement": "Generate a more general step-back query.",
+    "priority": "COULD",
+    "acceptance": "Effect reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-006"
+  },
+  {
+    "id": "FR-QRY-007",
+    "title": "Conversational contextualization",
+    "statement": "Rewrite follow-up questions into standalone queries using conversation history.",
+    "priority": "MUST",
+    "acceptance": "Follow-up question set: standalone rewrite accuracy ≥ calibrate; retrieval recall within 5% of manually rewritten queries (proposed).",
+    "milestone": "M9",
+    "capability": "CAP-QRY-01",
+    "findings": [
+      "DEF-022"
+    ],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-007"
+  },
+  {
+    "id": "FR-QRY-008",
+    "title": "Query intent classification",
+    "statement": "Classify intent/complexity for routing.",
+    "priority": "MUST",
+    "acceptance": "Classifier accuracy on labelled set ≥ calibrate.",
+    "milestone": "M13",
+    "capability": "CAP-RET-04",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-008"
+  },
+  {
+    "id": "FR-QRY-009",
+    "title": "Reciprocal Rank Fusion",
+    "statement": "RRF fusion with configurable k.",
+    "priority": "MUST",
+    "acceptance": "Matches reference RRF on fixtures.",
+    "milestone": "M8",
+    "capability": "CAP-RET-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-009"
+  },
+  {
+    "id": "FR-QRY-010",
+    "title": "Weighted score fusion",
+    "statement": "Normalized weighted score fusion.",
+    "priority": "SHOULD",
+    "acceptance": "Matches reference on fixtures; weights versioned.",
+    "milestone": "M8",
+    "capability": "CAP-RET-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-010"
+  },
+  {
+    "id": "FR-QRY-011",
+    "title": "Cross-encoder reranking",
+    "statement": "Rerank candidates with a cross-encoder (local or provider).",
+    "priority": "MUST",
+    "acceptance": "nDCG@10 delta vs no rerank reported; latency budget respected.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-011"
+  },
+  {
+    "id": "FR-QRY-012",
+    "title": "Maximal Marginal Relevance",
+    "statement": "MMR diversification with configurable lambda.",
+    "priority": "SHOULD",
+    "acceptance": "Redundancy metric decreases without recall loss beyond tolerance.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-012"
+  },
+  {
+    "id": "FR-QRY-013",
+    "title": "Context compression",
+    "statement": "Extractive/abstractive compression of retrieved context.",
+    "priority": "SHOULD",
+    "acceptance": "Token reduction and faithfulness impact reported.",
+    "milestone": "M9",
+    "capability": "CAP-QRY-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-013"
+  },
+  {
+    "id": "FR-QRY-014",
+    "title": "Context deduplication (preserve)",
+    "statement": "Exact and near-duplicate chunk removal before generation.",
+    "priority": "MUST",
+    "acceptance": "No duplicate (document, chunk) and no near-duplicate above similarity threshold in context (unit tests).",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-020",
+    "findings": [
+      "DEF-006"
+    ],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-014"
+  },
+  {
+    "id": "FR-QRY-015",
+    "title": "Dynamic top-K",
+    "statement": "Choose K per query from score distribution/intent.",
+    "priority": "SHOULD",
+    "acceptance": "Quality/cost vs fixed K reported.",
+    "milestone": "M13",
+    "capability": "CAP-QRY-02",
+    "findings": [],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-015"
+  },
+  {
+    "id": "FR-QRY-016",
+    "title": "Token budgeting",
+    "statement": "Context assembly shall be budgeted in tokens and admit evidence in rank order.",
+    "priority": "MUST",
+    "acceptance": "Prompt token count ≤ budget for 100% of benchmark queries; higher-ranked evidence never displaced by adjacent context.",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-021",
+    "findings": [
+      "DEF-015",
+      "DEF-016"
+    ],
+    "group": "FR-QRY",
+    "acceptance_id": "AC-FR-QRY-016"
+  },
+  {
+    "id": "FR-KG-001",
+    "title": "Knowledge graph construction pipeline",
+    "statement": "Build a versioned knowledge graph from ingested document versions.",
+    "priority": "MUST",
+    "acceptance": "Graph build job completes on benchmark corpus; build manifest recorded.",
+    "milestone": "M10.1",
+    "capability": "CAP-KG-01",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-001"
+  },
+  {
+    "id": "FR-KG-002",
+    "title": "Entity extraction",
+    "statement": "Extract typed entities with source spans.",
+    "priority": "MUST",
+    "acceptance": "Entity P/R/F1 reported against validated gold (FR-GREVAL-001).",
+    "milestone": "M10.1",
+    "capability": "CAP-KG-01",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-002"
+  },
+  {
+    "id": "FR-KG-003",
+    "title": "Relationship extraction",
+    "statement": "Extract typed relationships with source spans.",
+    "priority": "MUST",
+    "acceptance": "Relationship P/R/F1 reported.",
+    "milestone": "M10.1",
+    "capability": "CAP-KG-01",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-003"
+  },
+  {
+    "id": "FR-KG-004",
+    "title": "Entity resolution",
+    "statement": "Merge co-referent entities with explainable rules/scores.",
+    "priority": "MUST",
+    "acceptance": "Entity-resolution accuracy reported; merges reversible.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-01",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-004"
+  },
+  {
+    "id": "FR-KG-005",
+    "title": "Ontology management",
+    "statement": "Versioned ontology of entity/relationship types and constraints.",
+    "priority": "MUST",
+    "acceptance": "Extraction rejects types not in the active ontology version.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-04",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-005"
+  },
+  {
+    "id": "FR-KG-006",
+    "title": "Relationship validation",
+    "statement": "Validate relationships against ontology constraints and evidence.",
+    "priority": "MUST",
+    "acceptance": "Invalid relationships flagged; validation rate reported.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-04",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-006"
+  },
+  {
+    "id": "FR-KG-007",
+    "title": "Source provenance",
+    "statement": "Every node/edge shall link to document version and span.",
+    "priority": "MUST",
+    "acceptance": "100% of facts have provenance; provenance accuracy measured.",
+    "milestone": "M10.1",
+    "capability": "CAP-KG-01",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-007"
+  },
+  {
+    "id": "FR-KG-008",
+    "title": "Graph versioning",
+    "statement": "Graph snapshots versioned and tied to corpus and extractor versions.",
+    "priority": "MUST",
+    "acceptance": "Queries can target a graph version; diff between versions available.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-04",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-008"
+  },
+  {
+    "id": "FR-KG-009",
+    "title": "Incremental graph updates",
+    "statement": "Update the graph for changed/deleted document versions only.",
+    "priority": "SHOULD",
+    "acceptance": "Deleting a document removes its sole-provenance facts.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-04",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-009"
+  },
+  {
+    "id": "FR-KG-010",
+    "title": "Community detection",
+    "statement": "Detect communities (e.g. Leiden) for global search.",
+    "priority": "MUST",
+    "acceptance": "Communities computed; stability across runs reported.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-010"
+  },
+  {
+    "id": "FR-KG-011",
+    "title": "Community summarization",
+    "statement": "Summarize communities with provenance.",
+    "priority": "MUST",
+    "acceptance": "Community summary faithfulness measured.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-011"
+  },
+  {
+    "id": "FR-KG-012",
+    "title": "Hybrid lexical-vector-graph retrieval",
+    "statement": "Fuse lexical, vector and graph evidence.",
+    "priority": "SHOULD",
+    "acceptance": "Evaluated vs two-way hybrids.",
+    "milestone": "M12",
+    "capability": "CAP-KG-03",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-012"
+  },
+  {
+    "id": "FR-KG-013",
+    "title": "Safe text-to-Cypher",
+    "statement": "Text-to-Cypher shall be read-only, validated against an allow-list, parameterized and limited in time/rows/hops.",
+    "priority": "MUST",
+    "acceptance": "Adversarial suite: 0 write/procedure executions; limits enforced.",
+    "milestone": "M11",
+    "capability": "CAP-KG-02",
+    "findings": [
+      "SEC-008"
+    ],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-013"
+  },
+  {
+    "id": "FR-KG-014",
+    "title": "Interactive graph visualization",
+    "statement": "Explore entities, relationships, communities and provenance.",
+    "priority": "SHOULD",
+    "acceptance": "Explorer renders ≤ 5k nodes interactively (calibrate).",
+    "milestone": "M10.1",
+    "capability": "CAP-KG-05",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-014"
+  },
+  {
+    "id": "FR-KG-015",
+    "title": "Graph impact analysis",
+    "statement": "Show which answers/evaluations depend on changed facts.",
+    "priority": "COULD",
+    "acceptance": "Impact report for a document change lists affected facts and dataset items.",
+    "milestone": "M12",
+    "capability": "CAP-KG-05",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-015"
+  },
+  {
+    "id": "FR-KG-016",
+    "title": "Graph consistency checks",
+    "statement": "Detect orphan nodes, constraint violations and conflicting facts.",
+    "priority": "MUST",
+    "acceptance": "Consistency report generated per build; violations block promotion above threshold.",
+    "milestone": "M10.2",
+    "capability": "CAP-KG-04",
+    "findings": [],
+    "group": "FR-KG",
+    "acceptance_id": "AC-FR-KG-016"
+  },
+  {
+    "id": "FR-MDL-001",
+    "title": "Provider-independent model integration",
+    "statement": "Generation, embedding, extraction, reranking and judging go through provider-agnostic interfaces.",
+    "priority": "MUST",
+    "acceptance": "Contract tests run against ≥ 2 adapters per role.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [
+      "ARCH-003"
+    ],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-001"
+  },
+  {
+    "id": "FR-MDL-002",
+    "title": "Google Gemini adapter (preserve)",
+    "statement": "Gemini remains supported for generation and embeddings.",
+    "priority": "MUST",
+    "acceptance": "Gemini adapter passes contract tests with recorded responses (no live calls in CI).",
+    "milestone": "M1.3",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-002"
+  },
+  {
+    "id": "FR-MDL-003",
+    "title": "OpenAI adapter",
+    "statement": "Support OpenAI models.",
+    "priority": "SHOULD",
+    "acceptance": "Contract tests with recorded fixtures.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-003"
+  },
+  {
+    "id": "FR-MDL-004",
+    "title": "Azure OpenAI adapter",
+    "statement": "Support Azure OpenAI.",
+    "priority": "SHOULD",
+    "acceptance": "Contract tests with recorded fixtures.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-004"
+  },
+  {
+    "id": "FR-MDL-005",
+    "title": "Ollama adapter",
+    "statement": "Support local models via Ollama.",
+    "priority": "MUST",
+    "acceptance": "Local profile end-to-end on synthetic corpus with zero cloud calls.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-005"
+  },
+  {
+    "id": "FR-MDL-006",
+    "title": "Extensible adapters",
+    "statement": "New providers added via adapter SPI without core changes.",
+    "priority": "SHOULD",
+    "acceptance": "Sample adapter added in a separate module.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-006"
+  },
+  {
+    "id": "FR-MDL-007",
+    "title": "Independent model roles",
+    "statement": "Separate model selection for generation, embedding, extraction, reranking and evaluation.",
+    "priority": "MUST",
+    "acceptance": "Pipeline config selects each role independently; judge ≠ generator enforced optionally.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-01",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-007"
+  },
+  {
+    "id": "FR-MDL-008",
+    "title": "Model registry",
+    "statement": "Registry of model configurations with versions and status (candidate, approved, retired).",
+    "priority": "MUST",
+    "acceptance": "Every run references a registered model config id.",
+    "milestone": "M3.1",
+    "capability": "CAP-MDL-02",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-008"
+  },
+  {
+    "id": "FR-MDL-009",
+    "title": "Prompt registry",
+    "statement": "Versioned prompt templates with rendering tests.",
+    "priority": "MUST",
+    "acceptance": "Every run references a prompt version; rendering snapshot tests.",
+    "milestone": "M3.1",
+    "capability": "CAP-MDL-02",
+    "findings": [
+      "DEF-018"
+    ],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-009"
+  },
+  {
+    "id": "FR-MDL-010",
+    "title": "Model configuration versioning",
+    "statement": "Immutable versions for model parameters (temperature, max tokens, etc.).",
+    "priority": "MUST",
+    "acceptance": "Changing parameters creates a new version.",
+    "milestone": "M3.1",
+    "capability": "CAP-MDL-02",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-010"
+  },
+  {
+    "id": "FR-MDL-011",
+    "title": "Prompt versioning",
+    "statement": "Immutable prompt versions with diff.",
+    "priority": "MUST",
+    "acceptance": "Diff view and history available.",
+    "milestone": "M3.1",
+    "capability": "CAP-MDL-02",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-011"
+  },
+  {
+    "id": "FR-MDL-012",
+    "title": "Local-only execution profile",
+    "statement": "A profile that runs the full stack without any outbound cloud calls.",
+    "priority": "MUST",
+    "acceptance": "Network-deny test: full pipeline passes with 0 outbound connections to providers.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-04",
+    "findings": [
+      "SEC-006"
+    ],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-012"
+  },
+  {
+    "id": "FR-MDL-013",
+    "title": "Explicit cloud-usage authorization",
+    "statement": "Cloud provider calls require an explicit enabling flag; disabled by default in test/CI.",
+    "priority": "MUST",
+    "acceptance": "Tests and CI run with cloud disabled; enabling requires configuration + audit entry.",
+    "milestone": "M1.4",
+    "capability": "CAP-MDL-04",
+    "findings": [
+      "SEC-006",
+      "TEST-003"
+    ],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-013"
+  },
+  {
+    "id": "FR-MDL-014",
+    "title": "Cost and token budgets",
+    "statement": "Per-request, per-run and per-period token/cost budgets with enforcement.",
+    "priority": "MUST",
+    "acceptance": "Exceeding a budget aborts with BUDGET_EXCEEDED; usage metrics exported.",
+    "milestone": "M3.1",
+    "capability": "CAP-MDL-04",
+    "findings": [
+      "SEC-001"
+    ],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-014"
+  },
+  {
+    "id": "FR-MDL-015",
+    "title": "Model lifecycle and optional fine-tuning",
+    "statement": "Track training data, runs and artifacts for fine-tuned models.",
+    "priority": "COULD",
+    "acceptance": "Fine-tuning run reproducible from recorded config/data versions.",
+    "milestone": "M15",
+    "capability": "CAP-MDL-03",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-015"
+  },
+  {
+    "id": "FR-MDL-016",
+    "title": "Candidate promotion and rollback",
+    "statement": "Promote model/prompt/index candidates only after gates and human approval; one-step rollback.",
+    "priority": "MUST",
+    "acceptance": "Promotion blocked on failed gate; rollback restores previous version in one action.",
+    "milestone": "M15",
+    "capability": "CAP-MDL-03",
+    "findings": [],
+    "group": "FR-MDL",
+    "acceptance_id": "AC-FR-MDL-016"
+  },
+  {
+    "id": "FR-CHAT-001",
+    "title": "Chat with selectable pipeline",
+    "statement": "Users select a registered pipeline/strategy per conversation or message.",
+    "priority": "MUST",
+    "acceptance": "UI and API allow strategy selection; response states strategy id.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHAT-01",
+    "findings": [
+      "DEF-022"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-001"
+  },
+  {
+    "id": "FR-CHAT-002",
+    "title": "Structured citations",
+    "statement": "Answers include structured citations (document, version, chunk, span, score).",
+    "priority": "MUST",
+    "acceptance": "Citation precision measurable; 100% of citations resolve to stored spans.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHAT-02",
+    "findings": [
+      "DEF-019"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-002"
+  },
+  {
+    "id": "FR-CHAT-003",
+    "title": "Evidence inspection",
+    "statement": "Users inspect retrieved evidence, scores and why it was included/excluded.",
+    "priority": "MUST",
+    "acceptance": "Inspector shows candidate list, filters, budget decisions for a trace id.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHAT-02",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-003"
+  },
+  {
+    "id": "FR-CHAT-004",
+    "title": "Retrieval score visualization",
+    "statement": "Visualize score distributions and fusion contributions.",
+    "priority": "SHOULD",
+    "acceptance": "Charts render for any trace.",
+    "milestone": "M9",
+    "capability": "CAP-CHAT-02",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-004"
+  },
+  {
+    "id": "FR-CHAT-005",
+    "title": "Streaming responses",
+    "statement": "Stream generated tokens to the client (SSE).",
+    "priority": "SHOULD",
+    "acceptance": "Time-to-first-token metric exported; UI renders incrementally.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHAT-01",
+    "findings": [
+      "PERF-004"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-005"
+  },
+  {
+    "id": "FR-CHAT-006",
+    "title": "Conversation-aware retrieval",
+    "statement": "Use conversation context for retrieval (with FR-QRY-007).",
+    "priority": "MUST",
+    "acceptance": "Follow-up set evaluated.",
+    "milestone": "M9",
+    "capability": "CAP-CHAT-01",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-006"
+  },
+  {
+    "id": "FR-CHAT-007",
+    "title": "Visual pipeline designer",
+    "statement": "Compose pipelines visually from registered stages; output is a versioned config.",
+    "priority": "SHOULD",
+    "acceptance": "Designer saves configs that validate against the schema and execute.",
+    "milestone": "M13",
+    "capability": "CAP-CHAT-03",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-007"
+  },
+  {
+    "id": "FR-CHAT-008",
+    "title": "Versioned pipeline configurations",
+    "statement": "Pipelines defined declaratively and versioned.",
+    "priority": "MUST",
+    "acceptance": "Every execution references a pipeline config version.",
+    "milestone": "M3.1",
+    "capability": "CAP-CHAT-03",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-008"
+  },
+  {
+    "id": "FR-CHAT-009",
+    "title": "Pipeline execution history",
+    "statement": "Persist execution traces (stages, inputs, outputs, timings, costs).",
+    "priority": "MUST",
+    "acceptance": "Trace retrievable by id for 100% of requests (sampling configurable).",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-02",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-009"
+  },
+  {
+    "id": "FR-CHAT-010",
+    "title": "Side-by-side pipeline comparison",
+    "statement": "Run the same question through ≥ 2 pipelines and compare.",
+    "priority": "SHOULD",
+    "acceptance": "UI shows both answers, evidence and metrics.",
+    "milestone": "M4",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-010"
+  },
+  {
+    "id": "FR-CHAT-011",
+    "title": "Bounded adaptive/agentic execution",
+    "statement": "Adaptive and agentic pipelines enforce max steps, tokens, cost and wall-clock time.",
+    "priority": "MUST",
+    "acceptance": "Limit-violation tests terminate with a classified error.",
+    "milestone": "M13",
+    "capability": "CAP-RET-04",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-011"
+  },
+  {
+    "id": "FR-CHAT-012",
+    "title": "Answer grounding",
+    "statement": "Answers constrained to evidence with explicit grounding instructions and delimited context.",
+    "priority": "MUST",
+    "acceptance": "Faithfulness above approved threshold on the benchmark.",
+    "milestone": "M3.1",
+    "capability": "CAP-EX-022",
+    "findings": [
+      "SEC-008"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-012"
+  },
+  {
+    "id": "FR-CHAT-013",
+    "title": "Answer verification",
+    "statement": "Verify claims against evidence before returning (optional stage).",
+    "priority": "SHOULD",
+    "acceptance": "Unsupported-claim rate reduction reported.",
+    "milestone": "M14",
+    "capability": "CAP-RET-05",
+    "findings": [],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-013"
+  },
+  {
+    "id": "FR-CHAT-014",
+    "title": "Deterministic abstention",
+    "statement": "When evidence is insufficient, return a deterministic abstention without an extra LLM call.",
+    "priority": "MUST",
+    "acceptance": "0 LLM calls on NO_EVIDENCE; abstention accuracy measured on unanswerable set.",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-024",
+    "findings": [
+      "DEF-013",
+      "DEF-014"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-014"
+  },
+  {
+    "id": "FR-CHAT-015",
+    "title": "Technical failure transparency",
+    "statement": "Technical failures are reported with classified error codes, never as abstentions.",
+    "priority": "MUST",
+    "acceptance": "Error-class test matrix passes (8 classes).",
+    "milestone": "M1.3",
+    "capability": "CAP-EX-027",
+    "findings": [
+      "DEF-013",
+      "SEC-009"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-015"
+  },
+  {
+    "id": "FR-CHAT-016",
+    "title": "Preserve existing Angular chat",
+    "statement": "The existing chat UI remains functional and is extended, not replaced.",
+    "priority": "MUST",
+    "acceptance": "Existing chat flow passes E2E smoke test at every milestone.",
+    "milestone": "M1.4",
+    "capability": "CAP-EX-029",
+    "findings": [
+      "TEST-001"
+    ],
+    "group": "FR-CHAT",
+    "acceptance_id": "AC-FR-CHAT-016"
+  },
+  {
+    "id": "FR-SYN-001",
+    "title": "Extend existing synthetic-data assets",
+    "statement": "Existing documents, questions and expected sources are preserved, cleaned (BOM) and versioned as dataset v1.",
+    "priority": "MUST",
+    "acceptance": "Dataset v1 schema-validates; ids unchanged; README schema matches data.",
+    "milestone": "M1.2",
+    "capability": "CAP-EX-033",
+    "findings": [
+      "DEF-020",
+      "TEST-005"
+    ],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-001"
+  },
+  {
+    "id": "FR-SYN-002",
+    "title": "Synthetic document generation",
+    "statement": "Generate synthetic documents from templates/LLMs with recorded prompts, seeds and model versions.",
+    "priority": "MUST",
+    "acceptance": "Generation reproducible from manifest; no real PII (scanner check).",
+    "milestone": "M5",
+    "capability": "CAP-SYN-01",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-002"
+  },
+  {
+    "id": "FR-SYN-003",
+    "title": "Query generation from source documents",
+    "statement": "Generate questions grounded in specific spans.",
+    "priority": "MUST",
+    "acceptance": "Each generated question links to ≥ 1 validated span.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-01",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-003"
+  },
+  {
+    "id": "FR-SYN-004",
+    "title": "Graph-based question generation",
+    "statement": "Generate multi-hop questions from graph paths.",
+    "priority": "SHOULD",
+    "acceptance": "Each question links to a validated path.",
+    "milestone": "M11",
+    "capability": "CAP-SYN-01",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-004"
+  },
+  {
+    "id": "FR-SYN-005",
+    "title": "Question taxonomy coverage",
+    "statement": "Datasets cover single-hop, multi-hop, cross-document, comparison, summarization, temporal, ambiguous, paraphrased and unanswerable questions.",
+    "priority": "MUST",
+    "acceptance": "Each category has ≥ proposed 20 validated items in the golden set (calibrate by corpus size).",
+    "milestone": "M5",
+    "capability": "CAP-SYN-02",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-005"
+  },
+  {
+    "id": "FR-SYN-006",
+    "title": "Adversarial and prompt-injection cases",
+    "statement": "Include adversarial queries and injected documents.",
+    "priority": "MUST",
+    "acceptance": "≥ 30 validated injection cases across direct/indirect vectors.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-02",
+    "findings": [
+      "SEC-008"
+    ],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-006"
+  },
+  {
+    "id": "FR-SYN-007",
+    "title": "Reference annotations",
+    "statement": "Each item carries expected answer, expected evidence spans, expected source ids and (when applicable) expected graph entities/relationships.",
+    "priority": "MUST",
+    "acceptance": "Schema validation: 100% of answerable items have spans and sources; graph items have entities/relations.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-02",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-007"
+  },
+  {
+    "id": "FR-SYN-008",
+    "title": "Dataset validation",
+    "statement": "Automated schema/consistency checks plus human validation workflow.",
+    "priority": "MUST",
+    "acceptance": "Invalid items blocked from golden status.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-008"
+  },
+  {
+    "id": "FR-SYN-009",
+    "title": "Human annotation",
+    "statement": "Annotation UI with inter-annotator agreement tracking.",
+    "priority": "SHOULD",
+    "acceptance": "Agreement (Cohen's κ) reported per batch.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-009"
+  },
+  {
+    "id": "FR-SYN-010",
+    "title": "Dataset versioning",
+    "statement": "Immutable dataset versions with content hashes.",
+    "priority": "MUST",
+    "acceptance": "Evaluation runs reference dataset version + hash.",
+    "milestone": "M4.1",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-010"
+  },
+  {
+    "id": "FR-SYN-011",
+    "title": "Golden datasets",
+    "statement": "Curated, human-approved golden sets.",
+    "priority": "MUST",
+    "acceptance": "Golden promotion requires approval record.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-011"
+  },
+  {
+    "id": "FR-SYN-012",
+    "title": "Protected holdout datasets",
+    "statement": "Holdout sets inaccessible to tuning workflows and visible only to gate runs.",
+    "priority": "MUST",
+    "acceptance": "Access-control test: experiment/tuning jobs cannot read holdout; access audited.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-012"
+  },
+  {
+    "id": "FR-SYN-013",
+    "title": "Dataset import/export",
+    "statement": "Import/export in JSONL/CSV with schema.",
+    "priority": "SHOULD",
+    "acceptance": "Round-trip export/import preserves hash.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-013"
+  },
+  {
+    "id": "FR-SYN-014",
+    "title": "Benchmark contamination prevention",
+    "statement": "Detect overlap between holdout items and prompts/training data; forbid tuning on holdout.",
+    "priority": "MUST",
+    "acceptance": "Contamination check runs before promotion; violations block.",
+    "milestone": "M5",
+    "capability": "CAP-SYN-03",
+    "findings": [],
+    "group": "FR-SYN",
+    "acceptance_id": "AC-FR-SYN-014"
+  },
+  {
+    "id": "FR-REVAL-001",
+    "title": "Deterministic retrieval metric suite",
+    "statement": "Compute Recall@k, Precision@k, MRR, nDCG@k and Hit Rate@k from validated relevance judgments.",
+    "priority": "MUST",
+    "acceptance": "Metric implementations match hand-computed fixtures exactly (see EVALUATION_METRIC_CATALOG).",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-01",
+    "findings": [
+      "TEST-005"
+    ],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-001"
+  },
+  {
+    "id": "FR-REVAL-002",
+    "title": "Context relevance, coverage, precision, recall",
+    "statement": "Compute context-level metrics with declared method (deterministic span overlap or calibrated judge).",
+    "priority": "MUST",
+    "acceptance": "Each metric declares method; judge-based variants calibrated (FR-GEVAL-007).",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-01",
+    "findings": [],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-002"
+  },
+  {
+    "id": "FR-REVAL-003",
+    "title": "Evaluation granularity",
+    "statement": "Support document-level, chunk-level and source-span-level evaluation.",
+    "priority": "MUST",
+    "acceptance": "Same run reports all three levels.",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-01",
+    "findings": [],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-003"
+  },
+  {
+    "id": "FR-REVAL-004",
+    "title": "Chunking-invariant span relevance",
+    "statement": "Span-level relevance is defined on source offsets so scores remain comparable across chunking strategies.",
+    "priority": "MUST",
+    "acceptance": "Re-chunking the corpus without changing retrieval quality yields span-level scores within tolerance (fixture).",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-01",
+    "findings": [],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-004"
+  },
+  {
+    "id": "FR-REVAL-005",
+    "title": "ANN recall vs exact",
+    "statement": "Measure approximate-search recall against exact search per index build.",
+    "priority": "MUST",
+    "acceptance": "Reported for every index build; gate threshold configurable.",
+    "milestone": "M7",
+    "capability": "CAP-EVAL-01",
+    "findings": [
+      "DEF-002"
+    ],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-005"
+  },
+  {
+    "id": "FR-REVAL-006",
+    "title": "Reproducible evaluation runs",
+    "statement": "Runs record code commit, configs, dataset version, model versions, seeds and environment.",
+    "priority": "MUST",
+    "acceptance": "Re-running a deterministic run reproduces identical metrics.",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-02",
+    "findings": [],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-006"
+  },
+  {
+    "id": "FR-REVAL-007",
+    "title": "Baseline retrieval runner",
+    "statement": "A retrieval-only runner over dataset v1 for Basic and Enhanced strategies.",
+    "priority": "MUST",
+    "acceptance": "Report generated in CI-capable mode with zero paid calls (cached/recorded query embeddings or local model).",
+    "milestone": "M3.1",
+    "capability": "CAP-EVAL-02",
+    "findings": [
+      "TEST-005"
+    ],
+    "group": "FR-REVAL",
+    "acceptance_id": "AC-FR-REVAL-007"
+  },
+  {
+    "id": "FR-GEVAL-001",
+    "title": "Faithfulness and unsupported claims",
+    "statement": "Measure faithfulness, hallucination rate and unsupported-claim rate with defined claim extraction.",
+    "priority": "MUST",
+    "acceptance": "Judge-based metrics calibrated against ≥ 100 human-labelled claims.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-001"
+  },
+  {
+    "id": "FR-GEVAL-002",
+    "title": "Answer correctness, relevance, completeness",
+    "statement": "Measure against reference answers and key facts.",
+    "priority": "MUST",
+    "acceptance": "Metrics defined with denominators and edge cases; reported per category.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-002"
+  },
+  {
+    "id": "FR-GEVAL-003",
+    "title": "Citation precision and completeness",
+    "statement": "Measure whether citations support claims and whether supported claims are cited.",
+    "priority": "MUST",
+    "acceptance": "Deterministic span-match component + judged support component.",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-003"
+  },
+  {
+    "id": "FR-GEVAL-004",
+    "title": "Abstention accuracy",
+    "statement": "Measure correct abstention on unanswerable and correct answering on answerable items.",
+    "priority": "MUST",
+    "acceptance": "Deterministic from response status codes; reported in M3 baseline.",
+    "milestone": "M3.1",
+    "capability": "CAP-EVAL-03",
+    "findings": [
+      "DEF-013"
+    ],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-004"
+  },
+  {
+    "id": "FR-GEVAL-005",
+    "title": "Noise sensitivity",
+    "statement": "Measure answer degradation when irrelevant/contradictory context is injected.",
+    "priority": "SHOULD",
+    "acceptance": "Noise-injection protocol versioned; results with CIs.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-005"
+  },
+  {
+    "id": "FR-GEVAL-006",
+    "title": "Human evaluation",
+    "statement": "Human rating workflow with rubric and agreement.",
+    "priority": "MUST",
+    "acceptance": "Rubric versioned; κ reported.",
+    "milestone": "M5",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-006"
+  },
+  {
+    "id": "FR-GEVAL-007",
+    "title": "LLM-as-judge calibration and versioning",
+    "statement": "Judges are versioned (model+prompt) and calibrated against human labels; drift monitored.",
+    "priority": "MUST",
+    "acceptance": "Judge-human agreement reported; judge version recorded on every score.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-007"
+  },
+  {
+    "id": "FR-GEVAL-008",
+    "title": "Incorrect vs insufficient evidence",
+    "statement": "Metrics distinguish factually incorrect answers from answers limited by insufficient evidence.",
+    "priority": "MUST",
+    "acceptance": "Separate labels and denominators in catalog; test fixtures for both cases.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-03",
+    "findings": [],
+    "group": "FR-GEVAL",
+    "acceptance_id": "AC-FR-GEVAL-008"
+  },
+  {
+    "id": "FR-GREVAL-001",
+    "title": "Graph extraction quality",
+    "statement": "Entity and relationship precision/recall/F1 and entity-resolution accuracy against validated gold.",
+    "priority": "MUST",
+    "acceptance": "Reported per graph build.",
+    "milestone": "M11",
+    "capability": "CAP-EVAL-04",
+    "findings": [],
+    "group": "FR-GREVAL",
+    "acceptance_id": "AC-FR-GREVAL-001"
+  },
+  {
+    "id": "FR-GREVAL-002",
+    "title": "Graph retrieval quality",
+    "statement": "Path accuracy and subgraph precision/recall.",
+    "priority": "MUST",
+    "acceptance": "Reported on multi-hop set.",
+    "milestone": "M11",
+    "capability": "CAP-EVAL-04",
+    "findings": [],
+    "group": "FR-GREVAL",
+    "acceptance_id": "AC-FR-GREVAL-002"
+  },
+  {
+    "id": "FR-GREVAL-003",
+    "title": "Graph answer quality",
+    "statement": "Multi-hop answer accuracy, graph provenance accuracy, community summary faithfulness, temporal accuracy.",
+    "priority": "MUST",
+    "acceptance": "Reported with CIs.",
+    "milestone": "M11",
+    "capability": "CAP-EVAL-04",
+    "findings": [],
+    "group": "FR-GREVAL",
+    "acceptance_id": "AC-FR-GREVAL-003"
+  },
+  {
+    "id": "FR-GREVAL-004",
+    "title": "Graph consistency metrics",
+    "statement": "Constraint violation rate, orphan rate, conflicting-fact rate.",
+    "priority": "MUST",
+    "acceptance": "Reported per build; gate thresholds configurable.",
+    "milestone": "M10.2",
+    "capability": "CAP-EVAL-04",
+    "findings": [],
+    "group": "FR-GREVAL",
+    "acceptance_id": "AC-FR-GREVAL-004"
+  },
+  {
+    "id": "FR-GREVAL-005",
+    "title": "Independently validated graph gold",
+    "statement": "Gold facts, relationships and reasoning paths validated by humans independently of the extractor under test.",
+    "priority": "MUST",
+    "acceptance": "Validation records present for 100% of gold items.",
+    "milestone": "M11",
+    "capability": "CAP-EVAL-04",
+    "findings": [],
+    "group": "FR-GREVAL",
+    "acceptance_id": "AC-FR-GREVAL-005"
+  },
+  {
+    "id": "FR-OBS-001",
+    "title": "Latency metrics",
+    "statement": "Retrieval, generation and end-to-end latency with P50/P95/P99 and time-to-first-token.",
+    "priority": "MUST",
+    "acceptance": "Metrics exported via Micrometer/Prometheus; dashboards show percentiles.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [
+      "ARCH-004"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-001"
+  },
+  {
+    "id": "FR-OBS-002",
+    "title": "Throughput",
+    "statement": "Query and ingestion throughput metrics.",
+    "priority": "MUST",
+    "acceptance": "Exported and load-tested.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-002"
+  },
+  {
+    "id": "FR-OBS-003",
+    "title": "Retrieval diversity and redundancy",
+    "statement": "Reproducible diversity and semantic redundancy measures.",
+    "priority": "SHOULD",
+    "acceptance": "Defined in metric catalog; computed by evaluation runner.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-003"
+  },
+  {
+    "id": "FR-OBS-004",
+    "title": "Stability and paraphrase robustness",
+    "statement": "Retrieval stability, answer stability and paraphrase robustness with defined protocols.",
+    "priority": "SHOULD",
+    "acceptance": "Protocol versioned; repeated-run results with CIs.",
+    "milestone": "M4.2",
+    "capability": "CAP-EVAL-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-004"
+  },
+  {
+    "id": "FR-OBS-005",
+    "title": "Error rates by class",
+    "statement": "Error counters per error class and stage.",
+    "priority": "MUST",
+    "acceptance": "Error-class metrics exported (ties to FR-CHAT-015).",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [
+      "DEF-013"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-005"
+  },
+  {
+    "id": "FR-OBS-006",
+    "title": "Cache hit rates",
+    "statement": "Embedding/result cache hit rates.",
+    "priority": "SHOULD",
+    "acceptance": "Exported when caches exist.",
+    "milestone": "M7",
+    "capability": "CAP-OBS-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-006"
+  },
+  {
+    "id": "FR-OBS-007",
+    "title": "Token consumption and cost per query",
+    "statement": "Token usage and estimated cost per request, run and period.",
+    "priority": "MUST",
+    "acceptance": "Per-request usage recorded in trace; price table versioned.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-007"
+  },
+  {
+    "id": "FR-OBS-008",
+    "title": "Index and graph freshness",
+    "statement": "Lag between document change and searchable index/graph.",
+    "priority": "SHOULD",
+    "acceptance": "Freshness metric exported.",
+    "milestone": "M7",
+    "capability": "CAP-OBS-01",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-008"
+  },
+  {
+    "id": "FR-OBS-009",
+    "title": "Ingestion throughput",
+    "statement": "Documents/chunks per second and failure rate.",
+    "priority": "MUST",
+    "acceptance": "Exported per run.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [
+      "PERF-001"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-009"
+  },
+  {
+    "id": "FR-OBS-010",
+    "title": "Resource utilization",
+    "statement": "CPU, memory, DB and connection-pool metrics.",
+    "priority": "MUST",
+    "acceptance": "JVM and Hikari metrics exported.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [
+      "DEF-008"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-010"
+  },
+  {
+    "id": "FR-OBS-011",
+    "title": "Distributed tracing",
+    "statement": "OpenTelemetry traces across UI → API → retrieval → providers → DB.",
+    "priority": "MUST",
+    "acceptance": "Single trace id spans all stages for a request.",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-02",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-011"
+  },
+  {
+    "id": "FR-OBS-012",
+    "title": "Structured logging with redaction",
+    "statement": "JSON logs with correlation ids and configurable redaction of queries/content.",
+    "priority": "MUST",
+    "acceptance": "Log-capture test: no raw query/content in default profile.",
+    "milestone": "M1.4",
+    "capability": "CAP-OBS-02",
+    "findings": [
+      "SEC-003"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-012"
+  },
+  {
+    "id": "FR-OBS-013",
+    "title": "Query execution traces",
+    "statement": "Persisted, inspectable traces of pipeline stages (see FR-CHAT-009).",
+    "priority": "MUST",
+    "acceptance": "Trace Explorer displays stage timings, inputs/outputs (redacted per policy).",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-02",
+    "findings": [],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-013"
+  },
+  {
+    "id": "FR-OBS-014",
+    "title": "Health checks",
+    "statement": "Liveness/readiness reflecting DB and provider configuration.",
+    "priority": "MUST",
+    "acceptance": "Readiness DOWN within 10 s of DB outage (test).",
+    "milestone": "M3.1",
+    "capability": "CAP-OBS-01",
+    "findings": [
+      "ARCH-004"
+    ],
+    "group": "FR-OBS",
+    "acceptance_id": "AC-FR-OBS-014"
+  },
+  {
+    "id": "FR-EXP-001",
+    "title": "Versioned experiment configurations",
+    "statement": "Experiments declared as versioned configs referencing pipeline, dataset and model versions.",
+    "priority": "MUST",
+    "acceptance": "Config schema validation; immutable once run.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-001"
+  },
+  {
+    "id": "FR-EXP-002",
+    "title": "Baseline vs candidate comparison",
+    "statement": "Compare a candidate to an approved baseline with paired statistics.",
+    "priority": "MUST",
+    "acceptance": "Paired bootstrap CIs on metric deltas.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-002"
+  },
+  {
+    "id": "FR-EXP-003",
+    "title": "Multiple strategy comparison",
+    "statement": "Compare ≥ 2 retrieval strategies in one experiment.",
+    "priority": "MUST",
+    "acceptance": "Report lists all strategies with CIs.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-003"
+  },
+  {
+    "id": "FR-EXP-004",
+    "title": "Online A/B testing",
+    "statement": "Traffic-split A/B tests with guardrails.",
+    "priority": "COULD",
+    "acceptance": "Assignment logged; guardrail metrics stop test.",
+    "milestone": "M17",
+    "capability": "CAP-EXP-02",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-004"
+  },
+  {
+    "id": "FR-EXP-005",
+    "title": "Ablation testing",
+    "statement": "Toggle pipeline stages to measure contribution.",
+    "priority": "SHOULD",
+    "acceptance": "Ablation report per stage.",
+    "milestone": "M9",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-005"
+  },
+  {
+    "id": "FR-EXP-006",
+    "title": "Hyperparameter experiments",
+    "statement": "Grid/random sweeps with budget caps.",
+    "priority": "SHOULD",
+    "acceptance": "Sweep respects cost budget; results tabulated.",
+    "milestone": "M9",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-006"
+  },
+  {
+    "id": "FR-EXP-007",
+    "title": "Chunking comparisons",
+    "statement": "See FR-CHK-011.",
+    "priority": "MUST",
+    "acceptance": "Delivered with M6.2.",
+    "milestone": "M6.2",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-007"
+  },
+  {
+    "id": "FR-EXP-008",
+    "title": "Embedding model comparisons",
+    "statement": "See FR-EMB-011.",
+    "priority": "MUST",
+    "acceptance": "Delivered with M7.",
+    "milestone": "M7",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-008"
+  },
+  {
+    "id": "FR-EXP-009",
+    "title": "Reranker comparisons",
+    "statement": "Compare rerankers on same candidates.",
+    "priority": "MUST",
+    "acceptance": "Report with CIs.",
+    "milestone": "M9",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-009"
+  },
+  {
+    "id": "FR-EXP-010",
+    "title": "Quality/latency/cost trade-off analysis",
+    "statement": "Pareto view of quality vs latency vs cost.",
+    "priority": "MUST",
+    "acceptance": "Trade-off chart per experiment.",
+    "milestone": "M4.2",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-010"
+  },
+  {
+    "id": "FR-EXP-011",
+    "title": "Statistical confidence intervals",
+    "statement": "All aggregate metrics reported with CIs (bootstrap) and sample sizes.",
+    "priority": "MUST",
+    "acceptance": "CI present for 100% of reported aggregates.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-011"
+  },
+  {
+    "id": "FR-EXP-012",
+    "title": "Repeated stochastic evaluations",
+    "statement": "Repeat non-deterministic evaluations N times and report variance.",
+    "priority": "MUST",
+    "acceptance": "N configurable; variance reported.",
+    "milestone": "M4.2",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-012"
+  },
+  {
+    "id": "FR-EXP-013",
+    "title": "Experiment history",
+    "statement": "Searchable history of experiments and results.",
+    "priority": "MUST",
+    "acceptance": "History lists runs with config/dataset/model versions.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-013"
+  },
+  {
+    "id": "FR-EXP-014",
+    "title": "Failure analysis",
+    "statement": "Per-item failure drill-down with categorization.",
+    "priority": "MUST",
+    "acceptance": "Failed items categorized (retrieval miss, ranking, generation, abstention, error).",
+    "milestone": "M4.2",
+    "capability": "CAP-EXP-03",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-014"
+  },
+  {
+    "id": "FR-EXP-015",
+    "title": "Benchmark report export",
+    "statement": "Export reports (Markdown/HTML/JSON).",
+    "priority": "SHOULD",
+    "acceptance": "Export reproduces numbers in UI.",
+    "milestone": "M4.1",
+    "capability": "CAP-EXP-01",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-015"
+  },
+  {
+    "id": "FR-EXP-016",
+    "title": "Reproducible experiment snapshots",
+    "statement": "Snapshot sufficient to re-run an experiment.",
+    "priority": "MUST",
+    "acceptance": "Re-run from snapshot reproduces deterministic metrics exactly.",
+    "milestone": "M4.1",
+    "capability": "CAP-EVAL-02",
+    "findings": [],
+    "group": "FR-EXP",
+    "acceptance_id": "AC-FR-EXP-016"
+  },
+  {
+    "id": "FR-CE-001",
+    "title": "Evaluation triggers",
+    "statement": "Appropriate suites trigger on model retraining/fine-tuning, embedding change, re-embedding, index rebuild, corpus change, chunking change, graph change, prompt change, retrieval config change, reranker change, code change and deployment change.",
+    "priority": "MUST",
+    "acceptance": "Trigger matrix implemented; each trigger type covered by a test event.",
+    "milestone": "M16",
+    "capability": "CAP-CE-01",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-001"
+  },
+  {
+    "id": "FR-CE-002",
+    "title": "Approved baselines",
+    "statement": "Baselines are explicitly approved and versioned.",
+    "priority": "MUST",
+    "acceptance": "Gate compares only against an approved baseline id.",
+    "milestone": "M4.1",
+    "capability": "CAP-CE-01",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-002"
+  },
+  {
+    "id": "FR-CE-003",
+    "title": "Candidate evaluation",
+    "statement": "Candidates evaluated on golden + holdout suites before promotion.",
+    "priority": "MUST",
+    "acceptance": "Promotion record references evaluation run ids.",
+    "milestone": "M16",
+    "capability": "CAP-CE-01",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-003"
+  },
+  {
+    "id": "FR-CE-004",
+    "title": "Absolute metric thresholds",
+    "statement": "Configurable absolute minimums per metric.",
+    "priority": "MUST",
+    "acceptance": "Gate fails when below threshold (test).",
+    "milestone": "M4.1",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-004"
+  },
+  {
+    "id": "FR-CE-005",
+    "title": "Relative regression thresholds",
+    "statement": "Configurable maximum regression vs baseline (with CI awareness).",
+    "priority": "MUST",
+    "acceptance": "Gate fails when CI lower bound of delta < −threshold.",
+    "milestone": "M4.1",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-005"
+  },
+  {
+    "id": "FR-CE-006",
+    "title": "Category-specific gates",
+    "statement": "Thresholds per question category.",
+    "priority": "MUST",
+    "acceptance": "Category breakdown gating tested.",
+    "milestone": "M16",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-006"
+  },
+  {
+    "id": "FR-CE-007",
+    "title": "Security regression gates",
+    "statement": "Prompt-injection and data-leakage suites gate promotion.",
+    "priority": "MUST",
+    "acceptance": "Gate fails when attack success rate exceeds threshold.",
+    "milestone": "M4.2",
+    "capability": "CAP-CE-02",
+    "findings": [
+      "SEC-008"
+    ],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-007"
+  },
+  {
+    "id": "FR-CE-008",
+    "title": "Cost and latency budgets",
+    "statement": "Gates on P95 latency and cost per query.",
+    "priority": "MUST",
+    "acceptance": "Gate fails on budget breach (test).",
+    "milestone": "M16",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-008"
+  },
+  {
+    "id": "FR-CE-009",
+    "title": "Significance and uncertainty reporting",
+    "statement": "Gate decisions show CIs and significance.",
+    "priority": "MUST",
+    "acceptance": "Gate report includes CIs and sample sizes.",
+    "milestone": "M4.1",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-009"
+  },
+  {
+    "id": "FR-CE-010",
+    "title": "Failed candidate investigation",
+    "statement": "Failed gates link to failure-analysis views.",
+    "priority": "MUST",
+    "acceptance": "Every failed gate has a drill-down link.",
+    "milestone": "M16",
+    "capability": "CAP-EXP-03",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-010"
+  },
+  {
+    "id": "FR-CE-011",
+    "title": "Human-approved promotion",
+    "statement": "Promotion of models, prompts, indexes and pipelines requires recorded human approval.",
+    "priority": "MUST",
+    "acceptance": "No promotion without approval record (test).",
+    "milestone": "M16",
+    "capability": "CAP-CE-03",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-011"
+  },
+  {
+    "id": "FR-CE-012",
+    "title": "Canary deployment",
+    "statement": "Canary release with automatic halt on guardrail breach.",
+    "priority": "SHOULD",
+    "acceptance": "Canary halts on injected regression in staging.",
+    "milestone": "M19",
+    "capability": "CAP-CE-03",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-012"
+  },
+  {
+    "id": "FR-CE-013",
+    "title": "Rollback",
+    "statement": "One-step rollback of model/prompt/index/pipeline versions.",
+    "priority": "MUST",
+    "acceptance": "Rollback drill passes.",
+    "milestone": "M16",
+    "capability": "CAP-CE-03",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-013"
+  },
+  {
+    "id": "FR-CE-014",
+    "title": "Historical metric tracking",
+    "statement": "Time series of gate metrics per version.",
+    "priority": "MUST",
+    "acceptance": "Dashboard shows history.",
+    "milestone": "M17",
+    "capability": "CAP-CE-01",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-014"
+  },
+  {
+    "id": "FR-CE-015",
+    "title": "Alerts",
+    "statement": "Alerts on regression, budget and error-rate thresholds.",
+    "priority": "MUST",
+    "acceptance": "Alert fires in test environment on injected breach.",
+    "milestone": "M17",
+    "capability": "CAP-OBS-01",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-015"
+  },
+  {
+    "id": "FR-CE-016",
+    "title": "Human feedback",
+    "statement": "Collect user feedback linked to traces.",
+    "priority": "SHOULD",
+    "acceptance": "Feedback stored with trace id; included in failure analysis.",
+    "milestone": "M17",
+    "capability": "CAP-CE-04",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-016"
+  },
+  {
+    "id": "FR-CE-017",
+    "title": "Continuous improvement workflow",
+    "statement": "Feedback/failures flow into dataset curation and candidate creation with approval.",
+    "priority": "SHOULD",
+    "acceptance": "Workflow documented and exercised once end-to-end.",
+    "milestone": "M17",
+    "capability": "CAP-CE-04",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-017"
+  },
+  {
+    "id": "FR-CE-018",
+    "title": "No automatic escalation",
+    "statement": "A failed evaluation never automatically triggers retraining, paid provider usage or production changes.",
+    "priority": "MUST",
+    "acceptance": "Policy test: failed gate produces only reports/notifications.",
+    "milestone": "M4.1",
+    "capability": "CAP-CE-02",
+    "findings": [],
+    "group": "FR-CE",
+    "acceptance_id": "AC-FR-CE-018"
+  },
+  {
+    "id": "FR-ADM-001",
+    "title": "Login and identity",
+    "statement": "Users authenticate via OIDC (Keycloak or equivalent); registration per policy.",
+    "priority": "MUST",
+    "acceptance": "OIDC login flow E2E test; tokens validated by API.",
+    "milestone": "M3.2",
+    "capability": "CAP-SEC-01",
+    "findings": [
+      "SEC-001"
+    ],
+    "group": "FR-ADM",
+    "acceptance_id": "AC-FR-ADM-001"
+  },
+  {
+    "id": "FR-ADM-002",
+    "title": "Roles and permissions administration",
+    "statement": "Administer users, roles and KB permissions.",
+    "priority": "MUST",
+    "acceptance": "Role changes take effect on next request; audited.",
+    "milestone": "M3.2",
+    "capability": "CAP-SEC-01",
+    "findings": [],
+    "group": "FR-ADM",
+    "acceptance_id": "AC-FR-ADM-002"
+  },
+  {
+    "id": "FR-ADM-003",
+    "title": "Provider and budget administration",
+    "statement": "Configure providers, credentials references (not values) and budgets.",
+    "priority": "MUST",
+    "acceptance": "Secrets never returned by API; changes audited.",
+    "milestone": "M7",
+    "capability": "CAP-MDL-04",
+    "findings": [
+      "SEC-006"
+    ],
+    "group": "FR-ADM",
+    "acceptance_id": "AC-FR-ADM-003"
+  },
+  {
+    "id": "FR-ADM-004",
+    "title": "Audit log access",
+    "statement": "Authorized users view audit events (ingestion, deletion, promotion, permission changes).",
+    "priority": "MUST",
+    "acceptance": "Audit events immutable and queryable.",
+    "milestone": "M18",
+    "capability": "CAP-SEC-03",
+    "findings": [],
+    "group": "FR-ADM",
+    "acceptance_id": "AC-FR-ADM-004"
+  }
+]

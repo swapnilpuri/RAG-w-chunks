@@ -1,0 +1,22 @@
+@startuml 02-existing-containers
+title EXISTING — Containers (verified in M0)
+actor "User" as user
+node "Browser" {
+  [chat-ui\nAngular 20.3.6 :4200] as ui
+}
+node "JVM (local)" {
+  [demorag\nSpring Boot 3.5.6 + Spring AI 1.1.0-M3 :8081] as api
+  [document-streaming-ingestion-service\nSpring Boot 3.5.6 + Camel 4.2.0\nPDFBox 3.0.0, POI 5.2.5] as ing
+}
+database "PostgreSQL + pgvector\nankane/pgvector:latest (PG15.4 / 0.5.1)\ndocuments, document_chunks vector(3072)\nNO vector index (init fails, DEF-002)" as db
+folder "input/ inprogress/ archive/ failure/" as fs
+cloud "Gemini API" as gemini
+user --> ui
+ui --> api : POST /api/rag/v1/ask {query}\n(environment.apiUrl = localhost:8081)
+api --> db : JDBC: ORDER BY embedding <#> :q\n(sequential scan)
+api --> gemini : embed query; chat
+ing --> fs : Camel file poll
+ing --> db : JPA insert (one tx per document)
+ing --> gemini : embedContent per chunk (?key=)
+note right of api : Debug endpoints /api/debug/*\nunauthenticated (SEC-002)
+@enduml

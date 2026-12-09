@@ -1,0 +1,18 @@
+@startuml 10-proposed-model-index-lifecycle
+title PROPOSED — Model & index lifecycle (embedding models, indexes, prompts, strategies)
+[*] --> Registered : register version\n(config, provenance)
+Registered --> Shadow : build index / deploy\nwithout serving traffic
+Shadow --> Evaluated : run evaluation suite
+Evaluated --> Registered : fails thresholds
+Evaluated --> Promoted : human approval\n(evidence attached)
+Promoted --> Retired : superseded
+Promoted --> RolledBack : regression detected
+RolledBack --> Retired
+Retired --> [*]
+note right of Promoted
+Exactly one promoted version
+per KB and artifact type.
+Previous promoted version kept
+until the rollback window ends.
+end note
+@enduml

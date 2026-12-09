@@ -1,0 +1,16 @@
+@startuml 01-existing-system-context
+title EXISTING — System Context (RAG-w-chunks @ cc3a174, verified in M0)
+skinparam rectangleBackgroundColor #EEEEEE
+actor "Developer / learner" as user
+rectangle "RAG-w-chunks\n(local machine)" as sys
+folder "Local folder\ninput/ archive/ failure/" as fs
+cloud "Google Gemini API\n(gemini-embedding-001, 3072 d;\ngemini-2.5-flash)" as gemini
+user --> sys : asks questions (browser)
+user --> fs : drops documents
+sys --> fs : polls / moves files
+sys --> gemini : embeddings + chat\n(paid, API key)
+legend right
+EXISTING system only. No identity provider,
+no observability backend, no object storage.
+end legend
+@enduml

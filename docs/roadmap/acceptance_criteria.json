@@ -1,0 +1,2193 @@
+[
+  {
+    "id": "AC-M0",
+    "milestone": "M0",
+    "criterion": "AC-M0 checklist in docs/milestones/M0/M0_ACCEPTANCE_CHECKLIST.md",
+    "verification": "Automated test/CI evidence + review",
+    "status": "SEE_M0_CHECKLIST"
+  },
+  {
+    "id": "AC-M1",
+    "milestone": "M1",
+    "criterion": "All M1.x acceptance criteria PASS",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-01",
+    "milestone": "M1.1",
+    "criterion": "`mvn -B clean verify` passes from root on JDK 21; Maven Enforcer `[21,22)` fails fast on any other JDK",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-02",
+    "milestone": "M1.1",
+    "criterion": "Fresh `docker compose up` initializes schema with 0 errors (Testcontainers test)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-03",
+    "milestone": "M1.1",
+    "criterion": "Explicit adoption of an existing DB only after conformance check and verified backup: on fixtures built from legacy init.sql variants V0a/V0b, adoption causes no data loss (row counts and content checksums equal); no permanent baselineOnMigrate",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-04",
+    "milestone": "M1.1",
+    "criterion": "halfvec HNSW candidate query uses the index (EXPLAIN); candidates, top-K and ef_search configurable (ef_search ≥ candidates); exact cosine rerank; recall@k vs exact search reported on generated vectors",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-05",
+    "milestone": "M1.1",
+    "criterion": "Dimension mismatch fails fast with classified error",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-06",
+    "milestone": "M1.1",
+    "criterion": "Minimal CI: root reactor build and tests on JDK 21 for every PR and branch, BOM check, no secrets and no provider egress; failure blocks merge",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.1-07",
+    "milestone": "M1.1",
+    "criterion": "Legacy schema assessment of the preserved volume is read-only and documented (schema, dimension, extension and PG versions, row counts); verified pg_dump backup restore-tested in a disposable container before any adoption; no write to the legacy volume without separate approval",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-01",
+    "milestone": "M1.2",
+    "criterion": "Overlap invariant holds on generated + synthetic corpora (property tests)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-02",
+    "milestone": "M1.2",
+    "criterion": "No content loss/duplication (reconstruction test)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-03",
+    "milestone": "M1.2",
+    "criterion": "Empty/whitespace/image-only → FAILED with reason; no READY 0-chunk rows",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-04",
+    "milestone": "M1.2",
+    "criterion": "Identical content detected by hash; policy applied; 0 provider calls on skip",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-05",
+    "milestone": "M1.2",
+    "criterion": "N files in → N files in archive/failure, 0 left under input/",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-06",
+    "milestone": "M1.2",
+    "criterion": "Failure recorded with class; retry idempotent",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.2-07",
+    "milestone": "M1.2",
+    "criterion": "Heap bounded for 50 MB text with mocked provider",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-01",
+    "milestone": "M1.3",
+    "criterion": "8 error classes map to documented status/code (contract tests)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-02",
+    "milestone": "M1.3",
+    "criterion": "0 LLM calls on NO_EVIDENCE and error paths",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-03",
+    "milestone": "M1.3",
+    "criterion": "Harness scenario: all top-K matched chunks present before adjacent chunks",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-04",
+    "milestone": "M1.3",
+    "criterion": "Prompts byte-identical across runs; ≤ token budget",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-05",
+    "milestone": "M1.3",
+    "criterion": "Enrichment uses one DB query",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-06",
+    "milestone": "M1.3",
+    "criterion": "v1 contract tests pass (no removed/renamed fields)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-07",
+    "milestone": "M1.3",
+    "criterion": "Unit-norm verified at write/query",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-01",
+    "milestone": "M1.1",
+    "criterion": "/api/debug/** 404 in default profile",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-02",
+    "milestone": "M1.4",
+    "criterion": "Unauthenticated → 401 when security enabled; 429 on rate limit",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-03",
+    "milestone": "M1.4",
+    "criterion": "No applicable Critical/High advisories (triage record)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-04",
+    "milestone": "M1.1",
+    "criterion": "Tests pass without .env and with network egress to providers blocked",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-05",
+    "milestone": "M1.4",
+    "criterion": "Angular tests pass headless; axe: 0 critical",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-06",
+    "milestone": "M1.4",
+    "criterion": "CI covers all modules + frontend and blocks on failure",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-07",
+    "milestone": "M1.4",
+    "criterion": "README commands verified by CI smoke",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.4-08",
+    "milestone": "M1.4",
+    "criterion": "Mandatory minimum health and operational metrics (ARCH-004a): liveness/readiness with DB check (readiness DOWN on DB outage), request count, error count and latency metrics exported for both services",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M2-01",
+    "milestone": "M2",
+    "criterion": "ADRs approved for listed decisions",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M2-02",
+    "milestone": "M2",
+    "criterion": "Standards documents merged and referenced",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M2-03",
+    "milestone": "M2",
+    "criterion": "Threat model reviewed",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3",
+    "milestone": "M3",
+    "criterion": "All M3.x acceptance criteria PASS",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-01",
+    "milestone": "M3.1",
+    "criterion": "Baseline report for both strategies with CIs, zero paid calls in retrieval-only mode",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-02",
+    "milestone": "M3.1",
+    "criterion": "P50/P95/P99 latency, error-class and token/cost metrics exported",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-03",
+    "milestone": "M3.1",
+    "criterion": "One trace id spans UI→API→DB→provider",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-04",
+    "milestone": "M3.1",
+    "criterion": "100% of citations resolve to stored spans",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-05",
+    "milestone": "M3.1",
+    "criterion": "Health DOWN within 10 s of DB outage",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.2-01",
+    "milestone": "M3.2",
+    "criterion": "0 unauthorized chunks in probing suite",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.2-02",
+    "milestone": "M3.2",
+    "criterion": "OIDC login E2E",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.2-03",
+    "milestone": "M3.2",
+    "criterion": "Existing data assigned to default KB without loss",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4",
+    "milestone": "M4",
+    "criterion": "All M4.x AC PASS",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.1-01",
+    "milestone": "M4.1",
+    "criterion": "Metric fixtures match hand-computed values exactly",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.1-02",
+    "milestone": "M4.1",
+    "criterion": "Re-run reproduces identical deterministic metrics",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.1-03",
+    "milestone": "M4.1",
+    "criterion": "CI regression check blocks a seeded regression",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.1-04",
+    "milestone": "M4.1",
+    "criterion": "Failed gate produces report only (no automatic actions)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.2-01",
+    "milestone": "M4.2",
+    "criterion": "Judge-human κ ≥ approved threshold per judged metric",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.2-02",
+    "milestone": "M4.2",
+    "criterion": "Repeated-run variance reported",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M4.2-03",
+    "milestone": "M4.2",
+    "criterion": "Security gate active in CI",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M5-01",
+    "milestone": "M5",
+    "criterion": "Each taxonomy category ≥ approved count",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M5-02",
+    "milestone": "M5",
+    "criterion": "Holdout inaccessible to experiment jobs (test)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M5-03",
+    "milestone": "M5",
+    "criterion": "κ reported per annotation batch",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6",
+    "milestone": "M6",
+    "criterion": "All M6.x AC PASS",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.1-01",
+    "milestone": "M6.1",
+    "criterion": "Versioning, deletion and reprocess integration tests",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.1-02",
+    "milestone": "M6.1",
+    "criterion": "0 orphans in consistency job",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.1-03",
+    "milestone": "M6.1",
+    "criterion": "Baseline metrics not regressed beyond threshold",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.2-01",
+    "milestone": "M6.2",
+    "criterion": "≥ 4 strategies selectable via profile",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.2-02",
+    "milestone": "M6.2",
+    "criterion": "Comparison report with CIs",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.3-01",
+    "milestone": "M6.3",
+    "criterion": "OCR CER ≤ approved",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M6.3-02",
+    "milestone": "M6.3",
+    "criterion": "Heap bound for large XLSX",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M7-01",
+    "milestone": "M7",
+    "criterion": "Local-only profile end-to-end with 0 cloud calls",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M7-02",
+    "milestone": "M7",
+    "criterion": "Blue/green switch + rollback drill",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M7-03",
+    "milestone": "M7",
+    "criterion": "ANN recall ≥ approved",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M8-01",
+    "milestone": "M8",
+    "criterion": "BM25 matches reference on fixtures",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M8-02",
+    "milestone": "M8",
+    "criterion": "Evaluation report with CIs",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M9-01",
+    "milestone": "M9",
+    "criterion": "Each stage toggleable and evaluated",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M9-02",
+    "milestone": "M9",
+    "criterion": "Latency/cost within budgets",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M10",
+    "milestone": "M10",
+    "criterion": "All M10.x AC PASS",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M10.1-01",
+    "milestone": "M10.1",
+    "criterion": "100% facts with provenance",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M10.1-02",
+    "milestone": "M10.1",
+    "criterion": "Extraction metrics reported",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M10.2-01",
+    "milestone": "M10.2",
+    "criterion": "Consistency report per build",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M10.2-02",
+    "milestone": "M10.2",
+    "criterion": "Incremental update removes sole-provenance facts",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M11-01",
+    "milestone": "M11",
+    "criterion": "Graph strategies evaluated with CIs",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M11-02",
+    "milestone": "M11",
+    "criterion": "0 write executions via text-to-Cypher",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M12-01",
+    "milestone": "M12",
+    "criterion": "Hybrid graph-vector evaluated vs components",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M13-01",
+    "milestone": "M13",
+    "criterion": "Bounds enforced",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M13-02",
+    "milestone": "M13",
+    "criterion": "Quality/cost trade-off reported",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M14-01",
+    "milestone": "M14",
+    "criterion": "Limits enforced",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M14-02",
+    "milestone": "M14",
+    "criterion": "Every step traced",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M15-01",
+    "milestone": "M15",
+    "criterion": "Promotion blocked without gate + approval",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M15-02",
+    "milestone": "M15",
+    "criterion": "Rollback drill",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M16-01",
+    "milestone": "M16",
+    "criterion": "Each trigger type exercised",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M16-02",
+    "milestone": "M16",
+    "criterion": "Promotion impossible without approval",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M17-01",
+    "milestone": "M17",
+    "criterion": "Alerts fire on injected breach",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M17-02",
+    "milestone": "M17",
+    "criterion": "Feedback→dataset workflow exercised",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M18-01",
+    "milestone": "M18",
+    "criterion": "Pen test High findings closed",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M18-02",
+    "milestone": "M18",
+    "criterion": "Restore drill meets RPO/RTO",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M19-01",
+    "milestone": "M19",
+    "criterion": "UAT sign-off",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M19-02",
+    "milestone": "M19",
+    "criterion": "Canary + rollback rehearsed",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-001",
+    "milestone": "M6.1",
+    "criterion": "Two KBs with disjoint corpora: 100 queries scoped to KB A return 0 chunks from KB B.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-002",
+    "milestone": "M6.1",
+    "criterion": "Retrieval filtered by collection returns only chunks of that collection (integration test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-003",
+    "milestone": "M6.1",
+    "criterion": "Multipart upload of each supported format ≤ configured max size returns 202 + job id; job reaches READY or FAILED with reason.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-004",
+    "milestone": "M1.2",
+    "criterion": "Dropping a supported file in the input folder produces a READY document; regression test from M1.2 onward.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-005",
+    "milestone": "M1.2",
+    "criterion": "Golden-file extraction tests per format (≥ 2 fixtures each) pass; extracted text never starts with U+FEFF.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-006",
+    "milestone": "M6.3",
+    "criterion": "Fixture pages: no script/style text in output; main-content recall ≥ calibrate.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-007",
+    "milestone": "M6.3",
+    "criterion": "Character error rate on a labelled 20-page sample ≤ proposed 5% (calibrate).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-008",
+    "milestone": "M6.3",
+    "criterion": "Cell-level accuracy on a labelled table set ≥ calibrate; header-cell linkage preserved in chunk metadata.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-009",
+    "milestone": "M6.1",
+    "criterion": "Metadata CRUD via API; metadata filter in retrieval returns only matching documents.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-010",
+    "milestone": "M1.2",
+    "criterion": "Hash stored for 100% of documents; identical bytes under different names produce equal hashes.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-011",
+    "milestone": "M1.2",
+    "criterion": "Each policy covered by an integration test; zero provider calls for a skipped duplicate.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-012",
+    "milestone": "M6.1",
+    "criterion": "Re-ingesting changed content creates version n+1; retrieval defaults to latest; older versions retrievable by explicit version.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-013",
+    "milestone": "M6.1",
+    "criterion": "Re-running ingestion on an unchanged corpus makes zero embedding calls.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-014",
+    "milestone": "M6.1",
+    "criterion": "After deletion, 0 rows reference the document; queries cannot return its content; audit event present.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-015",
+    "milestone": "M6.1",
+    "criterion": "Reprocess job creates new chunk set under the selected profile; previous set retained until promotion.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-016",
+    "milestone": "M1.2",
+    "criterion": "Simulated transient failure then retry yields one READY document and no duplicate chunks.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-017",
+    "milestone": "M6.1",
+    "criterion": "Status endpoint reflects each state transition in an integration test.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-018",
+    "milestone": "M6.1",
+    "criterion": "Lineage query returns the full chain for any chunk id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-019",
+    "milestone": "M3.2",
+    "criterion": "User without access receives 0 chunks from protected documents across 100 probing queries (including adversarial).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-020",
+    "milestone": "M1.2",
+    "criterion": "Empty, whitespace-only and image-only fixtures produce FAILED/NO_EXTRACTABLE_TEXT; no READY row with 0 chunks.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KB-021",
+    "milestone": "M1.4",
+    "criterion": "Crafted oversized/zip-bomb/mislabelled fixtures are rejected with reason codes.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-001",
+    "milestone": "M6.2",
+    "criterion": "Chunk length within configured size for 100% of chunks except the last.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-002",
+    "milestone": "M1.2",
+    "criterion": "Property-based tests: overlap = configured ± boundary adjustment for 100% of pairs; source reconstruction exact; no overlap-only chunks.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-003",
+    "milestone": "M6.2",
+    "criterion": "Fixture docs: no chunk exceeds max size; splits occur at highest-level separator available.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-004",
+    "milestone": "M6.2",
+    "criterion": "Compared to fixed-size on the benchmark, span-level recall@5 difference reported with CI.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-005",
+    "milestone": "M6.2",
+    "criterion": "≥ 99% of chunk boundaries fall on sentence or paragraph boundaries on prose fixtures.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-006",
+    "milestone": "M6.2",
+    "criterion": "Chunks never span two top-level sections in fixtures; section path stored per chunk.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-007",
+    "milestone": "M6.2",
+    "criterion": "Every child chunk references exactly one parent; parent text contains child text.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-008",
+    "milestone": "M6.2",
+    "criterion": "Hierarchy depth and linkage validated on fixtures.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-009",
+    "milestone": "M6.2",
+    "criterion": "Stored token_count within ±2% (or documented error) of tokenizer count on 1,000 sampled chunks.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-010",
+    "milestone": "M6.2",
+    "criterion": "Changing a profile changes output without code change; profile id stored on every chunk.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-011",
+    "milestone": "M6.2",
+    "criterion": "Comparison report with ≥ 2 strategies and confidence intervals produced by the evaluation framework.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-012",
+    "milestone": "M6.2",
+    "criterion": "For 100% of chunks, offsets map back to the identical source text.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-013",
+    "milestone": "M1.2",
+    "criterion": "Fuzz test with 10k random Unicode strings: 0 invalid boundaries.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHK-014",
+    "milestone": "M3.1",
+    "criterion": "Offsets present for 100% of chunks; text[start:end] equals chunk text minus documented normalization.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-001",
+    "milestone": "M7",
+    "criterion": "Two providers (one cloud, one local) pass the same adapter contract test suite.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-002",
+    "milestone": "M7",
+    "criterion": "Local-only profile ingests and retrieves the synthetic corpus with zero outbound provider calls.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-003",
+    "milestone": "M7",
+    "criterion": "Profiles at 768/1536/3072 dims ingest and retrieve; dimension mismatch fails fast with classified error.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-004",
+    "milestone": "M3.1",
+    "criterion": "100% of embeddings carry a profile id; changing a profile requires a new id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-005",
+    "milestone": "M7",
+    "criterion": "Throughput improvement on the benchmark corpus reported; 429 handling verified with a stub.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-006",
+    "milestone": "M1.3",
+    "criterion": "Stored and query vectors have L2 norm 1 ± 1e-3 (test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-007",
+    "milestone": "M7",
+    "criterion": "Re-embedding unchanged content performs 0 provider calls; cache hit rate exported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-008",
+    "milestone": "M7",
+    "criterion": "Blue/green switch with zero failed queries during switch in a load test; rollback restores previous profile.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-009",
+    "milestone": "M7",
+    "criterion": "ANN recall@10 vs exact reported per index build; exact mode selectable per request for evaluation.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-010",
+    "milestone": "M1.1",
+    "criterion": "Index builds successfully for all supported profiles; benchmark of recall vs latency for ≥ 3 settings.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-011",
+    "milestone": "M7",
+    "criterion": "Comparison report for ≥ 2 profiles with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-012",
+    "milestone": "M15",
+    "criterion": "Fine-tuned candidate promoted only after passing regression gates and human approval.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-013",
+    "milestone": "M7",
+    "criterion": "Vector Explorer renders projections for ≤ 50k points within proposed 5 s (calibrate).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EMB-014",
+    "milestone": "M7",
+    "criterion": "Profile records task types; evaluation shows effect on recall.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-001",
+    "milestone": "M1.3",
+    "criterion": "`basic-vector-v1` executes through the strategy registry; contract tests for `/api/rag/v1/ask` pass.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-002",
+    "milestone": "M1.3",
+    "criterion": "`enhanced-vector-v1` executes through the registry; `/ask-enhanced` contract tests pass.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-003",
+    "milestone": "M3.1",
+    "criterion": "Dense strategy passes retrieval unit/integration tests and reports metrics in M3 baseline.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-004",
+    "milestone": "M8",
+    "criterion": "Sparse strategy returns ranked results with scores; evaluated against dense on the benchmark.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-005",
+    "milestone": "M8",
+    "criterion": "BM25 ranking matches a reference implementation on a fixture within tolerance.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-006",
+    "milestone": "M8",
+    "criterion": "Hybrid strategy evaluated vs dense and sparse with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-007",
+    "milestone": "M9",
+    "criterion": "Hierarchical strategy evaluated on multi-section questions.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-008",
+    "milestone": "M9",
+    "criterion": "Strategy returns parents for matched children; budget respected.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-009",
+    "milestone": "M8",
+    "criterion": "Filtered queries return only matching chunks (property tests).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-010",
+    "milestone": "M11",
+    "criterion": "Local search strategy evaluated on graph question set.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-011",
+    "milestone": "M11",
+    "criterion": "Global search strategy evaluated on summarization questions.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-012",
+    "milestone": "M11",
+    "criterion": "Path accuracy reported on multi-hop set; hop/time limits enforced.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-013",
+    "milestone": "M12",
+    "criterion": "Strategy evaluated vs pure graph and pure vector.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-014",
+    "milestone": "M12",
+    "criterion": "Hybrid graph-vector strategy evaluated with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-015",
+    "milestone": "M13",
+    "criterion": "Router accuracy and end-to-end quality/cost vs fixed strategies reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-016",
+    "milestone": "M13",
+    "criterion": "Corrective loop bounded (max iterations); quality delta reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-017",
+    "milestone": "M14",
+    "criterion": "Faithfulness delta and added latency/cost reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-018",
+    "milestone": "M14",
+    "criterion": "Limits enforced in tests; every step traced.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-019",
+    "milestone": "post-M19",
+    "criterion": "Interface documented; no implementation required before M19.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-020",
+    "milestone": "M3.1",
+    "criterion": "Registry lists strategies; each runs via one API and via the evaluation runner with the same config id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-RET-021",
+    "milestone": "M3.2",
+    "criterion": "Authorization tests (see FR-KB-019) pass for every strategy.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-001",
+    "milestone": "M9",
+    "criterion": "Stage toggleable; effect on recall reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-002",
+    "milestone": "M9",
+    "criterion": "Effect on recall reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-003",
+    "milestone": "M9",
+    "criterion": "Multi-hop recall delta reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-004",
+    "milestone": "M9",
+    "criterion": "Recall/cost trade-off reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-005",
+    "milestone": "M9",
+    "criterion": "Effect reported; disabled by default until evidence supports.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-006",
+    "milestone": "M9",
+    "criterion": "Effect reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-007",
+    "milestone": "M9",
+    "criterion": "Follow-up question set: standalone rewrite accuracy ≥ calibrate; retrieval recall within 5% of manually rewritten queries (proposed).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-008",
+    "milestone": "M13",
+    "criterion": "Classifier accuracy on labelled set ≥ calibrate.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-009",
+    "milestone": "M8",
+    "criterion": "Matches reference RRF on fixtures.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-010",
+    "milestone": "M8",
+    "criterion": "Matches reference on fixtures; weights versioned.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-011",
+    "milestone": "M9",
+    "criterion": "nDCG@10 delta vs no rerank reported; latency budget respected.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-012",
+    "milestone": "M9",
+    "criterion": "Redundancy metric decreases without recall loss beyond tolerance.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-013",
+    "milestone": "M9",
+    "criterion": "Token reduction and faithfulness impact reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-014",
+    "milestone": "M1.3",
+    "criterion": "No duplicate (document, chunk) and no near-duplicate above similarity threshold in context (unit tests).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-015",
+    "milestone": "M13",
+    "criterion": "Quality/cost vs fixed K reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-QRY-016",
+    "milestone": "M1.3",
+    "criterion": "Prompt token count ≤ budget for 100% of benchmark queries; higher-ranked evidence never displaced by adjacent context.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-001",
+    "milestone": "M10.1",
+    "criterion": "Graph build job completes on benchmark corpus; build manifest recorded.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-002",
+    "milestone": "M10.1",
+    "criterion": "Entity P/R/F1 reported against validated gold (FR-GREVAL-001).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-003",
+    "milestone": "M10.1",
+    "criterion": "Relationship P/R/F1 reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-004",
+    "milestone": "M10.2",
+    "criterion": "Entity-resolution accuracy reported; merges reversible.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-005",
+    "milestone": "M10.2",
+    "criterion": "Extraction rejects types not in the active ontology version.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-006",
+    "milestone": "M10.2",
+    "criterion": "Invalid relationships flagged; validation rate reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-007",
+    "milestone": "M10.1",
+    "criterion": "100% of facts have provenance; provenance accuracy measured.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-008",
+    "milestone": "M10.2",
+    "criterion": "Queries can target a graph version; diff between versions available.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-009",
+    "milestone": "M10.2",
+    "criterion": "Deleting a document removes its sole-provenance facts.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-010",
+    "milestone": "M11",
+    "criterion": "Communities computed; stability across runs reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-011",
+    "milestone": "M11",
+    "criterion": "Community summary faithfulness measured.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-012",
+    "milestone": "M12",
+    "criterion": "Evaluated vs two-way hybrids.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-013",
+    "milestone": "M11",
+    "criterion": "Adversarial suite: 0 write/procedure executions; limits enforced.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-014",
+    "milestone": "M10.1",
+    "criterion": "Explorer renders ≤ 5k nodes interactively (calibrate).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-015",
+    "milestone": "M12",
+    "criterion": "Impact report for a document change lists affected facts and dataset items.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-KG-016",
+    "milestone": "M10.2",
+    "criterion": "Consistency report generated per build; violations block promotion above threshold.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-001",
+    "milestone": "M7",
+    "criterion": "Contract tests run against ≥ 2 adapters per role.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-002",
+    "milestone": "M1.3",
+    "criterion": "Gemini adapter passes contract tests with recorded responses (no live calls in CI).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-003",
+    "milestone": "M7",
+    "criterion": "Contract tests with recorded fixtures.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-004",
+    "milestone": "M7",
+    "criterion": "Contract tests with recorded fixtures.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-005",
+    "milestone": "M7",
+    "criterion": "Local profile end-to-end on synthetic corpus with zero cloud calls.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-006",
+    "milestone": "M7",
+    "criterion": "Sample adapter added in a separate module.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-007",
+    "milestone": "M7",
+    "criterion": "Pipeline config selects each role independently; judge ≠ generator enforced optionally.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-008",
+    "milestone": "M3.1",
+    "criterion": "Every run references a registered model config id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-009",
+    "milestone": "M3.1",
+    "criterion": "Every run references a prompt version; rendering snapshot tests.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-010",
+    "milestone": "M3.1",
+    "criterion": "Changing parameters creates a new version.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-011",
+    "milestone": "M3.1",
+    "criterion": "Diff view and history available.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-012",
+    "milestone": "M7",
+    "criterion": "Network-deny test: full pipeline passes with 0 outbound connections to providers.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-013",
+    "milestone": "M1.4",
+    "criterion": "Tests and CI run with cloud disabled; enabling requires configuration + audit entry.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-014",
+    "milestone": "M3.1",
+    "criterion": "Exceeding a budget aborts with BUDGET_EXCEEDED; usage metrics exported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-015",
+    "milestone": "M15",
+    "criterion": "Fine-tuning run reproducible from recorded config/data versions.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-MDL-016",
+    "milestone": "M15",
+    "criterion": "Promotion blocked on failed gate; rollback restores previous version in one action.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-001",
+    "milestone": "M3.1",
+    "criterion": "UI and API allow strategy selection; response states strategy id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-002",
+    "milestone": "M3.1",
+    "criterion": "Citation precision measurable; 100% of citations resolve to stored spans.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-003",
+    "milestone": "M3.1",
+    "criterion": "Inspector shows candidate list, filters, budget decisions for a trace id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-004",
+    "milestone": "M9",
+    "criterion": "Charts render for any trace.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-005",
+    "milestone": "M3.1",
+    "criterion": "Time-to-first-token metric exported; UI renders incrementally.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-006",
+    "milestone": "M9",
+    "criterion": "Follow-up set evaluated.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-007",
+    "milestone": "M13",
+    "criterion": "Designer saves configs that validate against the schema and execute.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-008",
+    "milestone": "M3.1",
+    "criterion": "Every execution references a pipeline config version.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-009",
+    "milestone": "M3.1",
+    "criterion": "Trace retrievable by id for 100% of requests (sampling configurable).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-010",
+    "milestone": "M4",
+    "criterion": "UI shows both answers, evidence and metrics.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-011",
+    "milestone": "M13",
+    "criterion": "Limit-violation tests terminate with a classified error.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-012",
+    "milestone": "M3.1",
+    "criterion": "Faithfulness above approved threshold on the benchmark.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-013",
+    "milestone": "M14",
+    "criterion": "Unsupported-claim rate reduction reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-014",
+    "milestone": "M1.3",
+    "criterion": "0 LLM calls on NO_EVIDENCE; abstention accuracy measured on unanswerable set.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-015",
+    "milestone": "M1.3",
+    "criterion": "Error-class test matrix passes (8 classes).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M1.3-08",
+    "milestone": "M1.3",
+    "criterion": "Spring Boot patch and Spring AI GA upgrade (SEC-004a) is merged first in M1.3 with the full M1.1 regression suite green, before other M1.3 changes",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CHAT-016",
+    "milestone": "M1.4",
+    "criterion": "Existing chat flow passes E2E smoke test at every milestone.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-001",
+    "milestone": "M1.2",
+    "criterion": "Dataset v1 schema-validates; ids unchanged; README schema matches data.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-002",
+    "milestone": "M5",
+    "criterion": "Generation reproducible from manifest; no real PII (scanner check).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-003",
+    "milestone": "M5",
+    "criterion": "Each generated question links to ≥ 1 validated span.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-004",
+    "milestone": "M11",
+    "criterion": "Each question links to a validated path.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-005",
+    "milestone": "M5",
+    "criterion": "Each category has ≥ proposed 20 validated items in the golden set (calibrate by corpus size).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-006",
+    "milestone": "M5",
+    "criterion": "≥ 30 validated injection cases across direct/indirect vectors.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-007",
+    "milestone": "M5",
+    "criterion": "Schema validation: 100% of answerable items have spans and sources; graph items have entities/relations.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-008",
+    "milestone": "M5",
+    "criterion": "Invalid items blocked from golden status.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-009",
+    "milestone": "M5",
+    "criterion": "Agreement (Cohen's κ) reported per batch.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-010",
+    "milestone": "M4.1",
+    "criterion": "Evaluation runs reference dataset version + hash.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-011",
+    "milestone": "M5",
+    "criterion": "Golden promotion requires approval record.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-012",
+    "milestone": "M5",
+    "criterion": "Access-control test: experiment/tuning jobs cannot read holdout; access audited.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-013",
+    "milestone": "M5",
+    "criterion": "Round-trip export/import preserves hash.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-SYN-014",
+    "milestone": "M5",
+    "criterion": "Contamination check runs before promotion; violations block.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-001",
+    "milestone": "M4.1",
+    "criterion": "Metric implementations match hand-computed fixtures exactly (see EVALUATION_METRIC_CATALOG).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-002",
+    "milestone": "M4.2",
+    "criterion": "Each metric declares method; judge-based variants calibrated (FR-GEVAL-007).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-003",
+    "milestone": "M4.1",
+    "criterion": "Same run reports all three levels.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-004",
+    "milestone": "M4.1",
+    "criterion": "Re-chunking the corpus without changing retrieval quality yields span-level scores within tolerance (fixture).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-005",
+    "milestone": "M7",
+    "criterion": "Reported for every index build; gate threshold configurable.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-006",
+    "milestone": "M4.1",
+    "criterion": "Re-running a deterministic run reproduces identical metrics.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-REVAL-007",
+    "milestone": "M3.1",
+    "criterion": "Report generated in CI-capable mode with zero paid calls (cached/recorded query embeddings or local model).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-001",
+    "milestone": "M4.2",
+    "criterion": "Judge-based metrics calibrated against ≥ 100 human-labelled claims.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-002",
+    "milestone": "M4.2",
+    "criterion": "Metrics defined with denominators and edge cases; reported per category.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-003",
+    "milestone": "M4.1",
+    "criterion": "Deterministic span-match component + judged support component.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-004",
+    "milestone": "M3.1",
+    "criterion": "Deterministic from response status codes; reported in M3 baseline.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-005",
+    "milestone": "M4.2",
+    "criterion": "Noise-injection protocol versioned; results with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-006",
+    "milestone": "M5",
+    "criterion": "Rubric versioned; κ reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-007",
+    "milestone": "M4.2",
+    "criterion": "Judge-human agreement reported; judge version recorded on every score.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GEVAL-008",
+    "milestone": "M4.2",
+    "criterion": "Separate labels and denominators in catalog; test fixtures for both cases.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GREVAL-001",
+    "milestone": "M11",
+    "criterion": "Reported per graph build.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GREVAL-002",
+    "milestone": "M11",
+    "criterion": "Reported on multi-hop set.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GREVAL-003",
+    "milestone": "M11",
+    "criterion": "Reported with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GREVAL-004",
+    "milestone": "M10.2",
+    "criterion": "Reported per build; gate thresholds configurable.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-GREVAL-005",
+    "milestone": "M11",
+    "criterion": "Validation records present for 100% of gold items.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-001",
+    "milestone": "M3.1",
+    "criterion": "Metrics exported via Micrometer/Prometheus; dashboards show percentiles.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-002",
+    "milestone": "M3.1",
+    "criterion": "Exported and load-tested.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-003",
+    "milestone": "M4.2",
+    "criterion": "Defined in metric catalog; computed by evaluation runner.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-004",
+    "milestone": "M4.2",
+    "criterion": "Protocol versioned; repeated-run results with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-005",
+    "milestone": "M3.1",
+    "criterion": "Error-class metrics exported (ties to FR-CHAT-015).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-006",
+    "milestone": "M7",
+    "criterion": "Exported when caches exist.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-007",
+    "milestone": "M3.1",
+    "criterion": "Per-request usage recorded in trace; price table versioned.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-008",
+    "milestone": "M7",
+    "criterion": "Freshness metric exported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-009",
+    "milestone": "M3.1",
+    "criterion": "Exported per run.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-010",
+    "milestone": "M3.1",
+    "criterion": "JVM and Hikari metrics exported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-011",
+    "milestone": "M3.1",
+    "criterion": "Single trace id spans all stages for a request.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-012",
+    "milestone": "M1.4",
+    "criterion": "Log-capture test: no raw query/content in default profile.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-013",
+    "milestone": "M3.1",
+    "criterion": "Trace Explorer displays stage timings, inputs/outputs (redacted per policy).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-OBS-014",
+    "milestone": "M3.1",
+    "criterion": "Readiness DOWN within 10 s of DB outage (test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-M3.1-06",
+    "milestone": "M3.1",
+    "criterion": "Reproducible baseline measurements: retrieval and generation baselines recorded with pinned dataset, configuration, prompt and model versions; a re-run reproduces deterministic retrieval metrics exactly and generation metrics within a documented tolerance (generation runs only under approved model-call budget, HD-16)",
+    "verification": "Automated test/CI evidence + review",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-001",
+    "milestone": "M4.1",
+    "criterion": "Config schema validation; immutable once run.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-002",
+    "milestone": "M4.1",
+    "criterion": "Paired bootstrap CIs on metric deltas.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-003",
+    "milestone": "M4.1",
+    "criterion": "Report lists all strategies with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-004",
+    "milestone": "M17",
+    "criterion": "Assignment logged; guardrail metrics stop test.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-005",
+    "milestone": "M9",
+    "criterion": "Ablation report per stage.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-006",
+    "milestone": "M9",
+    "criterion": "Sweep respects cost budget; results tabulated.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-007",
+    "milestone": "M6.2",
+    "criterion": "Delivered with M6.2.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-008",
+    "milestone": "M7",
+    "criterion": "Delivered with M7.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-009",
+    "milestone": "M9",
+    "criterion": "Report with CIs.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-010",
+    "milestone": "M4.2",
+    "criterion": "Trade-off chart per experiment.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-011",
+    "milestone": "M4.1",
+    "criterion": "CI present for 100% of reported aggregates.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-012",
+    "milestone": "M4.2",
+    "criterion": "N configurable; variance reported.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-013",
+    "milestone": "M4.1",
+    "criterion": "History lists runs with config/dataset/model versions.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-014",
+    "milestone": "M4.2",
+    "criterion": "Failed items categorized (retrieval miss, ranking, generation, abstention, error).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-015",
+    "milestone": "M4.1",
+    "criterion": "Export reproduces numbers in UI.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-EXP-016",
+    "milestone": "M4.1",
+    "criterion": "Re-run from snapshot reproduces deterministic metrics exactly.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-001",
+    "milestone": "M16",
+    "criterion": "Trigger matrix implemented; each trigger type covered by a test event.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-002",
+    "milestone": "M4.1",
+    "criterion": "Gate compares only against an approved baseline id.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-003",
+    "milestone": "M16",
+    "criterion": "Promotion record references evaluation run ids.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-004",
+    "milestone": "M4.1",
+    "criterion": "Gate fails when below threshold (test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-005",
+    "milestone": "M4.1",
+    "criterion": "Gate fails when CI lower bound of delta < −threshold.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-006",
+    "milestone": "M16",
+    "criterion": "Category breakdown gating tested.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-007",
+    "milestone": "M4.2",
+    "criterion": "Gate fails when attack success rate exceeds threshold.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-008",
+    "milestone": "M16",
+    "criterion": "Gate fails on budget breach (test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-009",
+    "milestone": "M4.1",
+    "criterion": "Gate report includes CIs and sample sizes.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-010",
+    "milestone": "M16",
+    "criterion": "Every failed gate has a drill-down link.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-011",
+    "milestone": "M16",
+    "criterion": "No promotion without approval record (test).",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-012",
+    "milestone": "M19",
+    "criterion": "Canary halts on injected regression in staging.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-013",
+    "milestone": "M16",
+    "criterion": "Rollback drill passes.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-014",
+    "milestone": "M17",
+    "criterion": "Dashboard shows history.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-015",
+    "milestone": "M17",
+    "criterion": "Alert fires in test environment on injected breach.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-016",
+    "milestone": "M17",
+    "criterion": "Feedback stored with trace id; included in failure analysis.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-017",
+    "milestone": "M17",
+    "criterion": "Workflow documented and exercised once end-to-end.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-CE-018",
+    "milestone": "M4.1",
+    "criterion": "Policy test: failed gate produces only reports/notifications.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-ADM-001",
+    "milestone": "M3.2",
+    "criterion": "OIDC login flow E2E test; tokens validated by API.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-ADM-002",
+    "milestone": "M3.2",
+    "criterion": "Role changes take effect on next request; audited.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-ADM-003",
+    "milestone": "M7",
+    "criterion": "Secrets never returned by API; changes audited.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  },
+  {
+    "id": "AC-FR-ADM-004",
+    "milestone": "M18",
+    "criterion": "Audit events immutable and queryable.",
+    "verification": "Per requirement",
+    "status": "NOT_STARTED"
+  }
+]
