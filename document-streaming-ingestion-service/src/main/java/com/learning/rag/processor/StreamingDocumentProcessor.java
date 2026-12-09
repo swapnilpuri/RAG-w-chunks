@@ -18,6 +18,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
@@ -65,10 +66,73 @@ public class StreamingDocumentProcessor {
     }
 
     private Reader getDocxReader(File file) throws IOException {
-        FileInputStream fis = new FileInputStream(file);
-        XWPFDocument document = new XWPFDocument(fis);
-        XWPFWordExtractor extractor = new XWPFWordExtractor(document);
-        return new DocxStreamReader(extractor, fis, document);
+        return openDocxReader(file, DocxResourceFactory.DEFAULT);
+    }
+
+    /**
+     * Opens a DOCX reader. On success the returned reader owns the input stream,
+     * the XWPFDocument and the extractor, and releases them when it is closed.
+     * If any step fails (checked or unchecked), every resource initialized so
+     * far is closed before the original failure is rethrown; cleanup failures
+     * are attached to it as suppressed exceptions.
+     */
+    static Reader openDocxReader(File file, DocxResourceFactory factory) throws IOException {
+        InputStream in = null;
+        XWPFDocument document = null;
+        XWPFWordExtractor extractor = null;
+        try {
+            in = factory.openStream(file);
+            document = factory.openDocument(in);
+            extractor = factory.createExtractor(document);
+            String text = factory.extractText(extractor);
+            return new DocxStreamReader(text, extractor, document, in);
+        } catch (Throwable failure) {
+            closeAll(failure, extractor, document, in);
+            throw failure;
+        }
+    }
+
+    /**
+     * Closes each resource in order, even if an earlier close fails. Close
+     * failures are added as suppressed exceptions to {@code primary}.
+     */
+    private static void closeAll(Throwable primary, AutoCloseable... resources) {
+        for (AutoCloseable resource : resources) {
+            if (resource == null) {
+                continue;
+            }
+            try {
+                resource.close();
+            } catch (Throwable closeFailure) {
+                if (closeFailure != primary) {
+                    primary.addSuppressed(closeFailure);
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates the DOCX resources. Package-private so tests can inject failures
+     * at each initialization step.
+     */
+    interface DocxResourceFactory {
+        DocxResourceFactory DEFAULT = new DocxResourceFactory() { };
+
+        default InputStream openStream(File file) throws IOException {
+            return new FileInputStream(file);
+        }
+
+        default XWPFDocument openDocument(InputStream in) throws IOException {
+            return new XWPFDocument(in);
+        }
+
+        default XWPFWordExtractor createExtractor(XWPFDocument document) throws IOException {
+            return new XWPFWordExtractor(document);
+        }
+
+        default String extractText(XWPFWordExtractor extractor) throws IOException {
+            return extractor.getText();
+        }
     }
 
     private Reader getXlsxReader(File file) throws IOException {
@@ -131,17 +195,23 @@ public class StreamingDocumentProcessor {
         }
     }
 
+    /**
+     * Owns the extractor, document and input stream passed to it. The
+     * constructor does no work that can fail, so ownership transfers only once
+     * all resources and the text are ready.
+     */
     private static class DocxStreamReader extends Reader {
         private final StringReader textReader;
         private final XWPFWordExtractor extractor;
-        private final FileInputStream fis;
         private final XWPFDocument document;
+        private final InputStream in;
+        private boolean closed;
 
-        public DocxStreamReader(XWPFWordExtractor extractor, FileInputStream fis, XWPFDocument document) {
+        DocxStreamReader(String text, XWPFWordExtractor extractor, XWPFDocument document, InputStream in) {
+            this.textReader = new StringReader(text);
             this.extractor = extractor;
-            this.fis = fis;
             this.document = document;
-            this.textReader = new StringReader(extractor.getText());
+            this.in = in;
         }
 
         @Override
@@ -149,12 +219,32 @@ public class StreamingDocumentProcessor {
             return textReader.read(cbuf, off, len);
         }
 
+        /**
+         * Closes every owned resource even if one of them fails; the first
+         * failure is thrown with later ones suppressed. Idempotent.
+         */
         @Override
         public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
             textReader.close();
-            extractor.close();
-            document.close();
-            fis.close();
+            IOException failure = null;
+            for (AutoCloseable resource : new AutoCloseable[] {extractor, document, in}) {
+                try {
+                    resource.close();
+                } catch (Exception e) {
+                    if (failure == null) {
+                        failure = (e instanceof IOException io) ? io : new IOException(e);
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
         }
     }
 
