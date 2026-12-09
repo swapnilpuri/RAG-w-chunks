@@ -43,7 +43,7 @@ public class EmbeddingConfig {
         
         /**
          * Gemini API URL (includes model name in the endpoint)
-         * Example: https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent
+         * Example: https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent
          */
         @NotBlank(message = "Gemini API URL must be provided")
         private String apiUrl;

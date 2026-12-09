@@ -22,10 +22,10 @@ ret -right[dashed]-> aug
 aug -right[dashed]-> gen
 
 ' Spacer to separate top workflow from detailed sections
-idx -[hidden]up-> IndexingSection
-ret -[hidden]up-> RetrievalSection
-aug -[hidden]up-> AugmentedSection
-gen -[hidden]up-> GenerationSection
+idx -[hidden]down-> IndexingSection
+ret -[hidden]down-> RetrievalSection
+aug -[hidden]down-> AugmentedSection
+gen -[hidden]down-> GenerationSection
 
 ' Indexing Section
 package "Indexing" as IndexingSection {
