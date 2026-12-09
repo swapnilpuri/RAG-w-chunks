@@ -731,6 +731,58 @@ Package reconciled in place (not regenerated): this section; M0_HUMAN_REVIEW §4
 
 **POST_MERGE_VERIFIED; DOCUMENTATION_PR_IN_REVIEW.** M0/M0.1 stay conditionally accepted, not finally closed. Remaining gates: [M0_HUMAN_REVIEW.md §5](M0_HUMAN_REVIEW.md). M1 not started.
 
+*Superseded by §15: PR #10 was approved and merged by the owner.*
+
+## 15. Documentation merge verification and conditional closure
+
+Date 2026-12-09. Scope: verify the merge of documentation PR #10 and record conditional M0/M0.1 closure. Not M1. No source, test, dependency, schema, configuration or CI change; no database access; no paid calls. Source markers as in §14.
+
+### 15.1 Owner decisions
+
+As recorded in [M0_HUMAN_REVIEW.md §4.2](M0_HUMAN_REVIEW.md):
+- Post-merge verification and the 30-test reconciliation accepted.
+- PR #10 APPROVED_FOR_MANUAL_MERGE_WITH_LIMITATIONS at head `a1e2876`.
+- The POI/Commons Compress observation stays under ARCH-002 (M1.4, with SEC-004b). No separate finding.
+- All findings, allocations, obligations, decisions, the roadmap, the legacy volume and the 3072-dimensional embeddings are preserved.
+
+### 15.2 Merge verification [GH]
+
+| Check | Result |
+|---|---|
+| PR #10 | **MERGED** 2026-12-09T18:46:31Z by the owner (manual) |
+| Merge commit | `10da7e9dfb35a229c164835b7ad10b7ef6863729`; parents `1d368d2be4114fdf94fb8d9ae44f7bc601f85506` (base) and `a1e2876ca72a3e8bf20ff72a67d16f08f3de0845` (reviewed head) |
+| Tree | `10da7e9^{tree}` = `a1e2876^{tree}` = `ac85e58043f87a79b88ddfdc320300946466dea4`: the merged content is exactly the reviewed head |
+| Scope | 78 files changed against `1d368d2`, all under `docs/`. Outside `docs/` the tree equals `1d368d2`: module trees `document-streaming-ingestion-service` `c3e05e0…` and `demorag` `f1efca2…` are unchanged. The accepted implementation baseline (`b5eff11` source content) is preserved. |
+| Exclusions | `BLOG.md`, the untracked `knowledgebase/` files (including third-party cheat-sheet PDFs) and the `.env` files are not in the tree. They remain local and untracked. |
+| CI | [Run 48377908866](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48377908866) on `10da7e9` (push): SUCCESS, job "Build Demo RAG Service" only (TEST-004 limitation unchanged). |
+
+**No new Maven run.** The source tree is byte-identical to `1d368d2`, which was verified in §14.4 (demorag 1, ingestion 29, 30 in total). A documentation-only merge cannot change that result.
+
+### 15.3 Conditional closure
+
+| Gate ([M0_HUMAN_REVIEW.md §5](M0_HUMAN_REVIEW.md)) | Status |
+|---|---|
+| 1 Independent review of PR #9 | Done |
+| 2 Manual merge of PR #9 (`1d368d2`) | Done |
+| 3 Post-merge verification (30 tests) | Done, accepted by the owner |
+| 4 Documentation PR #10 reviewed and merged (`10da7e9`) | Done |
+| 5 Owner's final closure record | **Open** |
+
+**M0/M0.1 status: CONDITIONALLY_CLOSED.** Every verification and publication gate is complete. Final closure needs only the owner's record in M0_HUMAN_REVIEW §5.
+
+The conditions carried forward, unchanged:
+- All 49 findings stay open at their approved milestones (M1.1 7, M1.2 10, M1.3 11, M1.4 12; 9 later), including:
+  - DEF-001 preventive controls (M1.1)
+  - DEF-002/DEF-004 database initialisation and vector index (M1.1, HD-01)
+  - SEC-006a (M1.1) and SEC-006b (M1.4)
+  - the DEF-012 XLSX resource-management obligation (M1.2)
+  - ARCH-002 including the POI/Commons Compress observation (M1.4, with SEC-004b)
+  - TEST-004a minimal reactor CI (M1.1)
+- The deferred HD decisions remain open at their gates.
+- The limitations in §14.7 still apply: no native Windows, real-provider, database/index, frontend or ingestion-CI verification.
+
+**M1 starting baseline:** `main` @ `10da7e9dfb35a229c164835b7ad10b7ef6863729`. Its source is identical to the verified implementation baseline `1d368d2`, plus `docs/`. If this closure record is merged, M1.1 starts from that later docs-only merge commit, whose tree outside `docs/` must still equal `1d368d2`. M1.1 needs separate authorisation.
+
 ---
 
 ## Appendix A — Reproducible JDK 21 build (isolated)
