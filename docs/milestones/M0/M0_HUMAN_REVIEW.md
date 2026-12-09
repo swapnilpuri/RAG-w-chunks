@@ -2,7 +2,7 @@
 
 > **M0.1:** The consolidated decision table, with recommended approval wording and gating, is in [M0_RECONCILIATION_REPORT.md](M0_RECONCILIATION_REPORT.md) §3. The table below is the original M0 version.
 
-> **Status (2026-12-09):** M0 and M0.1 **conditionally accepted** (record in §4). Not finally closed: closure requires the §5 gates. Nothing in M1 starts before separate authorisation.
+> **Status (2026-12-09):** M0 and M0.1 **conditionally accepted** (record in §4) and **conditionally closed**: §5 gates 1–4 are done. Not finally closed: that needs the owner's record under §5 gate 5. Nothing in M1 starts before separate authorisation.
 >
 > *Original M0 status (superseded):* Awaiting human review. M0 is **not** accepted until a reviewer records a decision below. Nothing in M1 starts before approval.
 
@@ -82,7 +82,17 @@ M0 is **not** marked finally closed. Required, in order:
 1. Independent review of baseline PR #9. **Done:** CHANGES_REQUIRED (DEF-012 DOCX leak), fixed in `a7b9475`, re-review APPROVED_FOR_MANUAL_MERGE_WITH_LIMITATIONS.
 2. Human-authorised merge of PR #9 (no automatic merge). **Done:** merged manually by the owner as `1d368d2`.
 3. Post-merge verification: record the merge SHA as the M1 baseline, and re-run the isolated JDK 21 reactor build on the merge commit. **Done (Claude-executed; awaits independent review):** baseline `1d368d2`, tree identical to the approved head; post-merge CI SUCCESS (demorag only); isolated JDK 21 `clean verify` PASS with demorag 1 + ingestion 29 = **30** tests, 0 failures, errors or skips. *The expectation originally written here (ingestion 19) predates DEF-012, which added 10 tests. The corrective handoff's "29 total" was a reporting error; see [M0_RECONCILIATION_REPORT.md §14.5](M0_RECONCILIATION_REPORT.md).*
-4. Documentation-only draft PR from the updated `main`, with the sanitised `docs/` and the reviewed evidence logs force-added. Then its review and human-authorised merge. **In progress:** draft PR opened (§14.8 of the reconciliation report). Awaiting independent review and the owner's merge.
-5. Human records final M0 closure here. **Open.**
+4. Documentation-only draft PR from the updated `main`, with the sanitised `docs/` and the reviewed evidence logs force-added. Then its review and human-authorised merge. **Done:** the owner accepted the post-merge verification and the 30-test reconciliation. PR [#10](https://github.com/swapnilpuri/RAG-w-chunks/pull/10) was reviewed **APPROVED_FOR_MANUAL_MERGE_WITH_LIMITATIONS** at head `a1e2876ca72a3e8bf20ff72a67d16f08f3de0845` (base `1d368d2`) and merged manually by the owner as `10da7e9dfb35a229c164835b7ad10b7ef6863729`. Post-merge verification: [M0_RECONCILIATION_REPORT.md §15](M0_RECONCILIATION_REPORT.md#15-documentation-merge-verification-and-conditional-closure).
+5. Human records final M0 closure here. **Open.** Gates 1–4 are complete, and M0/M0.1 are **conditionally closed** (§4.2). Only the owner's final closure record remains.
+
+### 4.2 Owner decisions after the documentation review (2026-12-09)
+
+| Decision | Recorded wording |
+|---|---|
+| Post-merge verification | Accepted, including the reconciliation of the 30-test Maven result (demorag 1, ingestion 29). |
+| PR #10 | APPROVED_FOR_MANUAL_MERGE_WITH_LIMITATIONS at the exact reviewed head `a1e2876`. The documented independent-review and publication-scan limitations are accepted. Merged manually by the owner. |
+| POI / Commons Compress | The OOXML writer incompatibility stays under **ARCH-002**. No separate finding. Remediation in M1.4 alongside SEC-004b. |
+| Preservation | All 49 findings, their approved allocations and all remaining obligations. The approved architectural decisions (§4.1) and the revised roadmap. The existing PostgreSQL volume, its database contents and the 3072-dimensional embeddings. |
+| Not authorised | Automatic merges, application changes, database changes, deployment, M1 implementation. |
 
 M1.1 needs separate authorisation after these gates.
