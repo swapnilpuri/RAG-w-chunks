@@ -87,14 +87,21 @@ jobs:
           -Dit.test=DbItLaneSelfCheckIT
           -Dfailsafe.failIfNoSpecifiedTests=false
 
-      - name: Block provider host names on the runner (defence in depth)
+      # REV-B2A-01: the blackhole covers IPv4 and IPv6. The self-tests prove the fail-closed decision for
+      # IPv4-only, IPv6-only and dual-stack DNS (emulated resolver) and against the real glibc resolver
+      # in a disposable --network none container (no mounts except the script, read-only).
+      - name: Provider host blackhole self-tests (IPv4-only, IPv6-only, dual-stack; real glibc, no network)
         run: |
-          echo "0.0.0.0 generativelanguage.googleapis.com aiplatform.googleapis.com us-central1-aiplatform.googleapis.com oauth2.googleapis.com" | sudo tee -a /etc/hosts >/dev/null
-          for h in generativelanguage.googleapis.com aiplatform.googleapis.com us-central1-aiplatform.googleapis.com oauth2.googleapis.com; do
-            ip=$(getent hosts "$h" | awk '{print $1}')
-            echo "$h -> $ip"
-            [ "$ip" = "0.0.0.0" ] || { echo "provider host $h is not blackholed"; exit 1; }
-          done
+          bash scripts/ci/block-provider-hosts.sh --self-test
+          docker pull -q eclipse-temurin:21-jdk
+          docker run --rm --network none -e RAG_HOSTS_GLIBC_SELFTEST=1 \
+            -v "$PWD/scripts/ci/block-provider-hosts.sh:/selftest/block-provider-hosts.sh:ro" \
+            eclipse-temurin:21-jdk bash /selftest/block-provider-hosts.sh --glibc-self-test
+
+      - name: Block provider host names on the runner (defence in depth, IPv4 and IPv6)
+        run: |
+          bash scripts/ci/block-provider-hosts.sh entries | sudo tee -a /etc/hosts >/dev/null
+          bash scripts/ci/block-provider-hosts.sh verify
 
       - name: Root reactor clean verify, offline, no network (JDK 21 container)
         run: |
