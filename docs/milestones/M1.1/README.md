@@ -5,11 +5,11 @@ M1.1 is the first M1 milestone of the approved roadmap ([IMPLEMENTATION_ROADMAP.
 | Package | Scope | Status |
 |---|---|---|
 | **M1.1-A** | Build, security and test isolation: DEF-001 (preventive), DEF-003, SEC-002, TEST-003, SEC-006a, TEST-004a | **CONDITIONALLY_CLOSED** (package level). PR #12 was merged by the owner as `394e8cf` on 2026-12-09, with the accepted observations REV-A-01..06 (below). See [M1.1-A_IMPLEMENTATION_REVIEW.md](M1.1-A_IMPLEMENTATION_REVIEW.md). |
-| **M1.1-B** | Centralised database and migration foundation (ARCH-001, DEF-002 schema part, database-migrations module and its CI) | **Batch 1: implemented, consolidated draft PR, awaiting independent review.** |
-| **M1.1-C** | Embedding and retrieval correctness (DEF-002 query part, DEF-004, HD-01) | **Batch 1: implemented, consolidated draft PR, awaiting independent review.** |
-| **M1.1-D** | Recovery, legacy protection and acceptance (including AC-M1.1-07) | **Batch 1: synthetic recovery only, implemented, awaiting independent review.** AC-M1.1-07 (real legacy assessment) is **not started** and needs separate authorisation. |
+| **M1.1-B** | Centralised database and migration foundation (ARCH-001, DEF-002 schema part, database-migrations module and its CI) | **Batch 1: CONDITIONALLY_CLOSED** (PR #13 merged by the owner as `e7a1e08`, 2026-12-10). |
+| **M1.1-C** | Embedding and retrieval correctness (DEF-002 query part, DEF-004, HD-01) | **Batch 1: CONDITIONALLY_CLOSED** (PR #13, `e7a1e08`). |
+| **M1.1-D** | Recovery, legacy protection and acceptance (including AC-M1.1-07) | **Batch 1 (synthetic recovery only): CONDITIONALLY_CLOSED** (PR #13, `e7a1e08`). AC-M1.1-07 (real legacy assessment) is **not started** and needs separate authorisation. |
 
-**Batch 1** (M1.1-B, M1.1-C and synthetic M1.1-D) runs on branch `feature/m1.1-database-retrieval-foundation` as one consolidated draft PR. Its status is `READY_FOR_CONSOLIDATED_INDEPENDENT_REVIEW_WITH_LIMITATIONS`. See [M1.1-BATCH1_CONSOLIDATED_REVIEW.md](M1.1-BATCH1_CONSOLIDATED_REVIEW.md). It follows the [Batched Autonomous Delivery Model](BATCHED_AUTONOMOUS_DELIVERY_MODEL.md).
+**Batch 1** (M1.1-B, M1.1-C and synthetic M1.1-D) runs on branch `feature/m1.1-database-retrieval-foundation` as one consolidated PR (#13). The owner merged it manually as `e7a1e08` on 2026-12-10 and recorded Batch 1 as **CONDITIONALLY_CLOSED** after post-merge verification ([M0_HUMAN_REVIEW.md §4.4](../M0/M0_HUMAN_REVIEW.md)); full M1.1 acceptance and AC-M1.1-07 remain outstanding. The next authorised work is M1.3 Batch 2A (SEC-004a), see [docs/milestones/M1.3](../M1.3/README.md). See [M1.1-BATCH1_CONSOLIDATED_REVIEW.md](M1.1-BATCH1_CONSOLIDATED_REVIEW.md). It follows the [Batched Autonomous Delivery Model](BATCHED_AUTONOMOUS_DELIVERY_MODEL.md).
 
 **M1.1-A observations accepted at its merge** (non-primary; they do not change the 49 findings):
 

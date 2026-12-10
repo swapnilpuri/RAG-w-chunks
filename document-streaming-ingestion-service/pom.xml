@@ -41,13 +41,11 @@
         <dependency>
             <groupId>org.apache.camel.springboot</groupId>
             <artifactId>camel-spring-boot-starter</artifactId>
-            <version>${camel.version}</version>
         </dependency>
 
         <dependency>
             <groupId>org.apache.camel</groupId>
             <artifactId>camel-file</artifactId>
-            <version>${camel.version}</version>
         </dependency>
 
         <!-- Database -->
@@ -144,7 +142,9 @@
             <artifactId>okhttp</artifactId>
         </dependency>
 
-        <!-- JSON Processing -->
+        <!-- JSON Processing. SEC-004a, controlled Jackson 2 bridge: only the private Gemini REST client (EmbeddingService)
+             uses Jackson 2, to keep its exact payload and number-coercion semantics. Spring Boot 4 auto-configures
+             Jackson 3 (tools.jackson) for everything else; the Jackson 2 version comes from Boot's jackson-2-bom. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
@@ -166,7 +166,7 @@
         <!-- Loads .env from the working directory at startup -->
         <dependency>
             <groupId>me.paulschwarz</groupId>
-            <artifactId>spring-dotenv</artifactId>
+            <artifactId>springboot4-dotenv</artifactId>
         </dependency>
         <!-- M1.1-B: shared schema contract and startup schema verification (no Flyway: it is an optional
              dependency of database-migrations and banned from this module's runtime classpath). -->

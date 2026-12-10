@@ -77,6 +77,10 @@
                         <configuration>
                             <classifier>cli</classifier>
                             <mainClass>com.rag.learning.db.cli.RagDbCli</mainClass>
+                            <!-- SEC-004a: Spring Boot 4 no longer packages optional dependencies by default.
+                                 Flyway is optional on purpose (it must never reach the services), but the
+                                 command line needs it, as it had it under Spring Boot 3. -->
+                            <includeOptional>true</includeOptional>
                         </configuration>
                     </execution>
                 </executions>
