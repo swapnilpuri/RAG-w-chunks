@@ -8,6 +8,7 @@ import com.learning.rag.processor.DocumentProcessor;
 import com.learning.rag.repository.DocumentChunkRepository;
 import com.learning.rag.repository.DocumentRepository;
 import com.pgvector.PGvector;
+import com.rag.learning.db.contract.EmbeddingVectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -80,6 +81,9 @@ public class IngestionService {
             
             // Generate embedding for chunk
             float[] embeddingArray = embeddingService.generateEmbedding(chunkText);
+            // Classified rejection before persistence (M1.1-C, DEF-004): the whole document is rolled back,
+            // nothing is truncated, padded or re-embedded.
+            EmbeddingVectors.validate(embeddingArray);
             PGvector embedding = new PGvector(embeddingArray);
             
             // Create chunk metadata

@@ -1,8 +1,10 @@
-# Minimal root-reactor CI (M1.1-A, TEST-004a; also DEF-001, DEF-003, TEST-003, SEC-006a).
+# Root-reactor CI (M1.1-A, TEST-004a; also DEF-001, DEF-003, TEST-003, SEC-006a; extended in M1.1-B).
 #
-# Scope: both current Java application modules (demorag, document-streaming-ingestion-service) through
-# the root Maven reactor on JDK 21. Deferred: database-migrations module (M1.1-B), Angular build/test,
-# dependency and security scanning (M1.4), evaluation CI (later milestone).
+# Scope: the root Maven reactor on JDK 21 (database-migrations, demorag, document-streaming-ingestion-
+# service): the hermetic unit lane offline with no network, then, inside the same mandatory job, the
+# disposable database integration lane (internal Docker network, offline runner without the Docker
+# socket or secrets, pinned-digest fixture databases) and the root compose smoke test. Deferred:
+# Angular build/test, dependency and security scanning (M1.4), evaluation CI (later milestone).
 #
 # Security: read-only token for every validation job, no repository secrets referenced, no
 # pull_request_target. Third-party actions are pinned to full commit SHAs (tag in the trailing comment).
@@ -55,7 +57,7 @@ jobs:
   build-jdk21:
     name: Build and test (JDK 21, root reactor)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,13 +76,16 @@ jobs:
           java -version
           ./mvnw -B -v
 
-      # Surefire resolves its JUnit Platform provider only when a test runs, so the preparation step runs
-      # one pure unit test per module (no Spring context, no network use) to complete the resolution.
-      - name: Prepare dependencies (network; compiles, runs one pure unit test per module)
+      # Surefire and Failsafe resolve their JUnit Platform providers only when a test runs, so the
+      # preparation step runs one pure unit test per module and the database lane's pure self-check
+      # (no Spring context, no database, no network use) to complete the resolution for the offline runs.
+      - name: Prepare dependencies (network; compiles, runs one pure unit test per module and the DB-lane self-check)
         run: >
-          ./mvnw -B -ntp clean verify
-          -Dtest=DatabaseCredentialConfigurationTest
+          ./mvnw -B -ntp clean verify -Pdb-it
+          -Dtest=DatabaseCredentialConfigurationTest,SchemaContractTest
           -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test=DbItLaneSelfCheckIT
+          -Dfailsafe.failIfNoSpecifiedTests=false
 
       - name: Block provider host names on the runner (defence in depth)
         run: |
@@ -104,15 +109,31 @@ jobs:
             bash -c 'java -version && ./mvnw -B -o -ntp -v && ./mvnw -B -o -ntp clean verify' 2>&1 | tee build-jdk21.log
           exit "${PIPESTATUS[0]}"
 
-      - name: Test evidence (both modules, zero skipped, egress guard)
-        run: python3 scripts/ci/check-test-evidence.py build-jdk21.log demorag document-streaming-ingestion-service
+      - name: Test evidence (all modules, zero skipped, egress guard)
+        run: python3 scripts/ci/check-test-evidence.py build-jdk21.log database-migrations demorag document-streaming-ingestion-service
+
+      # M1.1-B, AC-M1.1-02/06: fixture databases on an internal network (no internet route), random
+      # per-run credentials, Maven runner offline with no Docker socket and no secrets; only resources
+      # labelled with this run's id are removed afterwards.
+      - name: Disposable database integration tests (internal network, offline runner)
+        run: RAG_IT_LOG=db-it.log bash scripts/ci/run-db-integration-tests.sh
+
+      - name: Database integration evidence (required suites, zero skipped, egress probes attributed)
+        run: >
+          python3 scripts/ci/check-test-evidence.py --db-it db-it.log
+          database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
+          demorag=DemoragDatabaseIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT
+          document-streaming-ingestion-service=IngestionDatabaseIT
+
+      - name: Root compose database smoke test (disposable project, refusals, explicit migration)
+        run: bash scripts/db/compose-smoke-test.sh
 
       - name: Tests left no workspace artifacts (no .env, input, archive or failure folders)
         run: |
           found=$(find . -path ./.git -prune -o \( -name .env -o -type d \( -name input -o -name archive -o -name failure \) \) -print)
           if [ -n "$found" ]; then echo "unexpected paths:"; echo "$found"; exit 1; fi
           git status --porcelain
-          [ -z "$(git status --porcelain -- . ':!build-jdk21.log')" ]
+          [ -z "$(git status --porcelain -- . ':!build-jdk21.log' ':!db-it.log')" ]
 
       - name: Upload test reports
         if: always()
@@ -121,7 +142,10 @@ jobs:
           name: test-reports-jdk21
           path: |
             */target/surefire-reports/
+            */target/failsafe-reports/
+            */target/it-reports/
             build-jdk21.log
+            db-it.log
           retention-days: 14
           if-no-files-found: warn
 

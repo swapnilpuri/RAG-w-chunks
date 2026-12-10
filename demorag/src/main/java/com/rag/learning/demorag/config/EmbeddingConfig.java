@@ -1,5 +1,7 @@
 package com.rag.learning.demorag.config;
 
+import com.rag.learning.db.contract.SchemaContract;
+import jakarta.validation.constraints.AssertTrue;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -19,7 +21,17 @@ public class EmbeddingConfig {
      * General embedding configuration
      */
     @Min(value = 1, message = "Dimension must be positive")
-    private int dimension;
+    private int dimension = SchemaContract.EMBEDDING_DIMENSIONS;
+
+    /**
+     * M1.1-C (DEF-004, HD-01): the embedding dimension is defined once, by the schema contract (3072,
+     * the vector(3072) column checked at startup). A configured embedding.dimension that differs stops
+     * the service; there is no truncation, padding or re-embedding.
+     */
+    @AssertTrue(message = "embedding.dimension must equal the schema contract dimension (3072) or be left unset")
+    public boolean isDimensionAuthoritative() {
+        return dimension == SchemaContract.EMBEDDING_DIMENSIONS;
+    }
     
     @Min(value = 1, message = "Max input length must be positive")
     private int maxInputLength;

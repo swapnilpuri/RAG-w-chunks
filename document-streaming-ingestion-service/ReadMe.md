@@ -32,13 +32,14 @@ Set credentials through environment variables or a local `.env` file. Do not com
 
 ```bash
 GOOGLE_API_KEY=your-gemini-api-key
-DB_USERNAME=rag_user
-DB_PASSWORD=   # required, no default: choose a local password
+DB_USERNAME=rag_ingest
+DB_PASSWORD=   # required, no default: the RAG_INGEST_PASSWORD chosen for the root database
+# Optional: RAG_DB_URL=jdbc:postgresql://127.0.0.1:55432/rag_studio (default)
 ```
 
-`DB_PASSWORD` is required by both the service and `docker-compose.yaml`; neither has a default.
-Compose publishes PostgreSQL on `127.0.0.1:5432` only. Set `document.polling.enabled=false` to start the
-service without the file poller.
+`DB_PASSWORD` is required and has no default. The service connects as the least-privilege runtime role
+`rag_ingest` to the root development database; it validates the schema at startup and never creates or
+migrates it. Set `document.polling.enabled=false` to start the service without the file poller.
 
 Important settings in `src/main/resources/application.properties`:
 
@@ -55,19 +56,20 @@ embedding.gemini.api-url=https://generativelanguage.googleapis.com/v1beta/models
 
 ## Database
 
-Start PostgreSQL with pgvector:
+The database is no longer started from this module. The former `docker-compose.yaml` and `init.sql`
+are retired (kept only as synthetic test fixtures under
+`database-migrations/src/test/resources/legacy-fixtures/`). Use the root development database:
 
 ```bash
-docker compose up -d
+# from the repository root, after copying .env.example to .env and setting the passwords
+scripts/db/up.sh
+./mvnw -pl database-migrations -am package -DskipTests
+scripts/db/rag-db.sh migrate
 ```
 
-The schema is defined in `init.sql` and uses:
-
-```sql
-embedding vector(3072)
-```
-
-The vector index is HNSW with `vector_ip_ops`, matching the query service's negative inner product search.
+See `docs/database/README.md` for Windows and Linux instructions, roles and the migration runbook.
+Embeddings are stored as `vector(3072)`; nearest-neighbour search uses the cosine HNSW index on the
+`halfvec(3072)` expression followed by an exact full-precision cosine rerank.
 
 ## Running
 

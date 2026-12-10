@@ -1,102 +1,327 @@
 package com.rag.learning.demorag.service;
 
+import java.sql.Array;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
+import com.rag.learning.db.contract.EmbeddingVectors;
+import com.rag.learning.db.contract.SchemaContract;
+import com.rag.learning.demorag.config.RetrievalProperties;
+import lombok.extern.slf4j.Slf4j;
 import org.postgresql.util.PGobject;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Shared vector-similarity chunk retrieval against document_chunks /
- * document_master. Both {@link RagService} (basic retrieval) and
- * {@link EnhancedRagService} (adjacent-chunk enrichment) go through this
- * class instead of each keeping its own copy of the SQL and row mapping.
+ * Chunk retrieval against document_chunks / document_master (M1.1-C, DEF-002 retrieval portion, HD-01,
+ * DEF-004). Both {@link RagService} and {@link EnhancedRagService} use it.
+ *
+ * <p>Two stages, both cosine:
+ * <ol>
+ *   <li>ANN: the HNSW index on {@code (embedding::halfvec(3072))} with {@code halfvec_cosine_ops}
+ *       returns {@code candidates} chunk ids. {@code hnsw.ef_search} and {@code plan_cache_mode} are
+ *       set with {@code set_config(..., true)}, i.e. local to the read-only transaction, so no setting
+ *       survives on a pooled connection.</li>
+ *   <li>Exact rerank: those candidates are re-scored against the full-precision {@code vector(3072)}
+ *       column ({@code <=>}, cosine distance), rows whose distance is undefined (zero vectors) are
+ *       dropped, and the order is deterministic: distance, then chunk id (byte order).</li>
+ * </ol>
+ * The similarity threshold and top-K are applied by the callers after the rerank, on
+ * {@code similarity = 1 - cosine distance}.
+ *
+ * <p><b>Consistency (REV-B1-04).</b> One retrieval is one read-only REPEATABLE READ transaction: it first
+ * takes {@code ACCESS SHARE} locks on both tables (so the index cannot be dropped or replaced
+ * non-concurrently while it runs), then every statement (index check, candidates, usable-row count,
+ * rerank, exact fallback) reads the same snapshot. A chunk deleted or inserted by a concurrent ingestion
+ * after the snapshot neither disappears from nor appears in the middle of a result. The transaction-local
+ * settings end with it, and the pooled connection's isolation level is restored by the transaction
+ * manager.
+ *
+ * <p><b>Fallback contract (REV-B1-03, REV-B1-05).</b> Each case is distinguished:
+ * <ul>
+ *   <li>ANN index missing, not valid or not ready: {@link #FALLBACK_ANN_INDEX_UNAVAILABLE};</li>
+ *   <li>an index of that name with another definition, or another vector index on the table:
+ *       {@link #FALLBACK_ANN_INDEX_DEFINITION_MISMATCH} (availability is never inferred from the name and
+ *       validity flags alone);</li>
+ *   <li>stage 1 returned fewer candidates than there are usable rows (rows with a non-zero halfvec
+ *       embedding, up to {@code candidates}), for example because index entries of rows invisible to the
+ *       snapshot crowded out the visible ones: {@link #FALLBACK_ANN_CANDIDATE_UNDERFILL};</li>
+ *   <li>a corpus with fewer usable rows than {@code candidates}: not a fallback; the ANN result is
+ *       complete and {@link RetrievalOutcome#corpusSmallerThanCandidates()} is set;</li>
+ *   <li>invalid query embeddings: a classified
+ *       {@link com.rag.learning.db.contract.EmbeddingValidationException} before any SQL; stored rows
+ *       without an embedding or with a zero vector are not usable and never returned;</li>
+ *   <li>database failures: propagated, never an empty or fallback result.</li>
+ * </ul>
+ * Each fallback searches exactly in the same snapshot, or fails with
+ * {@link RetrievalUnavailableException} when {@code rag.retrieval.fallback-to-exact=false}.
  */
 @Service
 @Slf4j
 public class ChunkRetrievalService {
 
-    private final JdbcTemplate jdbcTemplate;
+    /** Fallback reason: the ANN index is missing, not valid or not ready. */
+    public static final String FALLBACK_ANN_INDEX_UNAVAILABLE = "ANN_INDEX_UNAVAILABLE";
+    /** Fallback reason: the ANN index (or another vector index on the table) does not match the contract. */
+    public static final String FALLBACK_ANN_INDEX_DEFINITION_MISMATCH = "ANN_INDEX_DEFINITION_MISMATCH";
+    /** Fallback reason: stage 1 returned fewer candidates than the snapshot has usable rows. */
+    public static final String FALLBACK_ANN_CANDIDATE_UNDERFILL = "ANN_CANDIDATE_UNDERFILL";
 
-    public ChunkRetrievalService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    /** Which path produced a result. */
+    public enum SearchPath {
+        ANN_EXACT_RERANK,
+        EXACT
     }
 
-    private static final String SEARCH_SQL = """
-        SELECT
-            dc.id,
-            dc.document_id,
-            dc.chunk_index,
-            dc.content,
-            dc.token_count,
-            dc.metadata as chunk_metadata,
-            dm.filename,
-            dm.file_type,
-            dm.total_chunks,
-            dm.metadata as doc_metadata,
-            (dc.embedding <#> ?::vector) AS distance
-        FROM document_chunks dc
-        JOIN document_master dm ON dc.document_id = dm.id
-        WHERE dc.embedding IS NOT NULL
-        ORDER BY dc.embedding <#> ?::vector
-        LIMIT ?
-        """;
-
-    private static final String FIND_BY_INDEX_SQL = """
-        SELECT
-            dc.id,
-            dc.document_id,
-            dc.chunk_index,
-            dc.content,
-            dc.token_count,
-            dc.metadata as chunk_metadata,
-            dm.filename,
-            dm.file_type,
-            dm.total_chunks,
-            dm.metadata as doc_metadata
-        FROM document_chunks dc
-        JOIN document_master dm ON dc.document_id = dm.id
-        WHERE dc.document_id = ? AND dc.chunk_index = ?
-        """;
+    /** State of the ANN index as seen by one retrieval. */
+    public enum AnnIndexState {
+        USABLE,
+        MISSING_OR_INVALID,
+        DEFINITION_MISMATCH
+    }
 
     /**
-     * Find the top-N most similar chunks (by NEGATIVE_INNER_PRODUCT distance)
-     * to the given query embedding, across all documents. Results are not
-     * filtered by similarity threshold -- callers apply their own cutoff.
+     * Ranked candidates (best first, deterministic) with the path that produced them and, for a
+     * fallback, its reason. Threshold and top-K are not yet applied. {@code stageOneCandidates} is the
+     * number of ids the index returned (-1 when stage 1 did not run).
      */
-    public List<ChunkResult> searchSimilarChunks(float[] queryEmbedding, int limit) {
-        PGobject pgVector = toPgVector(queryEmbedding);
-        List<ChunkResult> chunks = jdbcTemplate.query(
-            SEARCH_SQL,
-            ps -> {
-                ps.setObject(1, pgVector);
-                ps.setObject(2, pgVector);
-                ps.setInt(3, limit);
-            },
-            this::mapChunkRow
-        );
-        log.debug("Vector search returned {} candidate chunks (limit={})", chunks.size(), limit);
-        return chunks;
+    public record RetrievalOutcome(List<ChunkResult> rankedCandidates, SearchPath path, String fallbackReason,
+                                   int stageOneCandidates, boolean corpusSmallerThanCandidates) {
+
+        public RetrievalOutcome(List<ChunkResult> rankedCandidates, SearchPath path, String fallbackReason) {
+            this(rankedCandidates, path, fallbackReason, -1, false);
+        }
+    }
+
+    /** Test hooks inside the retrieval transaction (after its snapshot is taken). */
+    interface StageObserver {
+        StageObserver NONE = new StageObserver() { };
+
+        default void beforeCandidateSelection() {
+        }
+
+        default void afterCandidates(List<String> candidateIds) {
+        }
+    }
+
+    /** Stage 2 returned a different number of rows than stage 1 within one snapshot: an internal fault. */
+    public static class RetrievalConsistencyException extends IllegalStateException {
+        public RetrievalConsistencyException(String message) {
+            super(message);
+        }
+    }
+
+    /** Retrieval cannot run as configured (ANN index unavailable and the exact fallback disabled). */
+    public static class RetrievalUnavailableException extends RuntimeException {
+        public RetrievalUnavailableException(String message) {
+            super(message);
+        }
+    }
+
+    private static final String CHUNK_COLUMNS = """
+            dc.id,
+            dc.document_id,
+            dc.chunk_index,
+            dc.content,
+            dc.token_count,
+            dc.metadata AS chunk_metadata,
+            dm.filename,
+            dm.file_type,
+            dm.total_chunks,
+            dm.metadata AS doc_metadata""";
+
+    /**
+     * Transaction-local stage-1 settings. Iterative index scans are pinned to {@code strict_order} (the
+     * pgvector 1.0.0 default the benchmark evidence was produced with), so the scan continues past index
+     * entries the snapshot cannot see instead of depending on the server's default. It still stops at
+     * {@code hnsw.max_scan_tuples}; a short result is then detected as underfill.
+     */
+    static final String ANN_SETTINGS_SQL =
+            "SELECT set_config('hnsw.ef_search', ?, true), set_config('plan_cache_mode', 'force_custom_plan', true), "
+                    + "set_config('hnsw.iterative_scan', 'strict_order', true)";
+
+    static final String ANN_CANDIDATES_SQL = "SELECT dc.id FROM document_chunks dc "
+            + "ORDER BY (dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS + ")) <=> ?::halfvec("
+            + SchemaContract.EMBEDDING_DIMENSIONS + ") LIMIT ?";
+
+    static final String RERANK_SQL = "SELECT * FROM (SELECT " + CHUNK_COLUMNS
+            + ", (dc.embedding <=> ?::vector) AS distance FROM document_chunks dc "
+            + "JOIN document_master dm ON dc.document_id = dm.id "
+            + "WHERE dc.id = ANY (?) AND dc.embedding IS NOT NULL) r "
+            + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\"";
+
+    static final String EXACT_SQL = "SELECT * FROM (SELECT " + CHUNK_COLUMNS
+            + ", (dc.embedding <=> ?::vector) AS distance FROM document_chunks dc "
+            + "JOIN document_master dm ON dc.document_id = dm.id "
+            + "WHERE dc.embedding IS NOT NULL) r "
+            + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\" LIMIT ?";
+
+    /** First statement of every retrieval transaction: pins the tables and their indexes (no snapshot yet). */
+    static final String LOCK_SQL = "LOCK TABLE document_master, document_chunks IN ACCESS SHARE MODE";
+
+    /**
+     * The contract index's definition and flags, and the number of OTHER vector indexes (hnsw, ivfflat) on
+     * document_chunks. The index must be on document_chunks with exactly the V2 definition.
+     */
+    static final String ANN_INDEX_STATE_SQL = "SELECT "
+            + "(SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i WHERE i.indexrelid = to_regclass('public."
+            + SchemaContract.ANN_INDEX + "') AND i.indrelid = 'public.document_chunks'::regclass), "
+            + "coalesce((SELECT i.indisvalid AND i.indisready FROM pg_index i WHERE i.indexrelid = to_regclass('public."
+            + SchemaContract.ANN_INDEX + "')), false), "
+            + "(SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_am a ON a.oid = c.relam "
+            + "WHERE i.indrelid = 'public.document_chunks'::regclass AND a.amname IN ('hnsw', 'ivfflat') "
+            + "AND i.indexrelid IS DISTINCT FROM to_regclass('public." + SchemaContract.ANN_INDEX + "')), "
+            + "(SELECT count(*) FROM pg_class c WHERE c.oid = to_regclass('public." + SchemaContract.ANN_INDEX + "'))";
+
+    /**
+     * Rows the cosine HNSW index can return in this snapshot (an embedding whose halfvec has a non-zero
+     * norm; pgvector does not index zero vectors for cosine), counted only up to the candidate limit.
+     */
+    static final String USABLE_ROWS_SQL = "SELECT count(*) FROM (SELECT 1 FROM document_chunks dc "
+            + "WHERE dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
+            + ")) > 0 LIMIT ?) usable";
+
+    private static final String FIND_BY_INDEX_SQL = "SELECT " + CHUNK_COLUMNS
+            + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
+            + "WHERE dc.document_id = ? AND dc.chunk_index = ?";
+
+    private final JdbcTemplate jdbcTemplate;
+    private final RetrievalProperties properties;
+    private final TransactionTemplate snapshotTransaction;
+    private volatile StageObserver observer = StageObserver.NONE;
+
+    public ChunkRetrievalService(JdbcTemplate jdbcTemplate, RetrievalProperties properties,
+                                 PlatformTransactionManager transactionManager) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.properties = properties;
+        this.snapshotTransaction = new TransactionTemplate(transactionManager);
+        this.snapshotTransaction.setReadOnly(true);
+        this.snapshotTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.snapshotTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    void setStageObserver(StageObserver observer) {
+        this.observer = observer == null ? StageObserver.NONE : observer;
     }
 
     /**
-     * Fetch a specific chunk by document id + chunk index, e.g. to pull the
-     * chunk immediately before/after a retrieved chunk for extra context.
+     * Ranked, exactly re-scored candidates for a query embedding. The embedding is validated first
+     * (dimension, finiteness, half-precision range, non-zero norm); an invalid one is rejected with a
+     * classified {@link com.rag.learning.db.contract.EmbeddingValidationException}, never adjusted.
+     */
+    public RetrievalOutcome retrieve(float[] queryEmbedding) {
+        EmbeddingVectors.validate(queryEmbedding);
+        String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
+        return snapshotTransaction.execute(status -> {
+            jdbcTemplate.execute(LOCK_SQL);
+            if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
+                return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
+            }
+            AnnIndexState state = annIndexState();
+            if (state != AnnIndexState.USABLE) {
+                return fallback(vectorText, state == AnnIndexState.DEFINITION_MISMATCH
+                        ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1);
+            }
+            jdbcTemplate.query(ANN_SETTINGS_SQL, rs -> { }, String.valueOf(properties.getEfSearch()));
+            observer.beforeCandidateSelection();
+            List<String> candidateIds = jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
+                    pgObject("halfvec", vectorText), properties.getCandidates());
+            Integer usable = null;
+            if (candidateIds.size() < properties.getCandidates()) {
+                usable = usableRows();
+                if (candidateIds.size() < usable) {
+                    return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size());
+                }
+            }
+            observer.afterCandidates(candidateIds);
+            List<ChunkResult> reranked = rerank(vectorText, candidateIds);
+            if (reranked.size() != candidateIds.size()) {
+                // Legitimate only when stage 1 ran as a scan on a corpus with fewer usable rows than
+                // candidates: rows without a usable embedding then sort last and stage 2 drops them.
+                usable = usable == null ? usableRows() : usable;
+                if (reranked.size() != usable) {
+                    throw new RetrievalConsistencyException("stage 2 re-scored " + reranked.size() + " of "
+                            + candidateIds.size() + " stage-1 candidates (" + usable + " usable rows) within one snapshot");
+                }
+            }
+            boolean smallCorpus = usable != null && usable < properties.getCandidates();
+            log.debug("ANN returned {} candidate ids (ef_search={}, small corpus={}), {} after exact rerank",
+                    candidateIds.size(), properties.getEfSearch(), smallCorpus, reranked.size());
+            return new RetrievalOutcome(reranked, SearchPath.ANN_EXACT_RERANK, null, candidateIds.size(), smallCorpus);
+        });
+    }
+
+    private int usableRows() {
+        Integer usable = jdbcTemplate.queryForObject(USABLE_ROWS_SQL, Integer.class, properties.getCandidates());
+        return usable == null ? 0 : usable;
+    }
+
+    private RetrievalOutcome fallback(String vectorText, String reason, int stageOneCandidates) {
+        if (!properties.isFallbackToExact()) {
+            throw new RetrievalUnavailableException("Retrieval cannot use the ANN path (" + reason + ", index "
+                    + SchemaContract.ANN_INDEX + ") and rag.retrieval.fallback-to-exact is false");
+        }
+        log.warn("Retrieval fallback to the exact path: reason={} (index {}, stage-1 candidates {})",
+                reason, SchemaContract.ANN_INDEX, stageOneCandidates);
+        return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, reason,
+                stageOneCandidates, false);
+    }
+
+    /** The ANN index state right now (definition, table, flags and rival vector indexes). */
+    public AnnIndexState annIndexState() {
+        return jdbcTemplate.queryForObject(ANN_INDEX_STATE_SQL, (rs, n) -> {
+            String definition = rs.getString(1);
+            boolean validAndReady = rs.getBoolean(2);
+            long rivals = rs.getLong(3);
+            boolean namePresent = rs.getLong(4) > 0;
+            if (rivals > 0 || (namePresent && !SchemaContract.ANN_INDEX_DEFINITION.equals(definition))) {
+                return AnnIndexState.DEFINITION_MISMATCH;
+            }
+            return namePresent && validAndReady ? AnnIndexState.USABLE : AnnIndexState.MISSING_OR_INVALID;
+        });
+    }
+
+    /** Whether the ANN index exists with the contract definition and is valid and ready right now. */
+    public boolean annIndexUsable() {
+        return annIndexState() == AnnIndexState.USABLE;
+    }
+
+    /** Stage 2: exact full-precision cosine distances of the candidates, deterministic order. */
+    List<ChunkResult> rerank(String vectorText, List<String> candidateIds) {
+        if (candidateIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbcTemplate.query(RERANK_SQL, ps -> {
+            ps.setObject(1, pgObject("vector", vectorText));
+            Array ids = ps.getConnection().createArrayOf("text", candidateIds.toArray());
+            ps.setArray(2, ids);
+        }, this::mapChunkRow);
+    }
+
+    /** The exact reference path over the full-precision column (no index), deterministic order. */
+    public List<ChunkResult> exactSearch(String vectorText, int limit) {
+        return jdbcTemplate.query(EXACT_SQL, ps -> {
+            ps.setObject(1, pgObject("vector", vectorText));
+            ps.setInt(2, limit);
+        }, this::mapChunkRow);
+    }
+
+    /**
+     * Fetch a specific chunk by document id + chunk index, e.g. to pull the chunk immediately
+     * before/after a retrieved chunk for extra context. Only "no such chunk" is an empty result;
+     * database failures propagate.
      */
     public Optional<ChunkResult> findChunkByIndex(String documentId, int chunkIndex) {
         try {
-            ChunkResult chunk = jdbcTemplate.queryForObject(
-                FIND_BY_INDEX_SQL, this::mapChunkRow, documentId, chunkIndex);
-            return Optional.ofNullable(chunk);
-        } catch (Exception e) {
+            return Optional.ofNullable(jdbcTemplate.queryForObject(FIND_BY_INDEX_SQL, this::mapChunkRow,
+                    documentId, chunkIndex));
+        } catch (EmptyResultDataAccessException e) {
             log.debug("Chunk not found: doc={}, idx={}", documentId, chunkIndex);
             return Optional.empty();
         }
@@ -105,7 +330,7 @@ public class ChunkRetrievalService {
     /** Count of chunks that have an embedding -- used for "why 0 results" diagnostics. */
     public int countChunksWithEmbeddings() {
         Integer count = jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM document_chunks WHERE embedding IS NOT NULL", Integer.class);
+                "SELECT COUNT(*) FROM document_chunks WHERE embedding IS NOT NULL", Integer.class);
         return count == null ? 0 : count;
     }
 
@@ -121,35 +346,20 @@ public class ChunkRetrievalService {
         chunk.setFileType(rs.getString("file_type"));
         chunk.setTotalChunks((Integer) rs.getObject("total_chunks"));
         chunk.setDocMetadata(rs.getString("doc_metadata"));
-        if (hasColumn(rs, "distance")) {
+        if (rs.getMetaData().getColumnCount() > 10) {
             chunk.setDistance(rs.getDouble("distance"));
         }
         return chunk;
     }
 
-    private boolean hasColumn(ResultSet rs, String columnName) throws SQLException {
-        ResultSetMetaData meta = rs.getMetaData();
-        for (int i = 1; i <= meta.getColumnCount(); i++) {
-            if (meta.getColumnLabel(i).equalsIgnoreCase(columnName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private PGobject toPgVector(float[] embedding) {
-        String vectorString = "[" +
-            IntStream.range(0, embedding.length)
-                .mapToObj(i -> String.format("%.8f", embedding[i]))
-                .collect(Collectors.joining(",")) +
-            "]";
-        PGobject pgVectorObject = new PGobject();
+    private static PGobject pgObject(String type, String value) {
         try {
-            pgVectorObject.setType("vector");
-            pgVectorObject.setValue(vectorString);
+            PGobject object = new PGobject();
+            object.setType(type);
+            object.setValue(value);
+            return object;
         } catch (SQLException e) {
-            throw new IllegalStateException("Failed to build pgvector literal", e);
+            throw new IllegalStateException("Failed to build a pgvector parameter", e);
         }
-        return pgVectorObject;
     }
 }

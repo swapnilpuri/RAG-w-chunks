@@ -1,0 +1,33 @@
+Local negative controls (demonstrated locally only; the mutations were never committed and the files were restored with git checkout).
+
+NC-A  Lane: a JUnit tag filter that selects no test (-Dgroups=negative-control-no-such-tag), no other filter
+      Before the guard (commit 2b2cd08): Failsafe printed 'No tests to run.' and the lane exited 0 -> gap found and fixed in fd7db0d.
+      With the guard (fd7db0d):
+        db-it: Maven exit status 0
+        db-it: FAIL: database-migrations ran no integration test; a zero-test suite is a failure
+        db-it: FAIL: demorag ran no integration test; a zero-test suite is a failure
+        db-it: FAIL: document-streaming-ingestion-service ran no integration test; a zero-test suite is a failure
+        lane exit status: 1
+      CI evidence step on the same (pre-guard) output:
+        db lane probes (IntegrationNetworkBoundaryIT): fixture reachable=0, direct-IP blocked=0/0, DNS blocked=0/0
+        FAIL: database-migrations: no Failsafe test results found
+        FAIL: database-migrations: required integration test class DbItLaneSelfCheckIT did not run
+        evidence exit status: 1
+
+NC-B  Lane: one integration test marked @Disabled (RetrievalCorrectnessIT.theExactModeIsTheReferencePath)
+        [WARNING] Tests run: 7, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 10.49 s -- in com.rag.learning.demorag.it.RetrievalCorrectnessIT
+        db-it: FAIL: demorag skipped 1 integration test(s); skips are failures
+        lane exit status: 1
+      Evidence step:
+        FAIL: demorag: 1 skipped
+        evidence exit status: 1
+
+NC-C  Evidence step: a required suite that did not run (demorag=DemoragDatabaseIT,NoSuchRequiredIT on a log without it)
+        FAIL: demorag: required integration test class DemoragDatabaseIT did not run
+        FAIL: demorag: required integration test class NoSuchRequiredIT did not run
+        evidence exit status: 1
+
+NC-D  Earlier in this batch (M1.1-B, commit 5e1c28f / 4947722), also local only:
+        - check-config-hardening.sh: three mutations of compose.yaml (RAG_READER_PASSWORD given a default, image digest removed, port binding without 127.0.0.1) -> each reported as a violation
+        - Enforcer ban-flyway-in-services: Flyway added at compile scope to a service -> build fails with the HD-04 message
+        - Flyway default transactional lock vs CREATE INDEX CONCURRENTLY: committed as MigrationRecoveryIT.flywayDefaultTransactionalLockBlocksV2WhileTheRagConfigurationCompletesIt

@@ -26,6 +26,10 @@
                 <tag/>
                 <url/>
         </scm>
+        <properties>
+                <rag.enforcer.skip-flyway-ban>false</rag.enforcer.skip-flyway-ban>
+                <rag.it.require-tests>true</rag.it.require-tests>
+        </properties>
  <dependencies>
         <!-- Spring Boot Starter -->
         <dependency>
@@ -163,6 +167,33 @@
         <dependency>
             <groupId>me.paulschwarz</groupId>
             <artifactId>spring-dotenv</artifactId>
+        </dependency>
+        <!-- M1.1-B: shared schema contract and startup schema verification (no Flyway: it is an optional
+             dependency of database-migrations and banned from this module's runtime classpath). -->
+        <dependency>
+            <groupId>com.rag.learning</groupId>
+            <artifactId>database-migrations</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Disposable database integration tests (profile db-it): fixture helpers and Flyway, test scope only. -->
+        <dependency>
+            <groupId>com.rag.learning</groupId>
+            <artifactId>database-migrations</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>${flyway.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>${flyway.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

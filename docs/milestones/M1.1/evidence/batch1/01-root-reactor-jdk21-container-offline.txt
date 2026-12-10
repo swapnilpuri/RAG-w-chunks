@@ -1,0 +1,22 @@
+M1.1 Batch 1 verification extract (sanitised; selected lines only). Tree: branch feature/m1.1-database-retrieval-foundation, code as of fd7db0d (docs-only changes afterwards).
+CI-identical run: eclipse-temurin:21-jdk, --network none, root wrapper (Maven 3.9.12, SHA-256 verified; distribution primed by a separate network step), offline: ./mvnw -B -o -ntp clean verify
+openjdk version "21.0.13.1" 2026-11-17 LTS
+Apache Maven 3.9.12 (848fbb4bf2d427b72bdb2471c22fced7ebd9a7a1)
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 48, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Reactor Summary for RAG Multi-Module Parent 0.0.1-SNAPSHOT:
+[INFO] RAG Multi-Module Parent ............................ SUCCESS [  0.729 s]
+[INFO] database-migrations ................................ SUCCESS [ 13.700 s]
+[INFO] demorag ............................................ SUCCESS [ 35.479 s]
+[INFO] document-streaming-ingestion-service ............... SUCCESS [ 54.768 s]
+[INFO] BUILD SUCCESS
+--- scripts/ci/check-test-evidence.py (all modules, zero skipped, egress guard)
+module                                        suites  tests  fail   err  skip
+database-migrations                                0      0     0     0     0
+demorag                                            0      0     0     0     0
+document-streaming-ingestion-service               0      0     0     0     0
+egress guard: 11 denied lookup(s), all from deliberate probes: True
+FAIL: database-migrations: no Surefire test results found
+FAIL: demorag: no Surefire test results found
+FAIL: document-streaming-ingestion-service: no Surefire test results found

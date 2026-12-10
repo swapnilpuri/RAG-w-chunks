@@ -9,6 +9,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.SystemPromptTemplate;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import com.rag.learning.demorag.config.RetrievalProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -29,17 +30,17 @@ public class RagService {
     @Value("classpath:/rag/system-prompt-template.st")
     private Resource systemPromptTemplate;
 
-    @Value("${rag.retrieval.top-k:5}")
-    private int topK;
+    private final int topK;
 
-    @Value("${rag.retrieval.similarity-threshold:0.3}")
-    private double similarityThreshold;
+    private final double similarityThreshold;
 
     public RagService(GoogleGenAiChatModel chatModel, EmbeddingService embeddingService,
-                       ChunkRetrievalService chunkRetrievalService) {
+                       ChunkRetrievalService chunkRetrievalService, RetrievalProperties retrievalProperties) {
         this.chatModel = chatModel;
         this.embeddingService = embeddingService;
         this.chunkRetrievalService = chunkRetrievalService;
+        this.topK = retrievalProperties.getTopK();
+        this.similarityThreshold = retrievalProperties.getSimilarityThreshold();
     }
 
     /**
@@ -94,49 +95,42 @@ public class RagService {
     }
 
     /**
-     * Retrieve relevant chunks using vector similarity search
+     * Retrieve relevant chunks: ANN candidates re-scored exactly (or the exact path), then the top-K by
+     * exact cosine similarity, then the similarity threshold (M1.1-C). Embedding-provider, validation and
+     * database failures propagate to {@link #generateResponse}; they are never reported as "no results".
      */
-    private List<ChunkResult> retrieveRelevantChunks(String query) {
-        try {
-            // Generate query embedding
-            log.info("Generating query embedding with Gemini...");
-            float[] queryEmbedding = embeddingService.generateEmbedding(query);
-            log.info("Query embedding generated: {} dimensions", queryEmbedding.length);
+    private List<ChunkResult> retrieveRelevantChunks(String query) throws java.io.IOException {
+        log.info("Generating query embedding with Gemini...");
+        float[] queryEmbedding = embeddingService.generateEmbedding(query);
+        log.info("Query embedding generated: {} dimensions", queryEmbedding.length);
 
-            // Query for similar chunks (NEGATIVE_INNER_PRODUCT distance, as configured
-            // in application.properties)
-            List<ChunkResult> chunks = chunkRetrievalService.searchSimilarChunks(queryEmbedding, topK);
+        ChunkRetrievalService.RetrievalOutcome outcome = chunkRetrievalService.retrieve(queryEmbedding);
+        List<ChunkResult> chunks = outcome.rankedCandidates().stream().limit(topK).collect(Collectors.toList());
+        log.info("Found {} candidate chunks before filtering (path={}, fallbackReason={})",
+            chunks.size(), outcome.path(), outcome.fallbackReason());
 
-            log.info("Found {} candidate chunks before filtering", chunks.size());
-
-            if (chunks.isEmpty()) {
-                // Debug: check if chunks exist
-                int totalChunks = chunkRetrievalService.countChunksWithEmbeddings();
-                log.error("Query returned 0 results, but {} chunks exist with embeddings!", totalChunks);
-                return List.of();
-            }
-
-            // Filter by similarity threshold
-            List<ChunkResult> filteredChunks = chunks.stream()
-                .filter(chunk -> {
-                    double similarity = chunk.getSimilarity();
-                    boolean passes = similarity >= similarityThreshold;
-                    log.debug("Chunk from {}, index {}: similarity={}, passes={}",
-                        chunk.getFilename(), chunk.getChunkIndex(),
-                        String.format("%.3f", similarity), passes);
-                    return passes;
-                })
-                .collect(Collectors.toList());
-
-            log.info("After filtering: {} chunks above similarity threshold {}",
-                filteredChunks.size(), similarityThreshold);
-
-            return filteredChunks;
-
-        } catch (Exception e) {
-            log.error("Error retrieving chunks", e);
+        if (chunks.isEmpty()) {
+            int totalChunks = chunkRetrievalService.countChunksWithEmbeddings();
+            log.warn("Query returned 0 results; {} chunks have embeddings", totalChunks);
             return List.of();
         }
+
+        // Threshold on the exact cosine similarity, after the rerank
+        List<ChunkResult> filteredChunks = chunks.stream()
+            .filter(chunk -> {
+                double similarity = chunk.getSimilarity();
+                boolean passes = similarity >= similarityThreshold;
+                log.debug("Chunk from {}, index {}: similarity={}, passes={}",
+                    chunk.getFilename(), chunk.getChunkIndex(),
+                    String.format("%.3f", similarity), passes);
+                return passes;
+            })
+            .collect(Collectors.toList());
+
+        log.info("After filtering: {} chunks above similarity threshold {}",
+            filteredChunks.size(), similarityThreshold);
+
+        return filteredChunks;
     }
 
     /**

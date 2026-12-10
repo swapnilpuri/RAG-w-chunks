@@ -1,0 +1,130 @@
+# Database recovery runbook (M1.1-D)
+
+These procedures are for operators. Each step inspects state before it changes anything, and nothing here repairs blindly. Every procedure was exercised on **synthetic, disposable databases** in the database integration lane; the test that covers each one is named. None was run against the protected legacy volume `document-streaming-ingestion-service_postgres_data`, and none may be, without separate owner approval (AC-M1.1-07).
+
+Conventions:
+- `rag-db.sh` stands for `bash scripts/db/rag-db.sh` from the repository root. On Windows, use Git Bash; see [README §1](README.md#1-quick-start-development-database).
+- Commands that change the database need `--expected-database`. `TargetGuard` refuses a database without the identity marker, the legacy name `rag_db`, or a server older than PostgreSQL 17.
+- Exit codes: 0 ok, 1 error, 2 usage, 3 refused or not conforming (nothing changed), 4 validation failed.
+
+## 0. First response for any failure
+
+1. Stop. Do not run `flyway repair`, `clean`, `DROP` or any manual DDL.
+2. Capture the state with `rag-db.sh info`, then `rag-db.sh validate`, then `rag-db.sh conformance --mode full`. Keep the output.
+3. Choose the section below that matches the **reported** state. If none matches exactly, escalate: do not improvise.
+
+## 1. A transactional migration (V1, V1.1 or V1.2) failed
+
+- **State:** PostgreSQL rolls back the whole migration and its history row. `info` shows the version as pending, not failed. No partial objects remain.
+- **Action:** fix the cause (for example, a pre-existing non-equivalent index on an adopted database; V1.1 refuses rather than replacing it). Then run `rag-db.sh migrate` again.
+- **Evidence:** `MigrationRecoveryIT.transactionalMigrationFailureRollsBackAndARestartSucceeds`, `LegacyAdoptionIT.aV0bVariantWithANonEquivalentSecondaryIndexIsRefusedBeforeAnyChange`.
+
+## 2. V2 index build interrupted or failed
+
+V2 runs `CREATE INDEX CONCURRENTLY` outside a transaction. If the build is cancelled, or the session or server dies, two things remain:
+- an **invalid** index (`indisvalid = false`);
+- a **failed** V2 row in the history.
+
+Services keep running in that state. Retrieval uses the exact path with reason `ANN_INDEX_UNAVAILABLE`, or refuses if `rag.retrieval.fallback-to-exact=false`.
+
+1. **Inspect** the history and the index:
+   ```bash
+   rag-db.sh info
+   ```
+   ```sql
+   SELECT indisvalid, indisready, pg_get_indexdef(indexrelid)
+     FROM pg_index WHERE indexrelid = to_regclass('public.document_chunks_embedding_halfvec_cosine_idx');
+   ```
+2. **Recover** with the guarded command:
+   ```bash
+   rag-db.sh recover-v2 --confirm-drop-invalid-index document_chunks_embedding_halfvec_cosine_idx
+   ```
+   `recover-v2` proceeds only if:
+   - Flyway reports exactly one problem, a failed V2;
+   - the index is absent, or is invalid **and** has exactly the V2 definition.
+
+   Then it drops that positively identified invalid index (`DROP INDEX CONCURRENTLY`) and removes the failed history row. It touches no table data. Otherwise it refuses with exit code 3 and changes nothing: if the index is valid, its definition differs, or another migration is also failing.
+3. **Retry:** `rag-db.sh migrate`, then `rag-db.sh validate`.
+
+**Evidence:** `MigrationRecoveryIT.interruptedConcurrentIndexBuildIsDetectedAndRecoveredWithoutDataLoss`. It cancels the build mid-way, checks detection, recovers, and finds row counts and content checksums unchanged. `MigrationRecoveryIT.flywayDefaultTransactionalLockBlocksV2WhileTheRagConfigurationCompletesIt` shows why the transactional lock is disabled.
+
+## 3. Checksum mismatch (an applied migration file was changed)
+
+- **State:** `validate` returns 4 and reports the version. The services refuse to start.
+- **Action:** restore the original file from version control. Applied migrations are immutable; fix forward with a new version. Never use `repair` to accept a changed checksum.
+- **Evidence:** `MigrationRecoveryIT.checksumMismatchIsDetectedEverywhereAndNeverRepairedAutomatically`.
+
+## 4. Manual rollback of the ANN index (non-destructive)
+
+Use this when the HNSW index itself is suspected, for example its build cost or a planner problem, and you want to run on the exact path. No document, chunk, metadata or stored vector changes.
+
+1. **Inspect:** run the `pg_index` query from §2, then `rag-db.sh validate`, which should pass.
+2. **Roll back:** run `database-migrations/src/main/resources/db/rag-manual/rollback-ann-index.sql` with `psql` as `rag_migrator`, in autocommit. It runs `SET ROLE rag_schema_owner`, then `DROP INDEX CONCURRENTLY IF EXISTS …`, then `RESET ROLE`.
+3. **Effect:**
+   - The history still records V2, so `validate` reports `INDEX_MISSING`.
+   - The services keep running, and they can also start while the index is missing: the runtime verifier reports the ANN index as unavailable instead of failing.
+   - Retrieval uses the exact path with `ANN_INDEX_UNAVAILABLE`, or refuses queries if `rag.retrieval.fallback-to-exact=false`.
+4. **Restore:** run `rag-manual/recreate-ann-index.sql` the same way. It is identical to V2. Then confirm `indisvalid` and `indisready` are true and that `rag-db.sh validate` passes. If an *invalid* index of that name exists, do not use the script: follow §2.
+
+**Evidence:**
+- `MigrationRecoveryIT.manualIndexRollbackKeepsDataAndServicesDegradeUntilTheIndexIsRecreated`: data checksums unchanged, verifier degraded, recreated index valid.
+- `RetrievalCorrectnessIT.aMissingAnnIndexFallsBackToTheExactPathWithAnExplicitReasonAndDatabaseFailuresPropagate`: service fallback and recreation.
+- `RetrievalBenchmarkIT`: rebuilds the index with the script.
+
+## 5. Explicit adoption of an existing database (synthetic legacy fixtures only)
+
+The goal is to take over a database created by the retired `init.sql` without losing data. There is **no** `baselineOnMigrate`: adoption is a separate command with preconditions, and it is refused unless every one is met.
+
+**Preconditions:**
+- **PostgreSQL 17** with pgvector ≥ 0.7 (halfvec). The historical `ankane/pgvector:v0.5.1` (PostgreSQL 15) shapes are rejected, with no side effects:
+  - the bootstrap refuses with "requires PostgreSQL 17 or newer";
+  - catalog snapshots and checksums stay unchanged.
+
+  Upgrading a server or a volume is out of scope.
+- **The 3072-dimension schema.** **V0a** (`7bba3a1`: `vector(768)` with an IVFFlat index) is refused with classified issues: `EMBEDDING_DIMENSION_INCOMPATIBLE`, `UNEXPECTED_INDEX`, `SERVER_VERSION_UNSUPPORTED` and `EXTENSION_VERSION_UNSUPPORTED`. It can never be adopted by this procedure, because vectors are not re-embedded, truncated or padded.
+- The V0b schema as deployed: the 3072-dimension `vector` HNSW statement of `init.sql` failed ("2000 dimensions"), so no ANN index exists.
+
+**Steps:**
+1. **Read-only structure check:** `rag-db.sh conformance --mode structure`, as an administrator, on the not-yet-bootstrapped copy. The schema must be V1-compatible.
+2. **Back up and restore-test:**
+   - Run `pg_dump -Fc` of the database.
+   - Run `pg_restore` into a **separate, new** database.
+   - Run `rag-db.sh verify-restore --restored-url … --backup-file … --manifest …`. It:
+     - identifies both databases on the server, not by URL text: cluster `system_identifier`, database OID and a live same-cluster probe (a random `application_name` looked up in `pg_stat_activity`). A "restore" URL that reaches the source itself (another port form, parameters, host list or user) is **refused**;
+     - requires a `pg_dump -Fc` archive whose header names the source database;
+     - compares the schema fingerprint (columns, constraints, indexes; owners and ACLs excluded) as well as row counts and logical content checksums;
+     - writes a manifest (format v2) with the OIDs, system identifiers, archive header, schema fingerprints and the backup's SHA-256. A FAILED verification blocks adoption.
+3. **Bootstrap** (administrator). This creates the roles, the marker and ownership; table data is untouched. Then run `rag-db.sh conformance --mode adoption`.
+4. **Adopt:**
+   ```bash
+   rag-db.sh adopt --backup-manifest FILE --backup-file FILE
+   ```
+   **Stop the services first.** Adoption runs inside a maintenance boundary and is refused otherwise:
+   - an operation lock: a concurrent `migrate`, `adopt` or `recover-v2` on the database is refused;
+   - maintenance mode: CONNECT is revoked from `rag_ingest` and `rag_reader` (restored afterwards, whatever the outcome), and adoption is refused while any other session is connected;
+   - `EXCLUSIVE` locks on both tables, in one REPEATABLE READ transaction, from the checks until the baseline is recorded. Reads still work, but every write blocks, including an administrator's.
+
+   Inside that transaction it refuses if the database has history, does not conform to V1, or the manifest is not a PASSED v2 manifest of **this physical database** (name, OID, system identifier). It also refuses if the backup's SHA-256 or archive database differs, or if the schema or data changed since the backup. Otherwise it baselines at **V1** and releases the table locks, because V1.1 and V2 need them. It then repeats the session check, runs V1.1, V1.2 and V2, checks the sessions again and re-compares the checksums. A session that appears after the baseline stops adoption before the migrations (`BOUNDARY VIOLATED`); changed data reports `DATA CHANGED`. Restore from the verified backup in either case.
+
+   *Boundary limit:* a non-superuser tool cannot lock out a superuser. Between the baseline and the end of the migrations, an administrator session is detected and reported, not prevented; administrators must stay off the database.
+5. **Verify:** `rag-db.sh validate`; start the services, which verify the schema themselves.
+
+**Evidence:** `LegacyAdoptionIT` (6 tests):
+- V0a (768 dimensions, IVFFlat, PG15) rejected with no side effects;
+- V0b on PG15 rejected;
+- V0b adopted, with vectors bit-identical and history `1/BASELINE, 1.1, 1.2, 2`;
+- V0b without secondary indexes: V1.1 creates them;
+- blocked cases: FAILED verification, SHA mismatch, data changed after the backup;
+- a non-equivalent index refused.
+
+`AdoptionBoundaryIT` (4) and `RestoreIdentityIT` (4) cover the boundary (sessions refused; runtime roles cannot connect and writes block during verification; concurrent operations refused; post-baseline intruder stops adoption) and the identity checks (same database through five URL/user forms refused; schema-only difference fails; foreign or non-archive backup refused; tampered manifest refused).
+
+> Running this procedure on the real legacy volume is **not authorised**. AC-M1.1-07 needs a separate owner approval for a read-only assessment of a restored copy under a new name.
+
+## 6. What is never done
+
+- No blind `repair`: only `recover-v2`, with its preconditions.
+- No `clean`, `down -v` or `prune`.
+- No cleanup of resources this project did not create and label.
+- No re-embedding, truncation or padding of vectors to make data fit.
+- No upgrade of existing PostgreSQL servers or volumes.

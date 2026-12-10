@@ -22,18 +22,18 @@ public class ChunkResult {
     private String docMetadata;
 
     /**
-     * NEGATIVE_INNER_PRODUCT distance from the query embedding, as configured
-     * via spring.ai.vectorstore.pgvector.distance-type. Null when the chunk
-     * wasn't retrieved via similarity search (e.g. an adjacent chunk fetched
-     * by document id + index).
+     * Cosine distance from the query embedding ({@code <=>} on the full-precision vector(3072) column,
+     * after the exact rerank; M1.1-C). Null when the chunk wasn't retrieved via similarity search (e.g.
+     * an adjacent chunk fetched by document id + index).
      */
     private Double distance;
 
     /**
-     * Similarity score derived from distance (lower distance = more similar,
-     * so similarity = -distance). Defaults to 0.0 when distance is unknown.
+     * Cosine similarity, {@code 1 - cosine distance}, in [-1, 1]. For unit-length embeddings it equals
+     * the inner product the former NEGATIVE_INNER_PRODUCT search reported, so thresholds keep their
+     * meaning. Defaults to 0.0 when distance is unknown.
      */
     public double getSimilarity() {
-        return distance == null ? 0.0 : -distance;
+        return distance == null ? 0.0 : 1.0 - distance;
     }
 }
