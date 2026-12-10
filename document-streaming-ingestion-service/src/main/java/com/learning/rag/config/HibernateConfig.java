@@ -2,7 +2,8 @@ package com.learning.rag.config;
 
 
 import org.hibernate.type.SqlTypes;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
+// SEC-004a: Spring Boot 4 moved the Hibernate auto-configuration into spring-boot-hibernate (same contract).
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

@@ -1,7 +1,9 @@
 package com.learning.rag.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+// SEC-004a: Jackson 3 (tools.jackson), the mapper Spring Boot 4 auto-configures. Metadata JSON output is
+// byte-identical to the former Jackson 2 output (JacksonCompatibilityTest).
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.learning.rag.entity.Document;
 import com.learning.rag.entity.DocumentChunk;
 import com.learning.rag.processor.StreamingDocumentProcessor;
@@ -173,7 +175,7 @@ public class StreamingIngestionService {
     private String convertMapToJson(Map<String, Object> map) {
         try {
             return objectMapper.writeValueAsString(map);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to convert metadata to JSON", e);
             throw new RuntimeException("Failed to serialize metadata", e);
         }
