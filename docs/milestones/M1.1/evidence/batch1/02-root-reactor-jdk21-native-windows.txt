@@ -1,0 +1,18 @@
+Native Windows 11, portable Temurin 21 (per-shell JAVA_HOME), Git Bash, ./mvnw -B -o -ntp clean verify; no .env, provider keys unset. No OS-level network denial on this run (REV-A-03 accepted): Maven offline + in-JVM egress guard.
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 48, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Reactor Summary for RAG Multi-Module Parent 0.0.1-SNAPSHOT:
+[INFO] RAG Multi-Module Parent ............................ SUCCESS [  0.239 s]
+[INFO] database-migrations ................................ SUCCESS [  4.699 s]
+[INFO] demorag ............................................ SUCCESS [ 11.102 s]
+[INFO] document-streaming-ingestion-service ............... SUCCESS [ 25.819 s]
+[INFO] BUILD SUCCESS
+module                                        suites  tests  fail   err  skip
+database-migrations                                0      0     0     0     0
+demorag                                            0      0     0     0     0
+document-streaming-ingestion-service               0      0     0     0     0
+egress guard: 11 denied lookup(s), all from deliberate probes: True
+FAIL: database-migrations: no Surefire test results found
+FAIL: demorag: no Surefire test results found
+FAIL: document-streaming-ingestion-service: no Surefire test results found

@@ -2,7 +2,7 @@
 #
 # The only active database definition of the repository. Start it with scripts/db/up.sh, which runs
 # the fail-closed preflight (container name, volume and port collisions) before `docker compose up`,
-# then apply the schema with the explicit migration step scripts/db/migrate.sh. Nothing migrates
+# then apply the schema with the explicit migration step scripts/db/rag-db.sh migrate. Nothing migrates
 # automatically: the services only validate the schema at startup. See docs/database/README.md.
 #
 # Required variables (no usable defaults), from the environment or the root .env (see .env.example):

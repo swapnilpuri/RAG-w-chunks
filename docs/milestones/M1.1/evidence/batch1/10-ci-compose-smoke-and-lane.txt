@@ -1,0 +1,34 @@
+Root compose smoke test (scripts/db/compose-smoke-test.sh) and DB lane, from the CI job 'Build and test (JDK 21, root reactor)',
+run 48434327718 on fd7db0d (GitHub-hosted ubuntu runner). Disposable project; only this run's labelled container, volume and network are removed.
+
+smoke: PASS preflight on free names
+smoke: PASS start and become healthy (TCP plus bootstrap marker)
+smoke: PASS port bound to loopback only
+smoke: PASS no application tables before the explicit migration
+smoke: PASS explicit migration
+smoke: PASS full conformance
+smoke: PASS validate
+smoke: PASS second migration executes nothing
+smoke: PASS preflight accepts its own running database
+smoke: PASS refuses a missing password
+smoke: PASS refuses an empty password
+smoke: PASS refuses the protected legacy volume name
+smoke: PASS refuses the protected legacy container name
+smoke: PASS container name collision (another project)
+smoke: PASS volume collision (another project)
+smoke: PASS port collision (another project)
+smoke: failures=0
+
+DB lane in the same CI run:
+db-it: database-migrations ran 26 integration test(s), 0 skipped
+db-it: demorag ran 11 integration test(s), 0 skipped
+db-it: document-streaming-ingestion-service ran 6 integration test(s), 0 skipped
+db lane probes (IntegrationNetworkBoundaryIT): fixture reachable=1, direct-IP blocked=8/8, DNS blocked=2/2
+
+Benchmark lines in the same CI run (same corpus fingerprint f347aa2126960639fde5b390c5030d7b as the local runs):
+BENCHMARK mode=EXACT median_ms=105.42 p95_ms=107.83
+BENCHMARK mode=ANN candidates=10 ef_search=10 stage1_index_scan=true recall@10=0.950 recall_min=0.700 median_ms=3.58 p95_ms=4.37
+BENCHMARK mode=ANN candidates=20 ef_search=40 stage1_index_scan=true recall@10=1.000 recall_min=1.000 median_ms=4.53 p95_ms=6.54
+BENCHMARK mode=ANN candidates=40 ef_search=100 stage1_index_scan=true recall@10=1.000 recall_min=1.000 median_ms=6.33 p95_ms=9.08
+BENCHMARK mode=ANN candidates=200 ef_search=400 stage1_index_scan=false recall@10=1.000 recall_min=1.000 median_ms=358.25 p95_ms=365.72
+BENCHMARK halfvec_max_abs_cosine_distance_deviation=0.000026

@@ -1,0 +1,50 @@
+Test inventory (real counts). Unit lane from the CI-identical offline run (01); DB lane from the full local lane run (04).
+
+database-migrations unit (Surefire): 18 tests in 3 classes, skipped 0
+  RagDbCliTest                                            6
+  EmbeddingVectorsTest                                    7
+  SchemaContractTest                                      5
+
+demorag unit (Surefire): 58 tests in 18 classes, skipped 0
+  DemoragApplicationTests                                 1
+  DebugControllerActivationTest                           4
+  DebugEndpointsDefaultProfileTest                        4
+  DebugEndpointsDevAndProdProfilesTest                    4
+  DebugEndpointsDevAndProductionProfilesTest              4
+  DebugEndpointsDevAndTestProfilesTest                    4
+  DebugEndpointsDevProfileTest                            2
+  DebugEndpointsProdProfileTest                           4
+  DebugEndpointsTestProfileTest                           4
+  DatabaseCredentialConfigurationTest                     3
+  DatabaseTargetConfigurationTest                         2
+  DotenvIsolationTest                                     2
+  HermeticContextIsolationTest                            5
+  HermeticTestCoverageTest                                1
+  ProviderEgressIsolationTest                             3
+  QueryEmbeddingValidationTest                            4
+  RetrievalContractTest                                   3
+  RetrievalPropertiesTest                                 4
+
+document-streaming-ingestion-service unit (Surefire): 48 tests in 13 classes, skipped 0
+  DocumentIngestionServiceApplicationTests                1
+  CamelFilePollingIsolationTest                           2
+  CamelFilePollingPositiveControlTest                     1
+  DatabaseCredentialConfigurationTest                     3
+  DatabaseTargetConfigurationTest                         2
+  DotenvIsolationTest                                     2
+  HermeticContextIsolationTest                            5
+  HermeticTestCoverageTest                                1
+  ProviderEgressIsolationTest                             3
+  DocumentProcessorTest                                   2
+  StreamingDocumentProcessorTest                          13
+  ChunkingServiceTest                                     8
+  StreamingChunkingServiceTest                            5
+
+DB lane (Failsafe, profile db-it):
+database-migrations: 26 tests -- DbItLaneSelfCheckIT 1, FreshDatabaseMigrationIT 6, IntegrationNetworkBoundaryIT 3, LegacyAdoptionIT 6, MigrationRecoveryIT 5, RuntimeRolePrivilegeIT 5
+demorag: 11 tests -- DemoragDatabaseIT 3, RetrievalCorrectnessIT 7, RetrievalBenchmarkIT 1
+document-streaming-ingestion-service: 6 tests -- IngestionDatabaseIT 6
+
+Totals: unit 124 (18 + 58 + 48), DB lane 43 (26 + 11 + 6), all 167; 0 skipped.
+Of the unit tests, 91 are the accepted M1.1-A suites (demorag 45, ingestion 46); 33 are new in Batch 1
+(database-migrations 18, demorag 13, ingestion 2).

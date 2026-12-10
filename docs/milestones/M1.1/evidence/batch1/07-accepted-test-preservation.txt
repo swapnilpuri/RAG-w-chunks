@@ -1,0 +1,7 @@
+Accepted test preservation (91 = demorag 45 + ingestion 46, incl. the 10 DEF-012 DOCX tests).
+Method: every test source file under demorag/ and document-streaming-ingestion-service/src/test/java at base 394e8cf
+is compared with HEAD (git diff) and its Surefire report from the CI-identical offline run (01) is read.
+pre-existing test source files changed since 394e8cf: none
+demorag: accepted classes ran 45 tests, 0 failures/errors/skipped
+document-streaming-ingestion-service: accepted classes ran 46 tests, 0 failures/errors/skipped
+Only pre-existing test resources changed: */src/test/resources/application-test.properties (+3 lines each: rag.database.schema-validation.enabled=false and comments; M1.1-B).

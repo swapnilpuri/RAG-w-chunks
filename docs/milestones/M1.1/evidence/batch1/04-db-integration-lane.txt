@@ -1,0 +1,27 @@
+Disposable database integration-test lane: scripts/ci/run-db-integration-tests.sh (all modules, no filter).
+Internal Docker network, fixtures by digest, runner offline without Docker socket or secrets, random per-run credentials (never logged).
+db-it: internal network rag-it-net-1796860111-1510-12729 created (run 1796860111-1510-12729)
+db-it: fixtures ready: pg17=192.168.160.2 (17.12 (Debian 17.12-1.pgdg13+1)), legacy=192.168.160.3 (15.4 (Debian 15.4-2.pgdg120+1))
+db-it: runner image maven@sha256:c3c9d3ac4ce8431a3995c0318b8d390f448e693dd4fabc16e9b68d2e1f3d7b46
+db-it: Maven exit status 0
+db-it: database-migrations ran 26 integration test(s), 0 skipped
+db-it: demorag ran 11 integration test(s), 0 skipped
+db-it: document-streaming-ingestion-service ran 6 integration test(s), 0 skipped
+db-it: removed 2 disposable container(s) and the run network (run 1796860111-1510-12729)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.212 s -- in com.rag.learning.db.it.DbItLaneSelfCheckIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.236 s -- in com.rag.learning.db.it.FreshDatabaseMigrationIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.rag.learning.db.it.IntegrationNetworkBoundaryIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.449 s -- in com.rag.learning.db.it.LegacyAdoptionIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.177 s -- in com.rag.learning.db.it.MigrationRecoveryIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.349 s -- in com.rag.learning.db.it.RuntimeRolePrivilegeIT
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.83 s -- in com.rag.learning.demorag.it.DemoragDatabaseIT
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 68.13 s -- in com.rag.learning.demorag.it.RetrievalBenchmarkIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.374 s -- in com.rag.learning.demorag.it.RetrievalCorrectnessIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.74 s -- in com.learning.rag.it.IngestionDatabaseIT
+[INFO] BUILD SUCCESS
+--- scripts/ci/check-test-evidence.py --db-it (required suites per module, zero skipped, attributed probes; REV-A-05)
+module                                        suites  tests  fail   err  skip
+database-migrations                                6     26     0     0     0
+demorag                                            3     11     0     0     0
+document-streaming-ingestion-service               1      6     0     0     0
+db lane probes (IntegrationNetworkBoundaryIT): fixture reachable=1, direct-IP blocked=8/8, DNS blocked=2/2

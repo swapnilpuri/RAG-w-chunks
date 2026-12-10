@@ -1,0 +1,13 @@
+Hygiene job scripts, run locally on the final tree:
+check-no-bom: checked=274 allow-listed=11 violations=0
+static scan: 6 active configuration files checked
+compose: missing RAG_DB_ADMIN_PASSWORD rejected
+compose: empty RAG_DB_ADMIN_PASSWORD rejected
+compose: missing RAG_MIGRATOR_PASSWORD rejected
+compose: empty RAG_MIGRATOR_PASSWORD rejected
+compose: missing RAG_INGEST_PASSWORD rejected
+compose: empty RAG_INGEST_PASSWORD rejected
+compose: missing RAG_READER_PASSWORD rejected
+compose: empty RAG_READER_PASSWORD rejected
+compose: 1 published port(s), all bound to 127.0.0.1; volumes ['advancedragstudio_rag_studio_pgdata_v1']
+check-config-hardening: violations=0

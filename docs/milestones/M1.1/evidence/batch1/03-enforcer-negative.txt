@@ -1,0 +1,6 @@
+Unsupported JDK negative (local JDK 27; CI job 'Enforcer rejects unsupported JDK (JDK 25)' covers JDK 25): ./mvnw -B -o -ntp clean verify
+openjdk version "27" 2026-09-15
+[INFO] BUILD FAILURE
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+exit status: 1; maven-compiler-plugin lines in log: 0 (fails before compilation)
