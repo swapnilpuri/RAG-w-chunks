@@ -25,6 +25,8 @@ public final class BackupManifest {
 
     public static final String PASSED = "PASSED";
     public static final String FAILED = "FAILED";
+    /** Current format. v2 adds physical identity, schema fingerprints and the archive header (REV-B1-02). */
+    public static final String FORMAT = "advancedragstudio-backup-manifest-v2";
 
     private final Map<String, String> values;
 
@@ -32,21 +34,43 @@ public final class BackupManifest {
         this.values = values;
     }
 
-    /** Builds a manifest from a source and a restored checksum; verification passes only if they are equal. */
+    /**
+     * Builds a manifest. Verification passes only if the restored copy is a different physical database
+     * with the source's schema and data, and the backup archive was taken from the source database.
+     */
     public static BackupManifest of(LogicalChecksum.DatabaseChecksum source, LogicalChecksum.DatabaseChecksum restored,
-                                    Path backupFile) throws IOException {
+                                    DatabaseIdentity.Comparison identity, SchemaFingerprint sourceSchema,
+                                    SchemaFingerprint restoredSchema, PgDumpArchive archive, Path backupFile)
+            throws IOException {
         Map<String, String> v = new LinkedHashMap<>();
-        v.put("format", "advancedragstudio-backup-manifest-v1");
+        v.put("format", FORMAT);
         v.put("created_at", Instant.now().toString());
         v.put("database", source.database());
+        v.put("database_oid", String.valueOf(identity.source().databaseOid()));
+        v.put("system_identifier", String.valueOf(identity.source().systemIdentifier()));
+        v.put("server_version", identity.source().serverVersion());
         v.put("restored_database", restored.database());
+        v.put("restored_database_oid", String.valueOf(identity.restored().databaseOid()));
+        v.put("restored_system_identifier", String.valueOf(identity.restored().systemIdentifier()));
+        v.put("restored_same_cluster", String.valueOf(identity.sameCluster()));
         v.put("backup_file", backupFile.getFileName().toString());
         v.put("backup_bytes", String.valueOf(Files.size(backupFile)));
         v.put("backup_sha256", sha256(backupFile));
+        v.put("backup_archive_database", archive.database());
+        v.put("backup_archive_version", archive.archiveVersion());
+        v.put("backup_archive_created", archive.created().toString());
+        v.put("backup_archive_server_version", String.valueOf(archive.serverVersion()));
+        v.put("schema_sha256", sourceSchema.sha256());
+        v.put("restored_schema_sha256", restoredSchema.sha256());
         source.asProperties().forEach(v::put);
-        var diffs = source.differences(restored);
-        v.put("verification", diffs.isEmpty() ? PASSED : FAILED);
-        v.put("differences", String.valueOf(diffs.size()));
+        int dataDiffs = source.differences(restored).size();
+        int schemaDiffs = sourceSchema.differences(restoredSchema).size();
+        boolean passed = dataDiffs == 0 && schemaDiffs == 0 && !identity.samePhysicalDatabase()
+                && archive.database().equals(source.database());
+        v.put("data_differences", String.valueOf(dataDiffs));
+        v.put("schema_differences", String.valueOf(schemaDiffs));
+        v.put("differences", String.valueOf(dataDiffs + schemaDiffs));
+        v.put("verification", passed ? PASSED : FAILED);
         return new BackupManifest(v);
     }
 
@@ -74,6 +98,10 @@ public final class BackupManifest {
 
     public boolean passed() {
         return PASSED.equals(values.get("verification"));
+    }
+
+    public boolean currentFormat() {
+        return FORMAT.equals(values.get("format"));
     }
 
     /** The recorded source checksums in {@link LogicalChecksum.DatabaseChecksum#asProperties()} form. */

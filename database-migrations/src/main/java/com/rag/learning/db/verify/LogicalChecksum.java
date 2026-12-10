@@ -80,20 +80,10 @@ public final class LogicalChecksum {
         try {
             try (Statement s = connection.createStatement()) {
                 s.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
-                s.execute("SELECT set_config('DateStyle', 'ISO, YMD', true), set_config('TimeZone', 'UTC', true), "
-                        + "set_config('IntervalStyle', 'postgres', true), set_config('extra_float_digits', '1', true)");
             }
-            String database;
-            try (Statement s = connection.createStatement(); ResultSet rs = s.executeQuery("SELECT current_database()")) {
-                rs.next();
-                database = rs.getString(1);
-            }
-            Map<String, TableChecksum> tables = new LinkedHashMap<>();
-            for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
-                tables.put(table, table(connection, table));
-            }
+            DatabaseChecksum checksum = computeInCurrentTransaction(connection);
             connection.commit();
-            return new DatabaseChecksum(database, tables);
+            return checksum;
         } catch (SQLException | RuntimeException e) {
             connection.rollback();
             throw e;
@@ -101,6 +91,31 @@ public final class LogicalChecksum {
             connection.setAutoCommit(autoCommit);
             connection.setReadOnly(readOnly);
         }
+    }
+
+    /**
+     * Computes the checksum inside the caller's open transaction (autocommit off), without committing
+     * it: used by {@code adopt}, which verifies the backup while it holds write-blocking table locks in
+     * that transaction. The rendering settings are transaction-local.
+     */
+    public static DatabaseChecksum computeInCurrentTransaction(Connection connection) throws SQLException {
+        if (connection.getAutoCommit()) {
+            throw new IllegalStateException("computeInCurrentTransaction needs an open transaction (autocommit off)");
+        }
+        try (Statement s = connection.createStatement()) {
+            s.execute("SELECT set_config('DateStyle', 'ISO, YMD', true), set_config('TimeZone', 'UTC', true), "
+                    + "set_config('IntervalStyle', 'postgres', true), set_config('extra_float_digits', '1', true)");
+        }
+        String database;
+        try (Statement s = connection.createStatement(); ResultSet rs = s.executeQuery("SELECT current_database()")) {
+            rs.next();
+            database = rs.getString(1);
+        }
+        Map<String, TableChecksum> tables = new LinkedHashMap<>();
+        for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+            tables.put(table, table(connection, table));
+        }
+        return new DatabaseChecksum(database, tables);
     }
 
     private static TableChecksum table(Connection connection, String table) throws SQLException {

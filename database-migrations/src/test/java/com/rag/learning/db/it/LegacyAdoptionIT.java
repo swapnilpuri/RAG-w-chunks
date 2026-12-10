@@ -49,9 +49,9 @@ class LegacyAdoptionIT {
     private static final String V0A = "legacy-fixtures/V0a_init_7bba3a1.sql";
     private static final String V0B = "legacy-fixtures/V0b_init_43d1e36.sql";
     private static final String MIGRATOR = SchemaContract.ROLE_MIGRATOR;
-    private static final long SEED = 20260826L;
-    private static final int DOCS = 5;
-    private static final int CHUNKS = 6;
+    static final long SEED = 20260826L;
+    static final int DOCS = 5;
+    static final int CHUNKS = 6;
     private static final Pattern SAFE = Pattern.compile("^[a-z0-9_]+$");
 
     @BeforeAll
@@ -90,7 +90,7 @@ class LegacyAdoptionIT {
         return failures;
     }
 
-    private static String v0bDatabase(String purpose) throws Exception {
+    static String v0bDatabase(String purpose) throws Exception {
         String db = DisposablePostgres.createDatabase(Server.PG17, purpose);
         List<String> failures = applyHistoricalInitSql(Server.PG17, db, V0B);
         // The only failing statement is the historical HNSW index on vector(3072).
@@ -102,7 +102,7 @@ class LegacyAdoptionIT {
         return db;
     }
 
-    private static Map<String, String> adminEnv(String db) {
+    static Map<String, String> adminEnv(String db) {
         Map<String, String> env = new HashMap<>();
         env.put("RAG_DB_URL", DisposablePostgres.url(Server.PG17, db));
         env.put("RAG_DB_USER", DisposablePostgres.adminUser(Server.PG17));
@@ -111,7 +111,7 @@ class LegacyAdoptionIT {
         return env;
     }
 
-    private static Map<String, String> migratorEnv(String db) {
+    static Map<String, String> migratorEnv(String db) {
         Map<String, String> env = new HashMap<>();
         env.put("RAG_DB_URL", DisposablePostgres.url(Server.PG17, db));
         env.put("RAG_DB_USER", MIGRATOR);
@@ -119,17 +119,17 @@ class LegacyAdoptionIT {
         return env;
     }
 
-    private static LogicalChecksum.DatabaseChecksum checksum(Server server, String db) throws SQLException {
+    static LogicalChecksum.DatabaseChecksum checksum(Server server, String db) throws SQLException {
         try (Connection c = DisposablePostgres.admin(server, db)) {
             return LogicalChecksum.compute(c);
         }
     }
 
     /** A pg_dump (custom format) of the database, copied to the runner, and restored into a new database. */
-    private record Backup(Path file, String restoredDatabase) {
+    record Backup(Path file, String restoredDatabase) {
     }
 
-    private static Backup backupAndRestore(String db, Path dir) throws Exception {
+    static Backup backupAndRestore(String db, Path dir) throws Exception {
         String admin = DisposablePostgres.adminUser(Server.PG17);
         assertThat(db).matches(SAFE);
         assertThat(admin).matches(SAFE);
@@ -155,19 +155,19 @@ class LegacyAdoptionIT {
         return new Backup(local, restored);
     }
 
-    private static CliResult verifyRestore(String db, Backup backup, Path manifest) {
+    static CliResult verifyRestore(String db, Backup backup, Path manifest) {
         return DisposablePostgres.cliWithEnv(adminEnv(db), "verify-restore",
                 "--restored-url", DisposablePostgres.url(Server.PG17, backup.restoredDatabase()),
                 "--restored-user", DisposablePostgres.adminUser(Server.PG17),
                 "--backup-file", backup.file().toString(), "--manifest", manifest.toString());
     }
 
-    private static CliResult adopt(String db, Path backupFile, Path manifest) {
+    static CliResult adopt(String db, Path backupFile, Path manifest) {
         return DisposablePostgres.cliWithEnv(migratorEnv(db), "adopt", "--expected-database", db,
                 "--backup-file", backupFile.toString(), "--backup-manifest", manifest.toString());
     }
 
-    private static boolean historyPresent(Server server, String db) throws SQLException {
+    static boolean historyPresent(Server server, String db) throws SQLException {
         try (Connection c = DisposablePostgres.admin(server, db); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT to_regclass('public." + SchemaContract.HISTORY_TABLE + "') IS NOT NULL")) {
             rs.next();
@@ -175,7 +175,7 @@ class LegacyAdoptionIT {
         }
     }
 
-    private static Path workDir(String name) throws IOException {
+    static Path workDir(String name) throws IOException {
         return Files.createTempDirectory(Path.of(System.getProperty("user.dir")), name);
     }
 

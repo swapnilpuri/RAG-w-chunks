@@ -180,10 +180,15 @@ public final class DisposablePostgres {
     }
 
     public static CliResult cliWithEnv(Map<String, String> env, String... args) {
+        return cliWithEnv(env, RagDbCli.NO_OBSERVER, args);
+    }
+
+    /** Runs the command line with a phase observer (concurrency tests). */
+    public static CliResult cliWithEnv(Map<String, String> env, RagDbCli.PhaseObserver observer, String... args) {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         int code;
         try (PrintStream out = new PrintStream(buffer, true, StandardCharsets.UTF_8)) {
-            code = RagDbCli.run(args, env, out);
+            code = RagDbCli.run(args, env, out, observer);
         }
         String output = buffer.toString(StandardCharsets.UTF_8);
         System.out.println("[rag-db-cli " + String.join(" ", args) + "] exit=" + code + "\n" + output);

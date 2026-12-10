@@ -5,6 +5,9 @@ import com.rag.learning.db.conformance.ConformanceReport;
 import com.rag.learning.db.conformance.SchemaConformanceChecker;
 import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.db.verify.BackupManifest;
+import com.rag.learning.db.verify.DatabaseIdentity;
+import com.rag.learning.db.verify.PgDumpArchive;
+import com.rag.learning.db.verify.SchemaFingerprint;
 import com.rag.learning.db.verify.LogicalChecksum;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.CoreErrorCode;
@@ -62,14 +65,29 @@ public final class RagDbCli {
     public static final int REFUSED = 3;
     public static final int INVALID = 4;
 
+    /** Adoption phase reached while the maintenance boundary and table locks are held (tests only). */
+    public static final String PHASE_ADOPT_VERIFIED_UNDER_LOCK = "adopt:verified-under-lock";
+    /** Adoption phase after the baseline, table locks released, before the migrations (tests only). */
+    public static final String PHASE_ADOPT_BASELINED = "adopt:baselined";
+
+    /** Test hook called at named phases of a command; production uses {@link #NO_OBSERVER}. */
+    @FunctionalInterface
+    public interface PhaseObserver {
+        void reached(String phase) throws Exception;
+    }
+
+    public static final PhaseObserver NO_OBSERVER = phase -> { };
+
     private final Map<String, String> options;
     private final Map<String, String> env;
     private final PrintStream out;
+    private final PhaseObserver observer;
 
-    private RagDbCli(Map<String, String> options, Map<String, String> env, PrintStream out) {
+    private RagDbCli(Map<String, String> options, Map<String, String> env, PrintStream out, PhaseObserver observer) {
         this.options = options;
         this.env = env;
         this.out = out;
+        this.observer = observer;
     }
 
     public static void main(String[] args) {
@@ -78,6 +96,11 @@ public final class RagDbCli {
 
     /** Programmatic entry point (used by the tests); returns the exit status. */
     public static int run(String[] args, Map<String, String> env, PrintStream out) {
+        return run(args, env, out, NO_OBSERVER);
+    }
+
+    /** As {@link #run(String[], Map, PrintStream)}, with a phase observer (tests only). */
+    public static int run(String[] args, Map<String, String> env, PrintStream out, PhaseObserver observer) {
         if (args.length == 0 || args[0].startsWith("-")) {
             out.println("usage: COMMAND [--option value ...]; commands: info validate conformance checksum "
                     + "verify-restore migrate adopt recover-v2 (see RagDbCli javadoc / docs/database/README.md)");
@@ -91,7 +114,7 @@ public final class RagDbCli {
             }
             options.put(args[i].substring(2), args[++i]);
         }
-        RagDbCli cli = new RagDbCli(options, env, out);
+        RagDbCli cli = new RagDbCli(options, env, out, observer);
         try {
             return switch (args[0]) {
                 case "info" -> cli.info();
@@ -232,40 +255,65 @@ public final class RagDbCli {
         if (restoredPassword == null || restoredPassword.isEmpty()) {
             throw new IllegalArgumentException("RAG_RESTORED_DB_PASSWORD must be set in the environment");
         }
-        LogicalChecksum.DatabaseChecksum source;
-        LogicalChecksum.DatabaseChecksum restored;
-        try (Connection c = connect()) {
-            source = LogicalChecksum.compute(c);
+        PgDumpArchive archive;
+        try {
+            archive = PgDumpArchive.read(backupFile);
+        } catch (IllegalArgumentException e) {
+            throw new TargetGuard.RefusedException("the backup file is not a usable pg_dump -Fc archive: " + e.getMessage());
         }
-        try (Connection c = DriverManager.getConnection(restoredUrl, options.getOrDefault("restored-user", user()), restoredPassword)) {
-            restored = LogicalChecksum.compute(c);
-            if (restored.database().equals(source.database()) && restoredUrl.equals(url())) {
-                throw new IllegalArgumentException("the restored database must be a separate database");
+        try (Connection sourceConnection = connect();
+             Connection restoredConnection = DriverManager.getConnection(restoredUrl,
+                     options.getOrDefault("restored-user", user()), restoredPassword)) {
+            // Identity first, from the server (never from the URL text): no checksum of a "restore" that is
+            // the source itself reached through another URL, port, parameter set, host list or user.
+            DatabaseIdentity.Comparison identity = DatabaseIdentity.compare(sourceConnection, restoredConnection);
+            out.println("identity: source " + describe(identity.source()) + "; restored " + describe(identity.restored())
+                    + "; same cluster " + identity.sameCluster());
+            if (identity.samePhysicalDatabase()) {
+                throw new TargetGuard.RefusedException("the restored URL reaches the source database itself (same cluster, "
+                        + "database OID " + identity.source().databaseOid() + "); restore the backup into a separate database");
             }
+            if (!archive.database().equals(identity.source().database())) {
+                throw new TargetGuard.RefusedException("the backup archive was taken from database '" + archive.database()
+                        + "', not from the source database '" + identity.source().database() + "'");
+            }
+            SchemaFingerprint sourceSchema = SchemaFingerprint.of(sourceConnection);
+            SchemaFingerprint restoredSchema = SchemaFingerprint.of(restoredConnection);
+            LogicalChecksum.DatabaseChecksum source = LogicalChecksum.compute(sourceConnection);
+            LogicalChecksum.DatabaseChecksum restored = LogicalChecksum.compute(restoredConnection);
+            BackupManifest manifest = BackupManifest.of(source, restored, identity, sourceSchema, restoredSchema,
+                    archive, backupFile);
+            manifest.write(manifestFile);
+            source.differences(restored).forEach(d -> out.println("  difference " + d));
+            sourceSchema.differences(restoredSchema).forEach(d -> out.println("  schema difference " + d));
+            out.println("restore verification: " + manifest.get("verification") + " (manifest " + manifestFile + ")");
+            return manifest.passed() ? OK : INVALID;
         }
-        BackupManifest manifest = BackupManifest.of(source, restored, backupFile);
-        manifest.write(manifestFile);
-        source.differences(restored).forEach(d -> out.println("  difference " + d));
-        out.println("restore verification: " + manifest.get("verification") + " (manifest " + manifestFile + ")");
-        return manifest.passed() ? OK : INVALID;
+    }
+
+    private static String describe(DatabaseIdentity id) {
+        return id.database() + " (oid " + id.databaseOid() + ", system " + id.systemIdentifier() + ", "
+                + id.serverVersion() + ")";
     }
 
     // ------------------------------------------------------------------ commands that change the database
 
     private int migrate() throws Exception {
-        try (Connection c = connect()) {
-            TargetGuard.Target t = TargetGuard.requireMutableTarget(c, required("expected-database"));
-            if (!t.historyPresent() && t.applicationTablesPresent()) {
-                throw new TargetGuard.RefusedException("database '" + t.database() + "' already contains application "
-                        + "tables but no migration history. It is never baselined automatically: run "
-                        + "'conformance --mode structure', take and verify a backup, then use 'adopt'.");
+        try (Connection guard = connect()) {
+            TargetGuard.Target t = TargetGuard.requireMutableTarget(guard, required("expected-database"));
+            try (OperationBoundary ignored = OperationBoundary.acquire(guard)) {
+                if (!t.historyPresent() && t.applicationTablesPresent()) {
+                    throw new TargetGuard.RefusedException("database '" + t.database() + "' already contains application "
+                            + "tables but no migration history. It is never baselined automatically: run "
+                            + "'conformance --mode structure', take and verify a backup, then use 'adopt'.");
+                }
+                Flyway flyway = flyway();
+                var result = flyway.migrate();
+                out.println("migrate: " + result.migrationsExecuted + " migration(s) executed, schema version "
+                        + currentVersion(flyway));
+                return postMigrationConformance();
             }
         }
-        Flyway flyway = flyway();
-        var result = flyway.migrate();
-        out.println("migrate: " + result.migrationsExecuted + " migration(s) executed, schema version "
-                + currentVersion(flyway));
-        return postMigrationConformance();
     }
 
     private static String currentVersion(Flyway flyway) {
@@ -279,49 +327,88 @@ public final class RagDbCli {
         return report.conforms() ? OK : INVALID;
     }
 
+    /**
+     * Explicit adoption (HD-04) inside an enforced maintenance boundary (REV-B1-01):
+     * <ol>
+     *   <li>operation lock (no concurrent migrate, adopt or recover-v2);</li>
+     *   <li>maintenance mode: the runtime roles lose CONNECT, and adoption is refused while any other
+     *       session is connected to the database;</li>
+     *   <li>one REPEATABLE READ transaction that first takes {@code EXCLUSIVE} locks on both application
+     *       tables (reads stay possible, every write blocks, including an administrator's), then checks
+     *       conformance, the manifest and its association with this database and backup file, and the
+     *       logical checksums, and keeps the locks until the Flyway baseline is recorded;</li>
+     *   <li>the locks are released (V1.1 and V2 need them), the session check is repeated before and
+     *       after the migrations, and the data is compared again.</li>
+     * </ol>
+     */
     private int adopt() throws Exception {
         Path manifestFile = Path.of(required("backup-manifest"));
         Path backupFile = Path.of(required("backup-file"));
         LogicalChecksum.DatabaseChecksum before;
-        try (Connection c = connect()) {
-            TargetGuard.Target t = TargetGuard.requireMutableTarget(c, required("expected-database"));
+        List<String> violations = new java.util.ArrayList<>();
+        try (Connection guard = connect()) {
+            TargetGuard.Target t = TargetGuard.requireMutableTarget(guard, required("expected-database"));
             if (t.historyPresent()) {
                 throw new TargetGuard.RefusedException("database already has migration history; use 'migrate'");
             }
-            ConformanceReport report = SchemaConformanceChecker.check(c, ConformanceMode.ADOPTION_V1);
-            out.print(report.describe());
-            if (!report.conforms()) {
-                throw new TargetGuard.RefusedException("the database does not conform to V1 (" + report.issueCodes()
-                        + "); nothing was changed");
-            }
-            if (!Files.isRegularFile(manifestFile) || !Files.isRegularFile(backupFile)) {
-                throw new TargetGuard.RefusedException("a verified backup manifest and its backup file are required");
-            }
-            BackupManifest manifest = BackupManifest.read(manifestFile);
-            if (!manifest.passed()) {
-                throw new TargetGuard.RefusedException("the backup restore verification did not pass; adoption is blocked");
-            }
-            if (!t.database().equals(manifest.get("database"))) {
-                throw new TargetGuard.RefusedException("the backup manifest belongs to database '" + manifest.get("database") + "'");
-            }
-            if (!BackupManifest.sha256(backupFile).equals(manifest.get("backup_sha256"))) {
-                throw new TargetGuard.RefusedException("the backup file does not match the manifest (SHA-256 differs)");
-            }
-            before = ownerChecksum(c);
-            if (!before.asProperties().equals(manifest.checksums())) {
-                throw new TargetGuard.RefusedException("the database changed since the verified backup (checksums differ); "
-                        + "take and verify a new backup");
+            try (OperationBoundary boundary = OperationBoundary.acquire(guard)) {
+                if (!Files.isRegularFile(manifestFile) || !Files.isRegularFile(backupFile)) {
+                    throw new TargetGuard.RefusedException("a verified backup manifest and its backup file are required");
+                }
+                boundary.enterMaintenance();
+                List<String> sessions = settledForeignSessions(boundary);
+                if (!sessions.isEmpty()) {
+                    throw new TargetGuard.RefusedException(sessions.size() + " other session(s) are connected to '"
+                            + t.database() + "' " + sessions + ". Stop the services and close every other session "
+                            + "before adoption; nothing was changed.");
+                }
+                out.println("adopt: maintenance boundary: operation lock held, CONNECT revoked from "
+                        + boundary.revokedRoles() + ", no other session connected");
+
+                guard.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+                guard.setAutoCommit(false);
+                lockApplicationTables(guard);
+                ConformanceReport report = SchemaConformanceChecker.check(guard, ConformanceMode.ADOPTION_V1);
+                out.print(report.describe());
+                if (!report.conforms()) {
+                    throw new TargetGuard.RefusedException("the database does not conform to V1 (" + report.issueCodes()
+                            + "); nothing was changed");
+                }
+                requireManifestOfThisDatabase(guard, BackupManifest.read(manifestFile), backupFile, t);
+                before = ownerChecksumInTransaction(guard);
+                if (!before.asProperties().equals(BackupManifest.read(manifestFile).checksums())) {
+                    throw new TargetGuard.RefusedException("the database changed since the verified backup (checksums "
+                            + "differ); take and verify a new backup");
+                }
+                out.println("adopt: verified under write-blocking table locks: conformance, backup association, "
+                        + "row counts and content checksums");
+                observer.reached(PHASE_ADOPT_VERIFIED_UNDER_LOCK);
+
+                Flyway flyway = RagFlyway.configure(url(), user(), password())
+                        .baselineVersion(SchemaContract.ADOPTION_BASELINE_VERSION)
+                        .baselineDescription("explicit adoption of a V1-conformant existing schema")
+                        .load();
+                flyway.baseline();
+                guard.commit(); // releases the table locks: V1.1 (CREATE INDEX) and V2 (CONCURRENTLY) need them
+                guard.setAutoCommit(true);
+                out.println("adopt: baselined at version " + SchemaContract.ADOPTION_BASELINE_VERSION
+                        + " (table locks released; maintenance mode continues)");
+                observer.reached(PHASE_ADOPT_BASELINED);
+
+                sessions = settledForeignSessions(boundary);
+                if (!sessions.isEmpty()) {
+                    out.println("adopt: BOUNDARY VIOLATED after the baseline: other session(s) " + sessions
+                            + "; the migrations were not run. Investigate, compare the data with the verified "
+                            + "backup and restore from it if needed.");
+                    return ERROR;
+                }
+                Flyway migrating = flyway();
+                var result = migrating.migrate();
+                out.println("adopt: " + result.migrationsExecuted + " migration(s) executed, schema version "
+                        + currentVersion(migrating));
+                violations.addAll(settledForeignSessions(boundary));
             }
         }
-        Flyway flyway = RagFlyway.configure(url(), user(), password())
-                .baselineVersion(SchemaContract.ADOPTION_BASELINE_VERSION)
-                .baselineDescription("explicit adoption of a V1-conformant existing schema")
-                .load();
-        flyway.baseline();
-        out.println("adopt: baselined at version " + SchemaContract.ADOPTION_BASELINE_VERSION);
-        Flyway migrating = flyway();
-        var result = migrating.migrate();
-        out.println("adopt: " + result.migrationsExecuted + " migration(s) executed, schema version " + currentVersion(migrating));
         try (Connection c = connect()) {
             List<String> diffs = before.differences(ownerChecksum(c));
             if (!diffs.isEmpty()) {
@@ -331,7 +418,95 @@ public final class RagDbCli {
             }
             out.println("adopt: row counts and content checksums unchanged");
         }
+        if (!violations.isEmpty()) {
+            out.println("adopt: BOUNDARY VIOLATED during the migrations: other session(s) " + violations
+                    + " connected; the data is unchanged, but investigate before using the database");
+            return ERROR;
+        }
         return postMigrationConformance();
+    }
+
+    /**
+     * Other sessions on the database, re-checked for up to three seconds while any are listed, so that
+     * a backend that is just disconnecting (a stopped service, or Flyway's own connection) is not counted.
+     */
+    private static List<String> settledForeignSessions(OperationBoundary boundary) throws SQLException, InterruptedException {
+        List<String> sessions = boundary.foreignSessions();
+        for (int i = 0; i < 15 && !sessions.isEmpty(); i++) {
+            Thread.sleep(200);
+            sessions = boundary.foreignSessions();
+        }
+        return sessions;
+    }
+
+    /** EXCLUSIVE locks (writes blocked, reads allowed) on both application tables, as the schema owner. */
+    private static void lockApplicationTables(Connection c) throws SQLException, TargetGuard.RefusedException {
+        try (Statement s = c.createStatement()) {
+            s.execute("SET ROLE " + SchemaContract.ROLE_SCHEMA_OWNER);
+            try {
+                s.execute("LOCK TABLE public." + SchemaContract.DOCUMENT_TABLE + ", public." + SchemaContract.CHUNK_TABLE
+                        + " IN EXCLUSIVE MODE NOWAIT");
+            } catch (SQLException e) {
+                if ("55P03".equals(e.getSQLState())) {
+                    throw new TargetGuard.RefusedException("another transaction holds a lock on the application tables; "
+                            + "nothing was changed");
+                }
+                throw e;
+            }
+            s.execute("RESET ROLE");
+        }
+    }
+
+    /**
+     * The manifest must be a current-format, PASSED verification of THIS physical database (name, OID and
+     * cluster identity), for THIS backup file (SHA-256 and archive header), with the schema the database
+     * has now.
+     */
+    private static void requireManifestOfThisDatabase(Connection c, BackupManifest manifest, Path backupFile,
+                                                      TargetGuard.Target t) throws Exception {
+        if (!manifest.currentFormat()) {
+            throw new TargetGuard.RefusedException("the backup manifest has format '" + manifest.get("format")
+                    + "', expected " + BackupManifest.FORMAT + "; run verify-restore again");
+        }
+        if (!manifest.passed()) {
+            throw new TargetGuard.RefusedException("the backup restore verification did not pass; adoption is blocked");
+        }
+        if (!t.database().equals(manifest.get("database"))) {
+            throw new TargetGuard.RefusedException("the backup manifest belongs to database '" + manifest.get("database") + "'");
+        }
+        DatabaseIdentity live = DatabaseIdentity.of(c);
+        if (!String.valueOf(live.databaseOid()).equals(manifest.get("database_oid"))
+                || (live.systemIdentifier() != null && !"null".equals(manifest.get("system_identifier"))
+                && !live.systemIdentifier().equals(manifest.get("system_identifier")))) {
+            throw new TargetGuard.RefusedException("the backup manifest was written for another physical database "
+                    + "(OID " + manifest.get("database_oid") + ", system " + manifest.get("system_identifier")
+                    + "), not this one (OID " + live.databaseOid() + ", system " + live.systemIdentifier() + ")");
+        }
+        if (!BackupManifest.sha256(backupFile).equals(manifest.get("backup_sha256"))) {
+            throw new TargetGuard.RefusedException("the backup file does not match the manifest (SHA-256 differs)");
+        }
+        PgDumpArchive archive;
+        try {
+            archive = PgDumpArchive.read(backupFile);
+        } catch (IllegalArgumentException e) {
+            throw new TargetGuard.RefusedException("the backup file is not a usable pg_dump -Fc archive: " + e.getMessage());
+        }
+        if (!archive.database().equals(t.database())) {
+            throw new TargetGuard.RefusedException("the backup archive was taken from database '" + archive.database() + "'");
+        }
+        if (!SchemaFingerprint.of(c).sha256().equals(manifest.get("schema_sha256"))) {
+            throw new TargetGuard.RefusedException("the schema changed since the verified backup (schema fingerprint "
+                    + "differs); take and verify a new backup");
+        }
+    }
+
+    private static LogicalChecksum.DatabaseChecksum ownerChecksumInTransaction(Connection c) throws SQLException {
+        try (Statement s = c.createStatement()) {
+            s.execute("SET ROLE " + SchemaContract.ROLE_SCHEMA_OWNER);
+            LogicalChecksum.DatabaseChecksum sum = LogicalChecksum.computeInCurrentTransaction(c);
+            s.execute("RESET ROLE");
+            return sum;
+        }
     }
 
     /**
@@ -356,9 +531,15 @@ public final class RagDbCli {
         if (!SchemaContract.ANN_INDEX.equals(confirm)) {
             throw new IllegalArgumentException("--confirm-drop-invalid-index must name " + SchemaContract.ANN_INDEX);
         }
-        try (Connection c = connect()) {
-            TargetGuard.requireMutableTarget(c, required("expected-database"));
+        try (Connection guard = connect()) {
+            TargetGuard.requireMutableTarget(guard, required("expected-database"));
+            try (OperationBoundary ignored = OperationBoundary.acquire(guard)) {
+                return recoverV2Locked();
+            }
         }
+    }
+
+    private int recoverV2Locked() throws Exception {
         Flyway flyway = flyway();
         ValidateResult validation = flyway.validateWithResult();
         boolean v2Failed = false;
