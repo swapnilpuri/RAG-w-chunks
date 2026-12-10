@@ -38,6 +38,10 @@ LEGACY_IMAGE="ankane/pgvector:v0.5.1@sha256:d3a9d8ac27bb7e05e333ef25b634d2625ada
 RUNNER_IMAGE="${RAG_IT_RUNNER_IMAGE:-eclipse-temurin:21-jdk}"
 MAVEN_CMD="${RAG_IT_MAVEN_CMD:-./mvnw}"
 M2_DIR="${RAG_IT_M2:-$HOME/.m2}"
+# REV-B2A-02: `docker run -v NAME:/m2` with a bare relative NAME creates a named volume instead of
+# bind-mounting a directory. Require an existing directory and pass its absolute host path.
+[ -d "$M2_DIR" ] || { echo "db-it: Maven repository directory '$M2_DIR' (RAG_IT_M2) does not exist" >&2; exit 2; }
+M2_DIR="$(cd "$M2_DIR" && (pwd -W 2>/dev/null || pwd))"
 LOG="${RAG_IT_LOG:-db-it.log}"
 # Host path of the repository for the bind mount (Git Bash on Windows needs the Windows form).
 WORK_DIR="$(pwd -W 2>/dev/null || pwd)"
