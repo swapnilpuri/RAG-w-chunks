@@ -37,7 +37,13 @@ A 768-dimension legacy volume exists on developer machines and must be preserved
    - halfvec HNSW candidates, with a transaction-local `hnsw.ef_search` and bound parameters;
    - an exact full-precision rerank, with a deterministic tie-break.
 
-   The threshold and top-K apply after the rerank. An exact mode is the reference; an explicit fallback reason is recorded when the index is unavailable.
+   The threshold and top-K apply after the rerank. An exact mode is the reference.
+
+   Consolidated-review corrections:
+   - Both stages read one REPEATABLE READ snapshot (REV-B1-04).
+   - The exact fallback carries a distinct reason for each case: an unavailable index, a drifted definition (REV-B1-05) or candidate underfill (REV-B1-03).
+   - Adoption runs inside an enforced maintenance boundary (REV-B1-01).
+   - Restore verification identifies databases physically (REV-B1-02).
 7. **Dimension authority.** `SchemaContract.EMBEDDING_DIMENSIONS = 3072` is the only source. Embeddings are validated at the retrieval and persistence boundaries and rejected with a classified error. They are never adjusted.
 
 ## Alternatives considered

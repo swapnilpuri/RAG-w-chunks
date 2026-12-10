@@ -159,7 +159,8 @@ Vectors are never truncated, padded or re-embedded. A rejected chunk rolls the w
 
 **Two-stage retrieval** (`ChunkRetrievalService`, cosine throughout):
 
-1. **ANN candidates.** `ORDER BY (dc.embedding::halfvec(3072)) <=> ?::halfvec(3072) LIMIT ?`, with bound parameters. It runs in a read-only `REQUIRES_NEW` transaction that first sets `hnsw.ef_search` and `plan_cache_mode=force_custom_plan` with `set_config(…, true)`, so the settings are transaction-local and never leak to pooled connections.
+0. **One snapshot.** Each retrieval is one read-only REPEATABLE READ `REQUIRES_NEW` transaction. It starts with `LOCK TABLE … IN ACCESS SHARE MODE`, which pins the index against a non-concurrent drop or replace. The index check, candidates, usable-row count, rerank and any exact fallback then all read the same snapshot, so concurrent ingestion or deletion cannot change a result half-way (REV-B1-04).
+1. **ANN candidates.** `ORDER BY (dc.embedding::halfvec(3072)) <=> ?::halfvec(3072) LIMIT ?`, with bound parameters, after `set_config(…, true)` of `hnsw.ef_search`, `plan_cache_mode=force_custom_plan` and `hnsw.iterative_scan=strict_order` (the pgvector 1.0.0 default, pinned). The settings and the isolation level never leak to pooled connections.
 2. **Exact rerank.** The candidates are re-scored with `embedding <=> ?::vector` on the full-precision column. Rows with an undefined distance (zero vectors) are dropped. The order is `distance, id COLLATE "C"`, which makes it deterministic.
 
 The callers apply the similarity threshold (`similarity = 1 − cosine distance`) and top-K after the rerank. Basic RAG takes top-K and then applies the threshold; Enhanced RAG applies the threshold, then takes top-K and adds adjacent chunks. These are the pre-existing semantics.
@@ -171,7 +172,7 @@ The callers apply the similarity threshold (`similarity = 1 − cosine distance`
 | `rag.retrieval.candidates` | 40 | > 0 and ≥ top-k |
 | `rag.retrieval.ef-search` | 100 | > 0, ≥ candidates, ≤ 1000 |
 | `rag.retrieval.similarity-threshold` | 0.3 | finite, in [-1, 1] |
-| `rag.retrieval.fallback-to-exact` | true | if the ANN index is missing or invalid: exact path with reason `ANN_INDEX_UNAVAILABLE`, or fail when false |
+| `rag.retrieval.fallback-to-exact` | true | exact path in the same snapshot with a reason, or `RetrievalUnavailableException` when false: `ANN_INDEX_UNAVAILABLE` (missing, not valid or not ready), `ANN_INDEX_DEFINITION_MISMATCH` (the definition, owning table or a rival hnsw/ivfflat index differs from V2; never trusted by name and flags), `ANN_CANDIDATE_UNDERFILL` (stage 1 returned fewer ids than the snapshot's usable rows, capped at `candidates`). A corpus smaller than `candidates` is not a fallback (`corpusSmallerThanCandidates`). Database errors always propagate. |
 
 Database errors propagate as errors. They are never reported as "no relevant information".
 

@@ -35,18 +35,43 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The similarity threshold and top-K are applied by the callers after the rerank, on
  * {@code similarity = 1 - cosine distance}.
  *
- * <p>The exact path ({@code rag.retrieval.mode=EXACT}) searches the full-precision column without the
- * index and is the reference for recall. When the ANN index is missing or not valid, retrieval falls
- * back to the exact path with the explicit reason {@link #FALLBACK_ANN_INDEX_UNAVAILABLE}, or fails
- * when {@code rag.retrieval.fallback-to-exact=false}. Database failures are never turned into empty
- * results: they propagate.
+ * <p><b>Consistency (REV-B1-04).</b> One retrieval is one read-only REPEATABLE READ transaction: it first
+ * takes {@code ACCESS SHARE} locks on both tables (so the index cannot be dropped or replaced
+ * non-concurrently while it runs), then every statement (index check, candidates, usable-row count,
+ * rerank, exact fallback) reads the same snapshot. A chunk deleted or inserted by a concurrent ingestion
+ * after the snapshot neither disappears from nor appears in the middle of a result. The transaction-local
+ * settings end with it, and the pooled connection's isolation level is restored by the transaction
+ * manager.
+ *
+ * <p><b>Fallback contract (REV-B1-03, REV-B1-05).</b> Each case is distinguished:
+ * <ul>
+ *   <li>ANN index missing, not valid or not ready: {@link #FALLBACK_ANN_INDEX_UNAVAILABLE};</li>
+ *   <li>an index of that name with another definition, or another vector index on the table:
+ *       {@link #FALLBACK_ANN_INDEX_DEFINITION_MISMATCH} (availability is never inferred from the name and
+ *       validity flags alone);</li>
+ *   <li>stage 1 returned fewer candidates than there are usable rows (rows with a non-zero halfvec
+ *       embedding, up to {@code candidates}), for example because index entries of rows invisible to the
+ *       snapshot crowded out the visible ones: {@link #FALLBACK_ANN_CANDIDATE_UNDERFILL};</li>
+ *   <li>a corpus with fewer usable rows than {@code candidates}: not a fallback; the ANN result is
+ *       complete and {@link RetrievalOutcome#corpusSmallerThanCandidates()} is set;</li>
+ *   <li>invalid query embeddings: a classified
+ *       {@link com.rag.learning.db.contract.EmbeddingValidationException} before any SQL; stored rows
+ *       without an embedding or with a zero vector are not usable and never returned;</li>
+ *   <li>database failures: propagated, never an empty or fallback result.</li>
+ * </ul>
+ * Each fallback searches exactly in the same snapshot, or fails with
+ * {@link RetrievalUnavailableException} when {@code rag.retrieval.fallback-to-exact=false}.
  */
 @Service
 @Slf4j
 public class ChunkRetrievalService {
 
-    /** Fallback reason recorded when the ANN index cannot be used. */
+    /** Fallback reason: the ANN index is missing, not valid or not ready. */
     public static final String FALLBACK_ANN_INDEX_UNAVAILABLE = "ANN_INDEX_UNAVAILABLE";
+    /** Fallback reason: the ANN index (or another vector index on the table) does not match the contract. */
+    public static final String FALLBACK_ANN_INDEX_DEFINITION_MISMATCH = "ANN_INDEX_DEFINITION_MISMATCH";
+    /** Fallback reason: stage 1 returned fewer candidates than the snapshot has usable rows. */
+    public static final String FALLBACK_ANN_CANDIDATE_UNDERFILL = "ANN_CANDIDATE_UNDERFILL";
 
     /** Which path produced a result. */
     public enum SearchPath {
@@ -54,11 +79,42 @@ public class ChunkRetrievalService {
         EXACT
     }
 
+    /** State of the ANN index as seen by one retrieval. */
+    public enum AnnIndexState {
+        USABLE,
+        MISSING_OR_INVALID,
+        DEFINITION_MISMATCH
+    }
+
     /**
      * Ranked candidates (best first, deterministic) with the path that produced them and, for a
-     * fallback, its reason. Threshold and top-K are not yet applied.
+     * fallback, its reason. Threshold and top-K are not yet applied. {@code stageOneCandidates} is the
+     * number of ids the index returned (-1 when stage 1 did not run).
      */
-    public record RetrievalOutcome(List<ChunkResult> rankedCandidates, SearchPath path, String fallbackReason) {
+    public record RetrievalOutcome(List<ChunkResult> rankedCandidates, SearchPath path, String fallbackReason,
+                                   int stageOneCandidates, boolean corpusSmallerThanCandidates) {
+
+        public RetrievalOutcome(List<ChunkResult> rankedCandidates, SearchPath path, String fallbackReason) {
+            this(rankedCandidates, path, fallbackReason, -1, false);
+        }
+    }
+
+    /** Test hooks inside the retrieval transaction (after its snapshot is taken). */
+    interface StageObserver {
+        StageObserver NONE = new StageObserver() { };
+
+        default void beforeCandidateSelection() {
+        }
+
+        default void afterCandidates(List<String> candidateIds) {
+        }
+    }
+
+    /** Stage 2 returned a different number of rows than stage 1 within one snapshot: an internal fault. */
+    public static class RetrievalConsistencyException extends IllegalStateException {
+        public RetrievalConsistencyException(String message) {
+            super(message);
+        }
     }
 
     /** Retrieval cannot run as configured (ANN index unavailable and the exact fallback disabled). */
@@ -80,8 +136,15 @@ public class ChunkRetrievalService {
             dm.total_chunks,
             dm.metadata AS doc_metadata""";
 
+    /**
+     * Transaction-local stage-1 settings. Iterative index scans are pinned to {@code strict_order} (the
+     * pgvector 1.0.0 default the benchmark evidence was produced with), so the scan continues past index
+     * entries the snapshot cannot see instead of depending on the server's default. It still stops at
+     * {@code hnsw.max_scan_tuples}; a short result is then detected as underfill.
+     */
     static final String ANN_SETTINGS_SQL =
-            "SELECT set_config('hnsw.ef_search', ?, true), set_config('plan_cache_mode', 'force_custom_plan', true)";
+            "SELECT set_config('hnsw.ef_search', ?, true), set_config('plan_cache_mode', 'force_custom_plan', true), "
+                    + "set_config('hnsw.iterative_scan', 'strict_order', true)";
 
     static final String ANN_CANDIDATES_SQL = "SELECT dc.id FROM document_chunks dc "
             + "ORDER BY (dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS + ")) <=> ?::halfvec("
@@ -99,8 +162,30 @@ public class ChunkRetrievalService {
             + "WHERE dc.embedding IS NOT NULL) r "
             + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\" LIMIT ?";
 
-    private static final String ANN_INDEX_STATE_SQL = "SELECT coalesce((SELECT i.indisvalid AND i.indisready "
-            + "FROM pg_index i WHERE i.indexrelid = to_regclass('public." + SchemaContract.ANN_INDEX + "')), false)";
+    /** First statement of every retrieval transaction: pins the tables and their indexes (no snapshot yet). */
+    static final String LOCK_SQL = "LOCK TABLE document_master, document_chunks IN ACCESS SHARE MODE";
+
+    /**
+     * The contract index's definition and flags, and the number of OTHER vector indexes (hnsw, ivfflat) on
+     * document_chunks. The index must be on document_chunks with exactly the V2 definition.
+     */
+    static final String ANN_INDEX_STATE_SQL = "SELECT "
+            + "(SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i WHERE i.indexrelid = to_regclass('public."
+            + SchemaContract.ANN_INDEX + "') AND i.indrelid = 'public.document_chunks'::regclass), "
+            + "coalesce((SELECT i.indisvalid AND i.indisready FROM pg_index i WHERE i.indexrelid = to_regclass('public."
+            + SchemaContract.ANN_INDEX + "')), false), "
+            + "(SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_am a ON a.oid = c.relam "
+            + "WHERE i.indrelid = 'public.document_chunks'::regclass AND a.amname IN ('hnsw', 'ivfflat') "
+            + "AND i.indexrelid IS DISTINCT FROM to_regclass('public." + SchemaContract.ANN_INDEX + "')), "
+            + "(SELECT count(*) FROM pg_class c WHERE c.oid = to_regclass('public." + SchemaContract.ANN_INDEX + "'))";
+
+    /**
+     * Rows the cosine HNSW index can return in this snapshot (an embedding whose halfvec has a non-zero
+     * norm; pgvector does not index zero vectors for cosine), counted only up to the candidate limit.
+     */
+    static final String USABLE_ROWS_SQL = "SELECT count(*) FROM (SELECT 1 FROM document_chunks dc "
+            + "WHERE dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
+            + ")) > 0 LIMIT ?) usable";
 
     private static final String FIND_BY_INDEX_SQL = "SELECT " + CHUNK_COLUMNS
             + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
@@ -108,15 +193,21 @@ public class ChunkRetrievalService {
 
     private final JdbcTemplate jdbcTemplate;
     private final RetrievalProperties properties;
-    private final TransactionTemplate readOnlyTransaction;
+    private final TransactionTemplate snapshotTransaction;
+    private volatile StageObserver observer = StageObserver.NONE;
 
     public ChunkRetrievalService(JdbcTemplate jdbcTemplate, RetrievalProperties properties,
                                  PlatformTransactionManager transactionManager) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
-        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
-        this.readOnlyTransaction.setReadOnly(true);
-        this.readOnlyTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.snapshotTransaction = new TransactionTemplate(transactionManager);
+        this.snapshotTransaction.setReadOnly(true);
+        this.snapshotTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        this.snapshotTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    void setStageObserver(StageObserver observer) {
+        this.observer = observer == null ? StageObserver.NONE : observer;
     }
 
     /**
@@ -127,38 +218,78 @@ public class ChunkRetrievalService {
     public RetrievalOutcome retrieve(float[] queryEmbedding) {
         EmbeddingVectors.validate(queryEmbedding);
         String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
-        if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
-            return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
-        }
-        if (!annIndexUsable()) {
-            if (!properties.isFallbackToExact()) {
-                throw new RetrievalUnavailableException("The ANN index " + SchemaContract.ANN_INDEX
-                        + " is missing or not valid and rag.retrieval.fallback-to-exact is false");
+        return snapshotTransaction.execute(status -> {
+            jdbcTemplate.execute(LOCK_SQL);
+            if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
+                return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
             }
-            log.warn("Retrieval fallback to the exact path: reason={} (index {} missing or not valid)",
-                    FALLBACK_ANN_INDEX_UNAVAILABLE, SchemaContract.ANN_INDEX);
-            return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT,
-                    FALLBACK_ANN_INDEX_UNAVAILABLE);
-        }
-        List<String> candidateIds = annCandidates(vectorText);
-        List<ChunkResult> reranked = rerank(vectorText, candidateIds);
-        log.debug("ANN returned {} candidate ids (ef_search={}), {} after exact rerank",
-                candidateIds.size(), properties.getEfSearch(), reranked.size());
-        return new RetrievalOutcome(reranked, SearchPath.ANN_EXACT_RERANK, null);
-    }
-
-    /** Whether the ANN index exists and is valid and ready right now. */
-    public boolean annIndexUsable() {
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(ANN_INDEX_STATE_SQL, Boolean.class));
-    }
-
-    /** Stage 1, inside its own read-only transaction so the settings end with it. */
-    List<String> annCandidates(String vectorText) {
-        return readOnlyTransaction.execute(status -> {
+            AnnIndexState state = annIndexState();
+            if (state != AnnIndexState.USABLE) {
+                return fallback(vectorText, state == AnnIndexState.DEFINITION_MISMATCH
+                        ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1);
+            }
             jdbcTemplate.query(ANN_SETTINGS_SQL, rs -> { }, String.valueOf(properties.getEfSearch()));
-            return jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
+            observer.beforeCandidateSelection();
+            List<String> candidateIds = jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
                     pgObject("halfvec", vectorText), properties.getCandidates());
+            Integer usable = null;
+            if (candidateIds.size() < properties.getCandidates()) {
+                usable = usableRows();
+                if (candidateIds.size() < usable) {
+                    return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size());
+                }
+            }
+            observer.afterCandidates(candidateIds);
+            List<ChunkResult> reranked = rerank(vectorText, candidateIds);
+            if (reranked.size() != candidateIds.size()) {
+                // Legitimate only when stage 1 ran as a scan on a corpus with fewer usable rows than
+                // candidates: rows without a usable embedding then sort last and stage 2 drops them.
+                usable = usable == null ? usableRows() : usable;
+                if (reranked.size() != usable) {
+                    throw new RetrievalConsistencyException("stage 2 re-scored " + reranked.size() + " of "
+                            + candidateIds.size() + " stage-1 candidates (" + usable + " usable rows) within one snapshot");
+                }
+            }
+            boolean smallCorpus = usable != null && usable < properties.getCandidates();
+            log.debug("ANN returned {} candidate ids (ef_search={}, small corpus={}), {} after exact rerank",
+                    candidateIds.size(), properties.getEfSearch(), smallCorpus, reranked.size());
+            return new RetrievalOutcome(reranked, SearchPath.ANN_EXACT_RERANK, null, candidateIds.size(), smallCorpus);
         });
+    }
+
+    private int usableRows() {
+        Integer usable = jdbcTemplate.queryForObject(USABLE_ROWS_SQL, Integer.class, properties.getCandidates());
+        return usable == null ? 0 : usable;
+    }
+
+    private RetrievalOutcome fallback(String vectorText, String reason, int stageOneCandidates) {
+        if (!properties.isFallbackToExact()) {
+            throw new RetrievalUnavailableException("Retrieval cannot use the ANN path (" + reason + ", index "
+                    + SchemaContract.ANN_INDEX + ") and rag.retrieval.fallback-to-exact is false");
+        }
+        log.warn("Retrieval fallback to the exact path: reason={} (index {}, stage-1 candidates {})",
+                reason, SchemaContract.ANN_INDEX, stageOneCandidates);
+        return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, reason,
+                stageOneCandidates, false);
+    }
+
+    /** The ANN index state right now (definition, table, flags and rival vector indexes). */
+    public AnnIndexState annIndexState() {
+        return jdbcTemplate.queryForObject(ANN_INDEX_STATE_SQL, (rs, n) -> {
+            String definition = rs.getString(1);
+            boolean validAndReady = rs.getBoolean(2);
+            long rivals = rs.getLong(3);
+            boolean namePresent = rs.getLong(4) > 0;
+            if (rivals > 0 || (namePresent && !SchemaContract.ANN_INDEX_DEFINITION.equals(definition))) {
+                return AnnIndexState.DEFINITION_MISMATCH;
+            }
+            return namePresent && validAndReady ? AnnIndexState.USABLE : AnnIndexState.MISSING_OR_INVALID;
+        });
+    }
+
+    /** Whether the ANN index exists with the contract definition and is valid and ready right now. */
+    public boolean annIndexUsable() {
+        return annIndexState() == AnnIndexState.USABLE;
     }
 
     /** Stage 2: exact full-precision cosine distances of the candidates, deterministic order. */

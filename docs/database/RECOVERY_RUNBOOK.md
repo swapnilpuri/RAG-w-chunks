@@ -89,13 +89,24 @@ The goal is to take over a database created by the retired `init.sql` without lo
 2. **Back up and restore-test:**
    - Run `pg_dump -Fc` of the database.
    - Run `pg_restore` into a **separate, new** database.
-   - Run `rag-db.sh verify-restore --restored-url … --backup-file … --manifest …`. It compares row counts and logical content checksums of source and restore, and writes a manifest with the backup's SHA-256. A FAILED verification blocks adoption.
+   - Run `rag-db.sh verify-restore --restored-url … --backup-file … --manifest …`. It:
+     - identifies both databases on the server, not by URL text: cluster `system_identifier`, database OID and a live same-cluster probe (a random `application_name` looked up in `pg_stat_activity`). A "restore" URL that reaches the source itself (another port form, parameters, host list or user) is **refused**;
+     - requires a `pg_dump -Fc` archive whose header names the source database;
+     - compares the schema fingerprint (columns, constraints, indexes; owners and ACLs excluded) as well as row counts and logical content checksums;
+     - writes a manifest (format v2) with the OIDs, system identifiers, archive header, schema fingerprints and the backup's SHA-256. A FAILED verification blocks adoption.
 3. **Bootstrap** (administrator). This creates the roles, the marker and ownership; table data is untouched. Then run `rag-db.sh conformance --mode adoption`.
 4. **Adopt:**
    ```bash
    rag-db.sh adopt --backup-manifest FILE --backup-file FILE
    ```
-   It refuses if the database already has history, does not conform to V1, the manifest did not pass or belongs to another database, the backup's SHA-256 differs, or the data changed since the backup. Otherwise it baselines at **V1**, runs V1.1, V1.2 and V2, and re-checks that row counts and content checksums are unchanged. If they changed, it reports `DATA CHANGED` and you restore from the verified backup.
+   **Stop the services first.** Adoption runs inside a maintenance boundary and is refused otherwise:
+   - an operation lock: a concurrent `migrate`, `adopt` or `recover-v2` on the database is refused;
+   - maintenance mode: CONNECT is revoked from `rag_ingest` and `rag_reader` (restored afterwards, whatever the outcome), and adoption is refused while any other session is connected;
+   - `EXCLUSIVE` locks on both tables, in one REPEATABLE READ transaction, from the checks until the baseline is recorded. Reads still work, but every write blocks, including an administrator's.
+
+   Inside that transaction it refuses if the database has history, does not conform to V1, or the manifest is not a PASSED v2 manifest of **this physical database** (name, OID, system identifier). It also refuses if the backup's SHA-256 or archive database differs, or if the schema or data changed since the backup. Otherwise it baselines at **V1** and releases the table locks, because V1.1 and V2 need them. It then repeats the session check, runs V1.1, V1.2 and V2, checks the sessions again and re-compares the checksums. A session that appears after the baseline stops adoption before the migrations (`BOUNDARY VIOLATED`); changed data reports `DATA CHANGED`. Restore from the verified backup in either case.
+
+   *Boundary limit:* a non-superuser tool cannot lock out a superuser. Between the baseline and the end of the migrations, an administrator session is detected and reported, not prevented; administrators must stay off the database.
 5. **Verify:** `rag-db.sh validate`; start the services, which verify the schema themselves.
 
 **Evidence:** `LegacyAdoptionIT` (6 tests):
@@ -105,6 +116,8 @@ The goal is to take over a database created by the retired `init.sql` without lo
 - V0b without secondary indexes: V1.1 creates them;
 - blocked cases: FAILED verification, SHA mismatch, data changed after the backup;
 - a non-equivalent index refused.
+
+`AdoptionBoundaryIT` (4) and `RestoreIdentityIT` (4) cover the boundary (sessions refused; runtime roles cannot connect and writes block during verification; concurrent operations refused; post-baseline intruder stops adoption) and the identity checks (same database through five URL/user forms refused; schema-only difference fails; foreign or non-archive backup refused; tampered manifest refused).
 
 > Running this procedure on the real legacy volume is **not authorised**. AC-M1.1-07 needs a separate owner approval for a read-only assessment of a restored copy under a new name.
 

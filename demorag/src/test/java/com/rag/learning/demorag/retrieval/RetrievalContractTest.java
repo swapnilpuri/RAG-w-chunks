@@ -41,6 +41,23 @@ class RetrievalContractTest {
     }
 
     @Test
+    void oneSnapshotPinnedSettingsAndADefinitionAwareIndexCheck() throws Exception {
+        // REV-B1-04: the first statement locks both tables (before any snapshot is taken).
+        assertThat(sql("LOCK_SQL")).isEqualTo("LOCK TABLE document_master, document_chunks IN ACCESS SHARE MODE");
+        // REV-B1-03: iterative scans pinned (strict order), transaction-local; underfill counts only indexable rows.
+        assertThat(sql("ANN_SETTINGS_SQL")).contains("set_config('hnsw.iterative_scan', 'strict_order', true)");
+        assertThat(sql("USABLE_ROWS_SQL")).contains("embedding IS NOT NULL")
+                .contains("l2_norm(dc.embedding::halfvec(3072)) > 0").contains("LIMIT ?");
+        // REV-B1-05: the definition, the owning table and rival vector indexes, not only name and flags.
+        assertThat(sql("ANN_INDEX_STATE_SQL")).contains("pg_get_indexdef(i.indexrelid)")
+                .contains("i.indrelid = 'public.document_chunks'::regclass").contains("('hnsw', 'ivfflat')")
+                .contains("indisvalid AND i.indisready");
+        assertThat(java.util.Set.of(ChunkRetrievalService.FALLBACK_ANN_INDEX_UNAVAILABLE,
+                ChunkRetrievalService.FALLBACK_ANN_INDEX_DEFINITION_MISMATCH,
+                ChunkRetrievalService.FALLBACK_ANN_CANDIDATE_UNDERFILL)).hasSize(3);
+    }
+
+    @Test
     void similarityIsOneMinusCosineDistance() {
         ChunkResult chunk = new ChunkResult();
         assertThat(chunk.getSimilarity()).isEqualTo(0.0);
