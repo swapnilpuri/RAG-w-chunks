@@ -1,0 +1,40 @@
+Batch 1 review corrections (REV-B1-01..05): local verification on 2026-12-09
+=============================================================================
+Disposable DB lane, all modules, unfiltered (scripts/ci/run-db-integration-tests.sh).
+Runner maven:3.9.12-eclipse-temurin-21 on an internal network; fixtures are the pinned
+pgvector/pgvector:1.0.0-pg17 digest and the ankane/pgvector:v0.5.1 legacy fixture.
+No developer database or legacy volume was used; the lane removes its containers and network.
+
+db-it: internal network rag-it-net-1796876081-21-27042 created (run 1796876081-21-27042)
+db-it: fixtures ready: pg17=192.168.160.2 (17.12 (Debian 17.12-1.pgdg13+1)), legacy=192.168.160.3 (15.4 (Debian 15.4-2.pgdg120+1))
+db-it: runner image maven@sha256:c3c9d3ac4ce8431a3995c0318b8d390f448e693dd4fabc16e9b68d2e1f3d7b46
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.AdoptionBoundaryIT
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.AnnIndexIdentityIT
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.DbItLaneSelfCheckIT
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.FreshDatabaseMigrationIT
+DB-IT-EGRESS-PROBE target=142.250.80.42:443 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=142.250.80.42:80 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=172.217.0.10:443 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=172.217.0.10:80 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=8.8.8.8:443 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=8.8.8.8:80 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=1.1.1.1:443 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=1.1.1.1:80 result=BLOCKED(SocketException)
+DB-IT-EGRESS-PROBE target=fixture-db:192.168.160.2 result=REACHABLE
+DB-IT-EGRESS-PROBE target=dns:generativelanguage.googleapis.com result=BLOCKED(UnknownHostException)
+DB-IT-EGRESS-PROBE target=dns:aiplatform.googleapis.com result=BLOCKED(UnknownHostException)
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.IntegrationNetworkBoundaryIT
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.LegacyAdoptionIT
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.MigrationRecoveryIT
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.RestoreIdentityIT
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.db.it.RuntimeRolePrivilegeIT
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.demorag.it.DemoragDatabaseIT
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.demorag.it.RetrievalBenchmarkIT
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.demorag.it.RetrievalCorrectnessIT
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in com.rag.learning.demorag.service.RetrievalConsistencyIT
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 -- in com.learning.rag.it.IngestionDatabaseIT
+db-it: Maven exit status 0
+db-it: database-migrations ran 36 integration test(s), 0 skipped
+db-it: demorag ran 18 integration test(s), 0 skipped
+db-it: document-streaming-ingestion-service ran 6 integration test(s), 0 skipped
+db-it: removed 2 disposable container(s) and the run network (run 1796876081-21-27042)

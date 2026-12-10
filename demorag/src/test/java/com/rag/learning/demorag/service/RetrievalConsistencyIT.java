@@ -298,6 +298,9 @@ class RetrievalConsistencyIT {
             assertThat(outcome.stageOneCandidates()).isBetween(0, 39);
             assertThat(ids(outcome.rankedCandidates())).isEqualTo(expected); // the snapshot's exact answer
 
+            // The first crowd is committed and would now be visible (genuine neighbours, no underfill):
+            // delete it. Its dead entries and the next crowd are both invisible to the strict call's snapshot.
+            ingest.createStatement().execute("DELETE FROM document_master WHERE id LIKE 'crowd-%'");
             ChunkRetrievalService strict = strictService();
             strict.setStageObserver(crowd);
             assertThatThrownBy(() -> strict.retrieve(q))
