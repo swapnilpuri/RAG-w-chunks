@@ -224,7 +224,9 @@ jobs:
 
       - name: Tests left no workspace artifacts (no .env, input, archive or failure folders)
         run: |
-          found=$(find . -path ./.git -prune -o \( -name .env -o -type d \( -name input -o -name archive -o -name failure \) \) -print)
+          # chat-ui/node_modules is the third-party tree installed by npm ci (git-ignored, not written by tests);
+          # it contains a package directory named "input" (@inquirer/input). Every other path is still checked.
+          found=$(find . \( -path ./.git -o -path ./chat-ui/node_modules \) -prune -o \( -name .env -o -type d \( -name input -o -name archive -o -name failure \) \) -print)
           if [ -n "$found" ]; then echo "unexpected paths:"; echo "$found"; exit 1; fi
           git status --porcelain
           [ -z "$(git status --porcelain -- . ':!build-jdk21.log' ':!db-it.log')" ]
