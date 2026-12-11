@@ -44,7 +44,11 @@ public final class HermeticInetAddressResolverProvider extends InetAddressResolv
                     return builtin.lookupByName(host, lookupPolicy);
                 }
                 DENIED_HOSTS.add(host.toLowerCase(Locale.ROOT));
-                System.err.println(MARKER + " host=" + host);
+                // One write, newline included: println writes the text and the line separator
+                // separately, and the forked-JVM output capture can interleave another thread's
+                // output between them, gluing it to the host name the evidence check reads.
+                System.err.print(MARKER + " host=" + host + System.lineSeparator());
+                System.err.flush();
                 throw new UnknownHostException(MARKER + ": outbound name resolution is denied in hermetic tests: " + host);
             }
 
