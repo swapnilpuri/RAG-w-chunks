@@ -40,6 +40,15 @@ public class ProviderProperties {
     @NotNull
     private Duration openDuration = Duration.ofSeconds(30);
 
+    /**
+     * Maximum provider operations outstanding at once (REV-B2B-05). A slot is held until the operation's
+     * thread has finished, also after its caller timed out; a call without a free slot fails fast with
+     * PROVIDER_UNAVAILABLE.
+     */
+    @Min(1)
+    @Max(1000)
+    private int maxConcurrentCalls = 16;
+
     @AssertTrue(message = "rag.provider timeouts and open-duration must be between 100ms and 10m")
     public boolean isDurationsValid() {
         return within(generationTimeout) && within(queryEmbeddingTimeout) && within(openDuration);

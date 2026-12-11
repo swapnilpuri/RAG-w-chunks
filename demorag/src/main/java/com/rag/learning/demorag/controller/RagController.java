@@ -5,6 +5,7 @@ import com.rag.learning.demorag.api.RagPipelineException;
 import com.rag.learning.demorag.api.RagResponse;
 import com.rag.learning.demorag.api.RagSource;
 import com.rag.learning.demorag.config.CorrelationIdFilter;
+import com.rag.learning.demorag.config.RetrievalProperties;
 import com.rag.learning.demorag.service.ContextBuilder;
 import com.rag.learning.demorag.service.EnhancedRagService;
 import com.rag.learning.demorag.service.RagAnswer;
@@ -19,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -37,16 +40,38 @@ public class RagController {
 
     public static final int MAX_QUERY_LENGTH = 4000;
 
-    /** The ask-enhanced feature flags, unchanged for compatibility (they describe the Enhanced strategy). */
-    static final Map<String, Boolean> ENHANCED_FEATURES = Map.of(
-            "adjacentChunks", true, "contextOptimization", true, "deduplication", true);
-
     private final RagService ragService;
     private final EnhancedRagService enhancedRagService;
+    /** The ask-enhanced feature flags, derived once from the effective configuration (REV-B2B-07). */
+    private final Map<String, Boolean> enhancedFeatures;
 
-    public RagController(RagService ragService, EnhancedRagService enhancedRagService) {
+    public RagController(RagService ragService, EnhancedRagService enhancedRagService,
+                         RetrievalProperties retrievalProperties) {
         this.ragService = ragService;
         this.enhancedRagService = enhancedRagService;
+        this.enhancedFeatures = enhancedFeatures(retrievalProperties);
+    }
+
+    /**
+     * The ask-enhanced {@code features} object (DEF-019, REV-B2B-07). The field names and types are unchanged
+     * for compatibility; the values describe what the Enhanced strategy actually does with the effective
+     * configuration instead of being constants:
+     * <ul>
+     *   <li>{@code adjacentChunks}: neighbouring chunks of each match are fetched, that is
+     *       {@code rag.retrieval.fetch-adjacent-chunks=true} and {@code rag.retrieval.adjacent-chunk-count > 0};</li>
+     *   <li>{@code deduplication}: adjacent chunks that repeat a match or each other are dropped by the context
+     *       builder; this step only acts on adjacent chunks, so it is reported with {@code adjacentChunks};</li>
+     *   <li>{@code contextOptimization}: the context is assembled in deterministic priority order within the
+     *       end-to-end prompt budget; this is always applied.</li>
+     * </ul>
+     */
+    static Map<String, Boolean> enhancedFeatures(RetrievalProperties retrieval) {
+        boolean adjacent = retrieval.isFetchAdjacentChunks() && retrieval.getAdjacentChunkCount() > 0;
+        Map<String, Boolean> features = new LinkedHashMap<>();
+        features.put("adjacentChunks", adjacent);
+        features.put("contextOptimization", true);
+        features.put("deduplication", adjacent);
+        return Collections.unmodifiableMap(features);
     }
 
     @GetMapping("/ask")
@@ -58,7 +83,7 @@ public class RagController {
     @GetMapping("/ask-enhanced")
     public ResponseEntity<RagResponse> askDocumentEnhanced(@RequestParam(value = "query", required = false) String query,
                                                            HttpServletRequest request) {
-        return ask(query, "enhanced", ENHANCED_FEATURES, enhancedRagService::answer, request);
+        return ask(query, "enhanced", enhancedFeatures, enhancedRagService::answer, request);
     }
 
     /** POST {query, enhanced?}; {@code enhanced} may be a JSON boolean or the string "true". */

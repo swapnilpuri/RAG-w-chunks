@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.config;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
@@ -26,4 +27,26 @@ public class PromptProperties {
     @Min(64)
     @Max(200_000)
     private int maxContextTokens = 2000;
+
+    /**
+     * End-to-end prompt budget in estimated tokens (REV-B2B-04): system instructions, the user query, the
+     * evidence (headers, delimiters and text) and the answer allocation together never exceed it. The
+     * evidence gets what is left, at most {@link #maxContextTokens}.
+     */
+    @Min(256)
+    @Max(2_000_000)
+    private int maxPromptTokens = 8192;
+
+    /**
+     * Estimated tokens reserved for the model's answer inside {@link #maxPromptTokens}. It is a budget
+     * reservation only: it is not sent to the provider as an output limit.
+     */
+    @Min(1)
+    @Max(1_000_000)
+    private int answerTokens = 1024;
+
+    @AssertTrue(message = "rag.prompt.answer-tokens must be smaller than rag.prompt.max-prompt-tokens")
+    public boolean isAnswerAllocationWithinPromptBudget() {
+        return answerTokens < maxPromptTokens;
+    }
 }

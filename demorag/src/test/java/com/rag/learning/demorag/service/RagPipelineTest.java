@@ -59,6 +59,9 @@ class RagPipelineTest {
     RetrievalProperties retrievalProperties;
     ProviderProperties providerProperties;
     AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-10T00:00:00Z"));
+    int maxContextTokens = 2000;
+    int maxPromptTokens = 8192;
+    int answerTokens = 1024;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -92,8 +95,10 @@ class RagPipelineTest {
                 return now.get();
             }
         };
-        return new RagPipeline(chat, embedding, retrieval, retrievalProperties, providerProperties, new ContextBuilder(2000),
-                PromptRendererTest.production(), new ProviderGateway(providerProperties, clock));
+        PromptAssembler assembler = new PromptAssembler(new ContextBuilder(maxContextTokens), PromptRendererTest.production(),
+                maxPromptTokens, answerTokens);
+        return new RagPipeline(chat, embedding, retrieval, retrievalProperties, providerProperties, assembler,
+                new ProviderGateway(providerProperties, clock));
     }
 
     static float[] unit(int axis) {
@@ -253,5 +258,48 @@ class RagPipelineTest {
         assertThat(pipeline.run("q", RagPipeline.Strategy.BASIC).status()).as("half-open trial succeeds").isEqualTo(RagStatus.NO_EVIDENCE);
         assertThat(pipeline.run("q", RagPipeline.Strategy.BASIC).status()).as("closed again").isEqualTo(RagStatus.NO_EVIDENCE);
         verify(chat, never()).stream(any(Prompt.class));
+    }
+
+    // ------------------------------------------------------------------ REV-B2B-04: end-to-end prompt budget
+
+    @Test
+    void theFullPromptStaysWithinTheEndToEndBudgetForALongQuery() throws Exception {
+        maxPromptTokens = 1200;
+        answerTokens = 300;
+        evidence(List.of(ContextBuilderTest.chunk("a", 1, "alpha ".repeat(600), 0.1),
+                ContextBuilderTest.chunk("b", 2, "beta ".repeat(600), 0.2)), List.of());
+        String query = "q".repeat(2000); // ~500 estimated tokens
+
+        RagAnswer answer = pipeline().run(query, RagPipeline.Strategy.BASIC);
+
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chat).stream(prompt.capture());
+        String system = prompt.getValue().getInstructions().get(0).getText();
+        String user = prompt.getValue().getInstructions().get(1).getText();
+        assertThat(user).isEqualTo(query);
+        assertThat(ContextBuilder.estimateTokens(system) + ContextBuilder.estimateTokens(user) + answerTokens)
+                .isLessThanOrEqualTo(maxPromptTokens);
+        assertThat(answer.evidence()).isNotEmpty();
+    }
+
+    @Test
+    void aQueryThatLeavesNoRoomForEvidenceIsInvalidAndTheModelIsNotCalled() throws Exception {
+        maxPromptTokens = 1200;
+        answerTokens = 300;
+        evidence(List.of(ContextBuilderTest.chunk("a", 1, "alpha", 0.1)), List.of());
+        RagPipeline pipeline = pipeline();
+        assertThat(code(() -> pipeline.run("q".repeat(3600), RagPipeline.Strategy.BASIC))).isEqualTo(RagErrorCode.INVALID_REQUEST);
+        verifyNoInteractions(chat);
+    }
+
+    @Test
+    void aMaximumLengthFilenameStillFitsTheMinimumContextBudget() throws Exception {
+        maxContextTokens = 64; // 256 characters, the smallest configurable budget
+        ChunkResult longName = ContextBuilderTest.chunk("x", 2147483647, "text", 0.1);
+        longName.setFilename("n".repeat(500));
+        evidence(List.of(longName), List.of());
+        RagPipeline pipeline = pipeline();
+        // The header shows at most 120 filename characters, so this still fits: the evidence is admitted.
+        assertThat(pipeline.run("q", RagPipeline.Strategy.BASIC).status()).isEqualTo(RagStatus.ANSWERED);
     }
 }

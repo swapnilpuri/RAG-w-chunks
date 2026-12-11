@@ -221,7 +221,7 @@ class RagApiContractTest {
     }
 
     @SafeVarargs
-    private static String[] concat(List<String>... lists) {
+    static String[] concat(List<String>... lists) {
         return java.util.Arrays.stream(lists).flatMap(List::stream).toArray(String[]::new);
     }
 

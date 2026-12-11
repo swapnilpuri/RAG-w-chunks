@@ -40,6 +40,11 @@ public class PromptRenderer {
         this.template = normalized;
     }
 
+    /** Characters of the system prompt besides the context: the instructions and delimiters (REV-B2B-04). */
+    public int instructionChars() {
+        return template.length() - PLACEHOLDER.length();
+    }
+
     /** The system prompt text for a context. */
     public String systemText(String context) {
         int at = template.indexOf(PLACEHOLDER);

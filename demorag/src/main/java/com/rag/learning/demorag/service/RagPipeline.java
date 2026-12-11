@@ -31,8 +31,10 @@ import java.util.Objects;
  *   <li>Retrieval of READY evidence in one snapshot: threshold and top-K on the exact cosine similarity,
  *       adjacent chunks (Enhanced) with one statement.</li>
  *   <li>No match: the deterministic abstention, {@link RagStatus#NO_EVIDENCE}, with no model call.</li>
- *   <li>Context from the shared {@link ContextBuilder}, prompt from {@link PromptRenderer}, generation
- *       through the gateway.</li>
+ *   <li>Prompt from {@link PromptAssembler}: end-to-end budget (instructions, query, evidence headers,
+ *       delimiters and text, answer allocation; REV-B2B-04), context from the shared {@link ContextBuilder}
+ *       within the remaining capacity, rendering by {@link PromptRenderer}. Evidence that cannot fit is a
+ *       classified error before any model call. Then generation through the gateway.</li>
  * </ol>
  * Every failure is a {@link RagPipelineException} with one of the HD-06 codes; the model is never asked to
  * phrase an error or an abstention (DEF-013, DEF-014, AC-M1.3-02), and the raw query is never embedded in
@@ -67,20 +69,18 @@ public class RagPipeline {
     private final ChunkRetrievalService retrieval;
     private final RetrievalProperties retrievalProperties;
     private final ProviderProperties providerProperties;
-    private final ContextBuilder contextBuilder;
-    private final PromptRenderer promptRenderer;
+    private final PromptAssembler promptAssembler;
     private final ProviderGateway gateway;
 
     public RagPipeline(ChatModel chatModel, EmbeddingService embeddingService, ChunkRetrievalService retrieval,
                        RetrievalProperties retrievalProperties, ProviderProperties providerProperties,
-                       ContextBuilder contextBuilder, PromptRenderer promptRenderer, ProviderGateway gateway) {
+                       PromptAssembler promptAssembler, ProviderGateway gateway) {
         this.chatModel = chatModel;
         this.embeddingService = embeddingService;
         this.retrieval = retrieval;
         this.retrievalProperties = retrievalProperties;
         this.providerProperties = providerProperties;
-        this.contextBuilder = contextBuilder;
-        this.promptRenderer = promptRenderer;
+        this.promptAssembler = promptAssembler;
         this.gateway = gateway;
     }
 
@@ -99,12 +99,15 @@ public class RagPipeline {
             return new RagAnswer(RagStatus.NO_EVIDENCE, NO_EVIDENCE_RESPONSE, strategy.id(), List.of(),
                     evidence.outcome().path(), evidence.outcome().fallbackReason());
         }
-        ContextBuilder.Context context = contextBuilder.build(evidence.matched(), evidence.adjacent());
-        log.info("Context ({}): {} item(s), ~{} tokens, {} match(es) and {} adjacent omitted by the budget{}",
-                strategy.id(), context.items().size(), context.estimatedTokens(), context.omittedMatches(),
-                context.omittedAdjacent(), context.truncated() ? ", best match truncated" : "");
-        Prompt prompt = promptRenderer.render(context.text(), query);
-        String response = generate(prompt);
+        PromptAssembler.Assembly assembly = promptAssembler.assemble(query, evidence.matched(), evidence.adjacent());
+        ContextBuilder.Context context = assembly.context();
+        PromptAssembler.Budget budget = assembly.budget();
+        log.info("Context ({}): {} item(s), ~{} tokens, {} match(es) and {} adjacent omitted by the budget{}; "
+                        + "prompt ~{} input + {} answer of {} estimated tokens", strategy.id(), context.items().size(),
+                context.estimatedTokens(), context.omittedMatches(), context.omittedAdjacent(),
+                context.truncated() ? ", best match truncated" : "", budget.inputTokens(), budget.answerTokens(),
+                budget.maxPromptTokens());
+        String response = generate(assembly.prompt());
         return new RagAnswer(RagStatus.ANSWERED, response, strategy.id(), context.items(),
                 evidence.outcome().path(), evidence.outcome().fallbackReason());
     }
