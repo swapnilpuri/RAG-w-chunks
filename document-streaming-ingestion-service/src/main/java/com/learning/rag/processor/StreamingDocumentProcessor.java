@@ -65,7 +65,7 @@ public class StreamingDocumentProcessor {
         try {
             return new PdfStreamReader(document);
         } catch (Throwable failure) {
-            // The first page is extracted in the constructor; release the document if that fails (DEF-009).
+            // The first page is extracted in the constructor; release the document if that fails (Batch 2B).
             closeAll(failure, document);
             throw failure;
         }
@@ -146,7 +146,7 @@ public class StreamingDocumentProcessor {
     }
 
     /**
-     * Opens an XLSX reader (Batch 2B, DEF-009). Like {@link #openDocxReader}, the text is extracted before
+     * Opens an XLSX reader (Batch 2B, resource release on failure). Like {@link #openDocxReader}, the text is extracted before
      * the reader takes ownership; if opening the workbook or extracting its text fails (checked or
      * unchecked), the workbook and the file handle are closed before the failure is rethrown.
      */

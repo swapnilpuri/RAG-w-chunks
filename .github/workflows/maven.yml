@@ -128,8 +128,8 @@ jobs:
       - name: Database integration evidence (required suites, zero skipped, egress probes attributed)
         run: >
           python3 scripts/ci/check-test-evidence.py --db-it db-it.log
-          database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
-          demorag=DemoragDatabaseIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT
+          database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IngestionIdentitySchemaIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
+          demorag=DemoragDatabaseIT,EvidenceAssemblyIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT
           document-streaming-ingestion-service=IngestionDatabaseIT
 
       - name: Root compose database smoke test (disposable project, refusals, explicit migration)

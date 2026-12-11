@@ -11,7 +11,7 @@ import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Canonical extracted text (Batch 2B, HD-05 identity input; DEF-010 BOM and empty handling). */
+/** Canonical extracted text (Batch 2B: HD-05/DEF-010 identity input, DEF-009 empty text, DEF-020 BOM). */
 class CanonicalTextTest {
 
     @Test

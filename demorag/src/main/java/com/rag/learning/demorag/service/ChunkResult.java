@@ -21,6 +21,9 @@ public class ChunkResult {
     private Integer totalChunks;
     private String docMetadata;
 
+    /** The document's publication status (V3): READY; retrieval never returns PENDING documents. */
+    private String documentStatus;
+
     /**
      * Cosine distance from the query embedding ({@code <=>} on the full-precision vector(3072) column,
      * after the exact rerank; M1.1-C). Null when the chunk wasn't retrieved via similarity search (e.g.

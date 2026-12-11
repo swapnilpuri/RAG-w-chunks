@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Heap-bounded ingestion of a 50 MB synthetic document (Batch 2B, PERF-002, AC-M1.3-06). A child JVM with
+ * Heap-bounded ingestion of a 50 MB synthetic document (Batch 2B, AC-M1.2-07). A child JVM with
  * a 32 MB heap ingests the file through the real processor, canonicalizer and chunker; embeddings are a
  * fake (no provider) and the store keeps no rows. The negative control shows the limit is meaningful: the
  * same JVM settings cannot even hold the file as one string. The measured figures are written to

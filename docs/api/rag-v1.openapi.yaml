@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: AdvancedRAGStudio demorag API
+  version: "1"
+  description: |
+    Query API of the demorag service (HD-06; Batch 2B: DEF-013, DEF-014, DEF-019, SEC-009).
+    Existing routes and the fields query, response, processingTimeMs, service and features keep their
+    names and types; status, strategyId, correlationId and sources are additive. NO_EVIDENCE is an
+    HTTP 200 abstention (no model call), not an error. Errors are RFC 7807 problem details with a stable
+    errorCode; exception and provider messages are never returned, only logged with the correlation id.
+    No upload endpoint exists; documents are ingested from the ingestion service's input folder only.
+servers:
+  - url: http://localhost:8081
+paths:
+  /api/rag/v1/ask:
+    get:
+      summary: Ask with the Basic strategy (matched chunks only)
+      parameters:
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200": { $ref: "#/components/responses/Answer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+    post:
+      summary: Ask with the Basic strategy, or Enhanced when enhanced is true
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 4000 }
+                enhanced:
+                  description: JSON boolean or the string "true"/"false"; default false.
+                  oneOf: [ { type: boolean }, { type: string } ]
+      responses:
+        "200": { $ref: "#/components/responses/Answer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/ask-enhanced:
+    get:
+      summary: Ask with the Enhanced strategy (matches first, then adjacent chunks within the token budget)
+      parameters:
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200": { $ref: "#/components/responses/Answer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/health:
+    get:
+      summary: Liveness and strategy availability (unchanged)
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: UP }
+                  service: { type: string, example: RAG }
+                  chunkedMode: { type: boolean }
+                  enhancedAvailable: { type: boolean }
+components:
+  parameters:
+    Query:
+      name: query
+      in: query
+      required: true
+      description: The question; required (the former default "What is RAG?" is retired); 1..4000 characters, not blank.
+      schema: { type: string, minLength: 1, maxLength: 4000 }
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Optional client correlation id ([A-Za-z0-9._-]{1,64}); otherwise generated. Echoed in the response header and body.
+      schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+  responses:
+    Answer:
+      description: An answer from evidence (status ANSWERED) or a deterministic abstention (status NO_EVIDENCE)
+      headers:
+        X-Correlation-Id: { schema: { type: string } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/RagResponse" }
+    Problem:
+      description: A classified error (RFC 7807)
+      headers:
+        X-Correlation-Id: { schema: { type: string } }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    RagResponse:
+      type: object
+      required: [query, response, processingTimeMs, service, status, strategyId, correlationId, sources]
+      properties:
+        query: { type: string }
+        response: { type: string, description: The answer, or the fixed abstention text for NO_EVIDENCE }
+        processingTimeMs: { type: integer, format: int64 }
+        service: { type: string, enum: [basic, enhanced] }
+        features:
+          type: object
+          description: GET ask-enhanced only (unchanged flags describing the Enhanced strategy)
+          properties:
+            adjacentChunks: { type: boolean }
+            contextOptimization: { type: boolean }
+            deduplication: { type: boolean }
+        status: { type: string, enum: [ANSWERED, NO_EVIDENCE] }
+        strategyId: { type: string, enum: [basic-v1, enhanced-v1] }
+        correlationId: { type: string }
+        sources:
+          type: array
+          description: The evidence placed in the prompt, in prompt order (empty for NO_EVIDENCE)
+          items: { $ref: "#/components/schemas/RagSource" }
+    RagSource:
+      type: object
+      required: [position, kind, documentId, filename, fileType, chunkIndex]
+      properties:
+        position: { type: integer, description: "1-based position in the prompt context ([n] in the prompt)" }
+        kind: { type: string, enum: [MATCH, ADJACENT] }
+        rank: { type: integer, description: Retrieval rank (MATCH only) }
+        documentId: { type: string }
+        filename: { type: string }
+        fileType: { type: string }
+        chunkIndex: { type: integer }
+        similarity: { type: number, format: double, description: "Cosine similarity, 1 - cosine distance (MATCH only)" }
+    Problem:
+      type: object
+      required: [type, title, status, detail, errorCode, correlationId]
+      properties:
+        type: { type: string, format: uri, example: "urn:rag:error:provider-timeout" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string, description: A fixed, client-safe sentence }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        correlationId: { type: string }
+        error: { type: string, description: Legacy field kept for existing clients }
+        message: { type: string, description: Legacy field kept for existing clients; equals detail }
+    ErrorCode:
+      type: string
+      description: |
+        Stable error codes and their HTTP status:
+        INVALID_REQUEST 400, INVALID_CONFIGURATION 500, EMBEDDING_FAILURE 502, RETRIEVAL_FAILURE 503,
+        DATABASE_UNAVAILABLE 503, PROVIDER_TIMEOUT 504, PROVIDER_UNAVAILABLE 503, INTERNAL_ERROR 500.
+      enum: [INVALID_REQUEST, INVALID_CONFIGURATION, EMBEDDING_FAILURE, RETRIEVAL_FAILURE, DATABASE_UNAVAILABLE,
+             PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR]

@@ -62,16 +62,16 @@ public class RetrievalProperties {
      */
     private boolean fallbackToExact = true;
 
+    /** Enhanced strategy: add the neighbouring chunks of each match (after all matches; DEF-015). */
     private boolean fetchAdjacentChunks = true;
 
+    /** Neighbours on each side of a match (Enhanced strategy); bounded so adjacency stays one small query. */
     @Min(0)
+    @Max(5)
     private int adjacentChunkCount = 1;
 
-    /** Reserved (pre-existing setting, not used by the retrieval path). */
-    private boolean enableReranking = false;
-
-    @Min(1)
-    private int maxContextLength = 8000;
+    // Batch 2B (DEF-021): the inert enable-reranking key and the character-based max-context-length (now
+    // rag.prompt.max-context-tokens, used by both strategies) were removed; unknown keys fail startup.
 
     @AssertTrue(message = "rag.retrieval.candidates must be greater than or equal to rag.retrieval.top-k")
     public boolean isCandidatesAtLeastTopK() {

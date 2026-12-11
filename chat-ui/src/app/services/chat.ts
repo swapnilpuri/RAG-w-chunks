@@ -11,7 +11,8 @@ export interface Message {
 
 /**
  * Response shape returned by demorag's /api/rag/v1/ask (and ask-enhanced)
- * endpoints. See the root README's "API Reference" section.
+ * endpoints. See docs/api/rag-v1.openapi.yaml. status, strategyId,
+ * correlationId and sources are additive (Batch 2B, HD-06).
  */
 export interface RagAskResponse {
   query: string;
@@ -23,6 +24,19 @@ export interface RagAskResponse {
     contextOptimization: boolean;
     deduplication: boolean;
   };
+  /** ANSWERED, or NO_EVIDENCE: a deterministic abstention, not an error. */
+  status?: 'ANSWERED' | 'NO_EVIDENCE';
+  strategyId?: string;
+  correlationId?: string;
+  sources?: unknown[];
+}
+
+/** RFC 7807 problem detail returned for errors (HD-06). */
+export interface RagProblem {
+  errorCode?: string;
+  detail?: string;
+  message?: string;
+  correlationId?: string;
 }
 
 @Injectable({

@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * XLSX handle release (Batch 2B, DEF-009, AC-M1.2-04): the file handle and the workbook are released when
+ * XLSX handle release (Batch 2B package requirement; extraction robustness behind AC-M1.2-03): the file handle and the workbook are released when
  * opening the workbook fails, when text extraction fails (formerly inside the reader's constructor, which
  * leaked both), and when the reader is closed, also more than once.
  */
