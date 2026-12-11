@@ -40,10 +40,10 @@ public class EmbeddingService {
      * Generate embeddings using Gemini API
      */
     public float[] generateEmbedding(String text) throws IOException {
-        log.debug("Generating embedding for text of length {}", text.length());
         if (text == null || text.trim().isEmpty()) {
             throw new IllegalArgumentException("Text cannot be empty");
         }
+        log.debug("Generating embedding for text of length {}", text.length());
         
         // Truncate text if too long
         String truncatedText = truncateText(text, config.getMaxInputLength());

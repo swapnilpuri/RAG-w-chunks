@@ -1,0 +1,299 @@
+package com.learning.rag.ingestion;
+
+import com.learning.rag.processor.StreamingDocumentProcessor;
+import com.learning.rag.service.CanonicalText;
+import com.learning.rag.service.StreamingChunkingService;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Unit tests of {@link IngestionPipeline} (Batch 2B: HD-05 identity, DEF-008 staging and cleanup, DEF-010
+ * no extractable text, DEF-012 failure classes) with an in-memory store and a fake embedder. Database
+ * behaviour of the same rules is covered by IngestionDatabaseIT.
+ */
+class IngestionPipelineTest {
+
+    static final int DIM = 3072;
+
+    @TempDir
+    Path dir;
+
+    final InMemoryIngestionStore store = new InMemoryIngestionStore();
+    final AtomicInteger embedCalls = new AtomicInteger();
+    TextEmbedder embedder = text -> {
+        embedCalls.incrementAndGet();
+        return unit(text);
+    };
+
+    static float[] unit(String text) {
+        float[] v = new float[DIM];
+        v[Math.floorMod(text.hashCode(), DIM)] = 1f;
+        return v;
+    }
+
+    IngestionPipeline pipeline() {
+        return new IngestionPipeline(store, new StreamingDocumentProcessor(), new StreamingChunkingService(),
+                t -> embedder.embed(t), new JsonMapper(), 3);
+    }
+
+    Path write(String name, String text) throws IOException {
+        return Files.writeString(dir.resolve(name), text, StandardCharsets.UTF_8);
+    }
+
+    static String text(int paragraphs, String tag) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < paragraphs; i++) {
+            sb.append("Paragraph ").append(i).append(" of ").append(tag)
+                    .append(": synthetic text about streaming ingestion and exact overlap.\n\n");
+        }
+        return sb.toString();
+    }
+
+    IngestionFailedException failure(Path file, String type) {
+        try {
+            pipeline().ingest(file.toFile(), file.getFileName().toString(), type, "corr");
+        } catch (IngestionFailedException e) {
+            return e;
+        }
+        throw new AssertionError("expected an ingestion failure");
+    }
+
+    @Test
+    void ingestsPublishesAndRecordsTheCanonicalContentHash() throws Exception {
+        String content = "\uFEFF" + text(40, "alpha").replace("\n", "\r\n");
+        Path file = write("alpha.md", content);
+
+        IngestionResult result = pipeline().ingest(file.toFile(), "alpha.md", "md", "corr-1");
+
+        assertThat(result.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        String canonical = CanonicalText.of(content);
+        assertThat(canonical).doesNotContain("\uFEFF", "\r");
+        assertThat(result.contentHash()).isEqualTo(HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8))));
+        InMemoryIngestionStore.Doc doc = store.documents.get(result.documentId());
+        assertThat(doc.status()).isEqualTo("READY");
+        assertThat(doc.totalChunks()).isEqualTo(result.chunkCount()).isEqualTo(store.chunks.get(doc.id()).size());
+        assertThat(embedCalls.get()).isEqualTo(result.chunkCount());
+        // Chunk texts reconstruct the canonical text exactly.
+        StringBuilder rebuilt = new StringBuilder();
+        String previous = null;
+        for (IngestionStore.ChunkRow row : store.chunks.get(doc.id())) {
+            if (previous == null) {
+                rebuilt.append(row.content());
+            } else {
+                int overlap = new StreamingChunkingService().chunkOverlap();
+                assertThat(row.content()).startsWith(previous.substring(previous.length() - overlap));
+                rebuilt.append(row.content().substring(overlap));
+            }
+            previous = row.content();
+        }
+        assertThat(rebuilt.toString()).isEqualTo(canonical);
+        assertThat(store.jobs.get(result.jobId()).status()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void identicalContentUnderAnyFilenameIsSkippedWithZeroProviderCalls() throws Exception {
+        String content = text(30, "beta");
+        IngestionResult first = pipeline().ingest(write("beta.md", content).toFile(), "beta.md", "md", "c1");
+        int callsAfterFirst = embedCalls.get();
+
+        // Same canonical content: different name, different line endings, BOM, surrounding whitespace.
+        Path renamed = write("beta-copy.txt", "\uFEFF\n\n  " + content.replace("\n", "\r\n") + "\n  \n");
+        IngestionResult second = pipeline().ingest(renamed.toFile(), "beta-copy.txt", "txt", "c2");
+
+        assertThat(second.status()).isEqualTo(IngestionResult.Status.SKIPPED_DUPLICATE);
+        assertThat(second.documentId()).isEqualTo(first.documentId());
+        assertThat(second.contentHash()).isEqualTo(first.contentHash());
+        assertThat(embedCalls.get()).as("provider calls for the duplicate").isEqualTo(callsAfterFirst);
+        assertThat(store.documents).hasSize(1);
+        assertThat(store.jobs.get(second.jobId()).status()).isEqualTo("SKIPPED_DUPLICATE");
+    }
+
+    @Test
+    void changedContentUnderAReusedFilenameIsASeparateDocument() throws Exception {
+        IngestionResult v1 = pipeline().ingest(write("policy.md", text(20, "v1")).toFile(), "policy.md", "md", "c1");
+        IngestionResult v2 = pipeline().ingest(write("policy.md", text(20, "v2")).toFile(), "policy.md", "md", "c2");
+
+        assertThat(v2.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        assertThat(v2.documentId()).isNotEqualTo(v1.documentId());
+        assertThat(v2.contentHash()).isNotEqualTo(v1.contentHash());
+        assertThat(store.documents.values()).extracting(InMemoryIngestionStore.Doc::filename)
+                .containsExactly("policy.md", "policy.md");
+    }
+
+    @Test
+    void emptyAndWhitespaceOnlyFilesHaveNoExtractableTextAndCreateNoDocument() throws Exception {
+        for (String content : List.of("", "   \n\t\r\n  ", "\uFEFF", "\uFEFF \u0000 \n")) {
+            IngestionFailedException e = failure(write("blank.txt", content), "txt");
+            assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.NO_EXTRACTABLE_TEXT);
+            assertThat(e.retryable()).isFalse();
+            assertThat(store.jobs.get(e.jobId()).status()).isEqualTo("FAILED");
+        }
+        assertThat(store.documents).isEmpty();
+        assertThat(embedCalls.get()).isZero();
+    }
+
+    @Test
+    void imageOnlyPdfAndEmptyDocxAndXlsxHaveNoExtractableText() throws Exception {
+        Path pdf = dir.resolve("scan.pdf");
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            BufferedImage image = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
+            image.setRGB(5, 5, 0xFFFFFF);
+            PDImageXObject xobject = LosslessFactory.createFromImage(doc, image);
+            try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+                content.drawImage(xobject, 50, 50);
+            }
+            doc.save(pdf.toFile());
+        }
+        Path docx = com.learning.rag.support.OoxmlFixtures.docx(dir.resolve("empty.docx"), null);
+        assertThat(failure(pdf, "pdf").failureClass()).isEqualTo(IngestionFailureClass.NO_EXTRACTABLE_TEXT);
+        assertThat(failure(docx, "docx").failureClass()).isEqualTo(IngestionFailureClass.NO_EXTRACTABLE_TEXT);
+        assertThat(store.documents).isEmpty();
+        assertThat(embedCalls.get()).isZero();
+
+        // An XLSX always yields its sheet headers, so an empty workbook is ingested as that text (not image-only).
+        Path xlsx = com.learning.rag.support.OoxmlFixtures.xlsx(dir.resolve("empty.xlsx"), "Only", null);
+        assertThat(pipeline().ingest(xlsx.toFile(), "empty.xlsx", "xlsx", "c").status())
+                .isEqualTo(IngestionResult.Status.SUCCEEDED);
+    }
+
+    @Test
+    void unsupportedAndCorruptFilesAreClassified() throws Exception {
+        assertThat(failure(write("data.csv", "a,b"), "csv").failureClass()).isEqualTo(IngestionFailureClass.UNSUPPORTED_FILE_TYPE);
+        assertThat(failure(write("broken.docx", "not a zip"), "docx").failureClass()).isEqualTo(IngestionFailureClass.EXTRACTION_FAILED);
+        assertThat(failure(write("broken.xlsx", "not a zip"), "xlsx").failureClass()).isEqualTo(IngestionFailureClass.EXTRACTION_FAILED);
+        assertThat(failure(write("broken.pdf", "not a pdf"), "pdf").failureClass()).isEqualTo(IngestionFailureClass.EXTRACTION_FAILED);
+        assertThat(store.documents).isEmpty();
+    }
+
+    @Test
+    void anEmbeddingFailureDiscardsTheStagedDocumentAndIsRetryable() throws Exception {
+        Path file = write("gamma.md", text(60, "gamma"));
+        embedder = text -> {
+            if (embedCalls.incrementAndGet() == 5) {
+                throw new IOException("synthetic provider outage");
+            }
+            return unit(text);
+        };
+        IngestionFailedException e = failure(file, "md");
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.EMBEDDING_FAILURE);
+        assertThat(e.retryable()).isTrue();
+        assertThat(store.documents).as("staged document and its written batch are removed").isEmpty();
+        assertThat(store.chunks).isEmpty();
+        assertThat(store.jobs.get(e.jobId()).message()).doesNotContain("synthetic provider outage");
+
+        // The retry is idempotent: one READY document, attempt 2.
+        embedder = text -> {
+            embedCalls.incrementAndGet();
+            return unit(text);
+        };
+        IngestionResult retry = pipeline().ingest(file.toFile(), "gamma.md", "md", "c2");
+        assertThat(retry.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        assertThat(store.documents).hasSize(1);
+        assertThat(store.jobs.get(retry.jobId()).attempt()).isEqualTo(2);
+        IngestionResult again = pipeline().ingest(file.toFile(), "gamma.md", "md", "c3");
+        assertThat(again.status()).isEqualTo(IngestionResult.Status.SKIPPED_DUPLICATE);
+    }
+
+    @Test
+    void invalidVectorsAreRejectedBeforePersistenceAndNeverRescaled() throws Exception {
+        for (float[] bad : List.of(new float[768], scaled(2f), nan())) {
+            embedder = text -> bad;
+            IngestionFailedException e = failure(write("delta.md", text(10, "delta")), "md");
+            assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.EMBEDDING_INVALID);
+            assertThat(e.retryable()).isFalse();
+        }
+        assertThat(store.documents).isEmpty();
+    }
+
+    @Test
+    void aDatabaseFailureWhileWritingIsClassifiedAndCleanedUp() throws Exception {
+        store.beforeInsert = id -> {
+            throw new org.springframework.dao.DataAccessResourceFailureException("synthetic connection loss");
+        };
+        IngestionFailedException e = failure(write("eps.md", text(10, "eps")), "md");
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.DATABASE_FAILURE);
+        assertThat(e.retryable()).isTrue();
+        assertThat(store.documents).isEmpty();
+    }
+
+    @Test
+    void identicalContentStagedByAnotherJobIsARetryableDuplicateInProgress() throws Exception {
+        String content = text(5, "zeta");
+        String hash = CanonicalText.digest(new java.io.StringReader(content)).sha256();
+        store.createPendingDocument("other.md", "md", hash, "{}");
+        IngestionFailedException e = failure(write("zeta.md", content), "md");
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.DUPLICATE_IN_PROGRESS);
+        assertThat(e.retryable()).isTrue();
+        assertThat(embedCalls.get()).isZero();
+        assertThat(store.documents).hasSize(1).allSatisfy((id, d) -> assertThat(d.filename()).isEqualTo("other.md"));
+    }
+
+    @Test
+    void recoveryRemovesStagedDocumentsAndInterruptsRunningJobs() {
+        store.startJob("c", "x.md", "md");
+        store.createPendingDocument("x.md", "md", "a".repeat(64), "{}");
+        assertThat(store.recoverInterrupted()).containsExactly(1, 1);
+        assertThat(store.documents).isEmpty();
+        assertThat(store.jobs.values()).allSatisfy(j ->
+                assertThat(j.failureClass()).isEqualTo(IngestionFailureClass.INTERRUPTED));
+        assertThat(IngestionFailureClass.INTERRUPTED.retryable()).isTrue();
+    }
+
+    @Test
+    void anUnrecordableJobIsADatabaseFailureWithoutJobId() {
+        IngestionStore down = new InMemoryIngestionStore() {
+            @Override
+            public synchronized String startJob(String correlationId, String filename, String fileType) {
+                throw new org.springframework.dao.DataAccessResourceFailureException("down");
+            }
+        };
+        IngestionPipeline p = new IngestionPipeline(down, new StreamingDocumentProcessor(), new StreamingChunkingService(),
+                embedder, new JsonMapper(), 3);
+        assertThatThrownBy(() -> p.ingest(dir.resolve("x.md").toFile(), "x.md", "md", "c"))
+                .isInstanceOfSatisfying(IngestionFailedException.class, e -> {
+                    assertThat(e.jobId()).isNull();
+                    assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.DATABASE_FAILURE);
+                });
+    }
+
+    @Test
+    void batchSizeMustBePositive() {
+        assertThatThrownBy(() -> new IngestionPipeline(store, new StreamingDocumentProcessor(),
+                new StreamingChunkingService(), embedder, new JsonMapper(), 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static float[] scaled(float factor) {
+        float[] v = new float[DIM];
+        v[0] = factor;
+        return v;
+    }
+
+    private static float[] nan() {
+        float[] v = new float[DIM];
+        v[0] = Float.NaN;
+        return v;
+    }
+}

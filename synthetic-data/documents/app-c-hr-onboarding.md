@@ -1,4 +1,4 @@
-﻿# AppC HR Onboarding
+# AppC HR Onboarding
 
 ## Overview
 

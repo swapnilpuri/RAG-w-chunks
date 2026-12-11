@@ -25,7 +25,8 @@ public class Document {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private String id;
     
-     @Column(nullable = false, length = 500, unique = true)
+    // HD-05 (Batch 2B): the filename is not an identity; V3 dropped its uniqueness. Identity is content_hash.
+    @Column(nullable = false, length = 500)
     private String filename;
     
     @Column(name = "file_type", nullable = false, length = 10)
@@ -38,6 +39,14 @@ public class Document {
     @JdbcTypeCode(SqlTypes.JSON)
     private String metadata;
     
+    /** SHA-256 of the canonical extracted text (V3); null for documents ingested before V3 (never backfilled). */
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
+
+    /** PENDING while staged, READY once published (V3). Readers only see READY documents. */
+    @Column(nullable = false, length = 20)
+    private String status = "READY";
+
     @Column(name = "ingested_at")
     private LocalDateTime ingestedAt;
     

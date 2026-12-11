@@ -1,4 +1,4 @@
-﻿# Synthetic Data for RAG Evaluation
+# Synthetic Data for RAG Evaluation
 
 This folder contains a small synthetic corpus and evaluation set for testing the RAG pipeline without using private or customer data.
 

@@ -1,4 +1,4 @@
-﻿# Synthetic Question Generation Notes
+# Synthetic Question Generation Notes
 
 Use this prompt pattern when creating evaluation questions:
 

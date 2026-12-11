@@ -1,4 +1,4 @@
-﻿# AppA Payment Gateway
+# AppA Payment Gateway
 
 ## Overview
 
