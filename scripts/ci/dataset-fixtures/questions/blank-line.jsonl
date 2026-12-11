@@ -1,0 +1,2 @@
+{"id":"app-a-901","question":"What payment methods does AppA Payment Gateway support?","expected_sources":["app-a-payment-gateway.md"],"expected_answer_contains":["credit cards"],"should_answer":true,"difficulty":"easy","category":"single-document"}
+

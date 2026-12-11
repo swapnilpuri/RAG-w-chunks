@@ -121,7 +121,64 @@ The goal is to take over a database created by the retired `init.sql` without lo
 
 > Running this procedure on the real legacy volume is **not authorised**. AC-M1.1-07 needs a separate owner approval for a read-only assessment of a restored copy under a new name.
 
-## 6. What is never done
+## 6. V3 (ingestion identity and job records)
+
+V3 is additive and runs in one transaction. If it fails, nothing is applied: follow §0 and §1.
+
+**What V3 adds** ([ADR-0002](../architecture/decisions/ADR-0002-content-identity-and-staged-ingestion.md)):
+- on `document_master`: `content_hash`, which stays `NULL` for existing rows, and `status`, which is `READY` for existing rows;
+- the unique partial index `document_master_content_hash_key`;
+- the table `ingestion_job`.
+
+It drops UNIQUE(filename). It does not change any existing document, chunk or vector, and there is no hash backfill.
+
+**Manual rollback** (`database-migrations/src/main/resources/db/rag-manual/rollback-v3.sql`). Use it only if V3 itself must be removed.
+1. **Preconditions:**
+   - both services are stopped;
+   - a verified backup exists;
+   - `rag-db.sh info` shows V3 applied;
+   - `ingestion_job` has been exported, if the audit trail is needed.
+2. **Run:** `psql` as `rag_migrator`, with `SET ROLE rag_schema_owner`, then the script. It runs in one transaction.
+3. **Refusals (nothing is changed):**
+   - a document is not `READY`: start the ingestion service once so that recovery runs (§7), or let the running ingestion finish;
+   - a filename occurs more than once: UNIQUE(filename) cannot be restored without deleting documents, which the script never does. Escalate.
+4. **Effect:**
+   - Kept: documents and chunks.
+   - Lost: job rows, hashes and status.
+   - Restored: UNIQUE(filename).
+   - Removed: the V3 history row.
+
+   Full conformance then reports the missing V3 objects (`HISTORY_VERSION_MISSING`, `TABLE_MISSING`), so this version of the services does not start. Running `rag-db.sh migrate` applies V3 again, and the database conforms.
+
+**Evidence:**
+- `IngestionIdentitySchemaIT.theManualRollbackRestoresTheV2SchemaAndKeepsDocumentsAndChunks`;
+- `…theManualRollbackRefusesDuplicateFilenamesOrPendingDocumentsAndChangesNothing`;
+- `…v3PreservesExistingRowsIdentitiesAndVectorsAndAddsNoHashes`.
+
+## 7. Interrupted or failed ingestion
+
+- **Symptoms:** `PENDING` documents, or `RUNNING` jobs, after a crash. Neither is ever visible to retrieval.
+- **Recovery:** start the ingestion service with `rag.ingestion.recover-on-startup=true` (the default). Startup recovery:
+  - deletes `PENDING` documents, with their chunks cascading;
+  - marks `RUNNING` jobs `FAILED` with class `INTERRUPTED` and `retryable = true`.
+- **Single instance, enforced (REV-B2B-03, REV-B2B-03-R1).** The service takes the PostgreSQL session advisory lock
+  `pg_try_advisory_lock(1380009801, 1)` (keys `RAGI`, 1) on a dedicated connection (the ownership session) at startup, before recovery. Every ingestion write runs on that session, so no write of an instance can commit after it lost the lock.
+  - A second instance against the same database **fails to start** (`IngestionOwnershipException`, "another ingestion instance owns this database") and runs no recovery.
+  - Who holds it: `SELECT pid, application_name, backend_start FROM pg_locks JOIN pg_stat_activity USING (pid) WHERE locktype = 'advisory' AND classid = 1380009801 AND objid = 1;` (application name `rag-ingestion-instance-lock`).
+  - The lock is released when the instance stops (after its in-flight write transaction) or its session ends (crash, connection loss, `pg_terminate_backend`, or a write transaction idle longer than `rag.ingestion.instance-lock.transaction-timeout`, default 60s). PostgreSQL aborts the session's open transaction before it releases the lock. A heartbeat (`rag.ingestion.instance-lock.heartbeat-interval`, default 5s) detects a lost session: the instance then stops its file route and refuses all ingestion writes and provider calls (`OWNERSHIP_LOST`, retryable) until it is restarted. Restart it; its startup recovery cleans up.
+  - To move ownership deliberately, stop the owner (or terminate its ownership session as above) and start the new instance; it acquires the lock and recovers.
+  - Ownership cannot be disabled: `rag.ingestion.instance-lock.enabled` (any value, also as `RAG_INGESTION_INSTANCE_LOCK_ENABLED`) fails startup as an unknown key. `rag.ingestion.recover-on-startup=false` skips recovery only; the lock is still required. If the database is unreachable, the service does not start.
+- **Retrying.** Put the file back into the input folder. The retry is a new job with the next attempt number, and is idempotent. Find the failure first:
+  - the file in `failure/` (a unique `name-N.ext` if the name was taken);
+  - the `ingestion_job` row with its failure class.
+- **Evidence:**
+  - `IngestionDatabaseIT.recoveryRemovesInterruptedStagingAndMarksRunningJobsInterrupted`;
+  - `…aFailedRunLeavesNoRowsIsClassifiedRetryableAndItsRetryIsIdempotent`;
+  - `…theRunningServiceOwnsTheSingleInstanceLockAndASecondInstanceFailsClosed`;
+  - `IngestionOwnershipIT` (ownership, rejection, release, lost lock session and safe recovery, atomic publication, and the deterministic ownership-loss races of REV-B2B-03-R1);
+  - `IngestionOwnershipEnforcementTest`, `HermeticIngestionOwnershipTest` (no configuration bypass, fail-closed entry points).
+
+## 8. What is never done
 
 - No blind `repair`: only `recover-v2`, with its preconditions.
 - No `clean`, `down -v` or `prune`.

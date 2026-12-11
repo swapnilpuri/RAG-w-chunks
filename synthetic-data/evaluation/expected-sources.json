@@ -1,4 +1,4 @@
-﻿{
+{
   "app-a-payment-gateway.md": {
     "domain": "payments",
     "expected_topics": ["payment methods", "Kafka", "idempotency", "bank callbacks", "availability"]

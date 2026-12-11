@@ -1,4 +1,4 @@
-﻿# Synthetic Incident Reports
+# Synthetic Incident Reports
 
 ## Incident IR-2026-014: Payment Callback Delay
 

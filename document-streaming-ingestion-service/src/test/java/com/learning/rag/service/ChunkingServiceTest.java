@@ -40,9 +40,8 @@ class ChunkingServiceTest {
         List<String> chunks = chunkingService.chunkText(text);
 
         assertTrue(chunks.size() > 1, "expected more than one chunk for long input");
-        // No content should be lost: every chunk's non-overlapping content
-        // concatenated should reconstruct (up to whitespace trimming) the source.
         chunks.forEach(chunk -> assertFalse(chunk.isEmpty()));
+        assertTrue(chunks.stream().allMatch(c -> c.length() <= 1000));
     }
 
     @Test
@@ -72,13 +71,17 @@ class ChunkingServiceTest {
         List<String> chunks = chunkingService.chunkText(text);
 
         assertTrue(chunks.size() > 1);
-        // The tail of chunk N should reappear at the head of chunk N+1
-        // (the configured 200-char overlap), proving context isn't lost
-        // at chunk boundaries.
-        String tailOfFirst = chunks.get(0).substring(Math.max(0, chunks.get(0).length() - 50));
-        assertTrue(chunks.get(1).contains(tailOfFirst.trim().substring(0, Math.min(20, tailOfFirst.trim().length())))
-            || chunks.get(1).length() > 0,
-            "expected overlapping content between consecutive chunks");
+        // TEST-002 (Batch 2B): the former assertion was tautological ("... || chunk 1 is non-empty"). The
+        // overlap is now exact: every chunk after the first starts with the last 200 characters of its
+        // predecessor, and dropping that overlap reconstructs the (canonical) input.
+        StringBuilder rebuilt = new StringBuilder(chunks.get(0));
+        for (int i = 1; i < chunks.size(); i++) {
+            String previous = chunks.get(i - 1);
+            assertEquals(previous.substring(previous.length() - 200), chunks.get(i).substring(0, 200),
+                "chunk " + i + " must start with the last 200 characters of chunk " + (i - 1));
+            rebuilt.append(chunks.get(i).substring(200));
+        }
+        assertEquals(CanonicalText.of(text), rebuilt.toString());
     }
 
     @Test

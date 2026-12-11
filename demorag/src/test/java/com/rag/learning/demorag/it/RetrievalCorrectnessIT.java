@@ -16,6 +16,8 @@ import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.db.it.DisposablePostgres;
 import com.rag.learning.db.it.DisposablePostgres.Server;
 import com.rag.learning.db.it.SyntheticCorpus;
+import com.rag.learning.demorag.api.RagErrorCode;
+import com.rag.learning.demorag.api.RagPipelineException;
 import com.rag.learning.demorag.config.RetrievalProperties;
 import com.rag.learning.demorag.service.ChunkResult;
 import com.rag.learning.demorag.service.ChunkRetrievalService;
@@ -50,6 +52,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -59,6 +62,12 @@ import static org.mockito.Mockito.when;
  *
  * <p>The connection pool has a single connection, so the setting-isolation checks observe the very
  * connection retrieval used.
+ *
+ * <p>Batch 2B (HD-06, DEF-013, DEF-014, DEF-017): the RAG flows validate the query embedding's unit norm,
+ * so their mocked query vectors are normalized (cosine ranking is unchanged); an invalid query embedding
+ * and a database failure are classified errors with no model call. The former assertions that the model
+ * was asked to phrase "I encountered an error" / "Error processing query" are superseded (recorded in
+ * docs/milestones/M1.2/SUPERSEDED_TEST_ASSERTIONS.md).
  */
 @HermeticSpringBootTest
 class RetrievalCorrectnessIT {
@@ -238,6 +247,20 @@ class RetrievalCorrectnessIT {
 
     // ------------------------------------------------------------------ RAG flows
 
+    /** A synthetic vector scaled to unit L2 norm, as the provider returns query embeddings. */
+    private static float[] unit(float[] v) {
+        double sum = 0;
+        for (float x : v) {
+            sum += (double) x * x;
+        }
+        float norm = (float) Math.sqrt(sum);
+        float[] out = new float[v.length];
+        for (int i = 0; i < v.length; i++) {
+            out[i] = v[i] / norm;
+        }
+        return out;
+    }
+
     private List<String> promptsFor(Runnable call) {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(new ChatResponse(List.of(new Generation(new AssistantMessage("synthetic answer"))))));
@@ -250,7 +273,7 @@ class RetrievalCorrectnessIT {
     @Test
     void basicAndEnhancedRagApplyTheThresholdAfterTheRerankAndEnhancedAddsAdjacentChunks() throws Exception {
         int n = 42; // document 4, chunk 2
-        float[] query = SyntheticCorpus.vector(SEED, n, DIM);
+        float[] query = unit(SyntheticCorpus.vector(SEED, n, DIM));
         when(embeddingService.generateEmbedding(anyString())).thenReturn(query);
 
         String basic = promptsFor(() -> assertThat(ragService.generateResponse("q")).isEqualTo("synthetic answer")).get(0);
@@ -266,11 +289,14 @@ class RetrievalCorrectnessIT {
     }
 
     @Test
-    void anInvalidQueryEmbeddingIsAClassifiedErrorNotAnEmptyAnswer() throws Exception {
-        when(embeddingService.generateEmbedding(anyString())).thenReturn(new float[768]);
-        List<String> prompts = promptsFor(() -> ragService.generateResponse("q"));
-        assertThat(prompts.get(prompts.size() - 1)).contains("I encountered an error").contains("EMBEDDING_DIMENSION_MISMATCH")
-                .doesNotContain("couldn't find any relevant information");
+    void anInvalidQueryEmbeddingIsAClassifiedErrorNotAnEmptyAnswerAndCallsNoModel() throws Exception {
+        for (float[] invalid : List.of(new float[768], SyntheticCorpus.vector(SEED, 3, DIM))) { // wrong dimension, not unit norm
+            when(embeddingService.generateEmbedding(anyString())).thenReturn(invalid);
+            assertThatThrownBy(() -> ragService.generateResponse("q"))
+                    .isInstanceOfSatisfying(RagPipelineException.class,
+                            e -> assertThat(e.code()).isEqualTo(RagErrorCode.EMBEDDING_FAILURE));
+        }
+        verifyNoInteractions(chatModel);
     }
 
     // ------------------------------------------------------------------ fallback and failures
@@ -313,11 +339,11 @@ class RetrievalCorrectnessIT {
         }
         try {
             assertThatThrownBy(() -> retrieval.retrieve(query)).isInstanceOf(org.springframework.dao.DataAccessException.class);
-            when(embeddingService.generateEmbedding(anyString())).thenReturn(query);
-            List<String> prompts = promptsFor(() -> enhancedRagService.generateResponse("q"));
-            // EnhancedRagService's existing (unchanged) error wording.
-            assertThat(prompts.get(prompts.size() - 1)).contains("Error processing query")
-                    .doesNotContain("couldn't find any relevant information");
+            when(embeddingService.generateEmbedding(anyString())).thenReturn(unit(query));
+            assertThatThrownBy(() -> enhancedRagService.generateResponse("q"))
+                    .isInstanceOfSatisfying(RagPipelineException.class,
+                            e -> assertThat(e.code()).isEqualTo(RagErrorCode.RETRIEVAL_FAILURE));
+            verifyNoInteractions(chatModel);
         } finally {
             try (Connection admin = DisposablePostgres.admin(Server.PG17, database); Statement s = admin.createStatement()) {
                 s.execute("GRANT SELECT ON document_chunks TO " + SchemaContract.ROLE_READER);

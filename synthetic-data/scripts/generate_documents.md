@@ -1,4 +1,4 @@
-﻿# Synthetic Document Generation Notes
+# Synthetic Document Generation Notes
 
 Use this prompt pattern when creating new synthetic documents:
 

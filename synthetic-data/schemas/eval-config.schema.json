@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rag:synthetic-data:eval-config",
+  "title": "Evaluation configuration (evaluation/eval-config.json)",
+  "description": "DEF-020 / REV-B2B-08. expected_embedding_dimension is the schema contract dimension (3072, M1.1-C).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rag_api_url", "enhanced_rag_api_url", "default_mode", "expected_embedding_dimension", "checks", "latency_budget_ms"],
+  "properties": {
+    "rag_api_url": { "type": "string", "pattern": "^http://(localhost|127\\.0\\.0\\.1):[0-9]+/api/rag/v1/ask$" },
+    "enhanced_rag_api_url": { "type": "string", "pattern": "^http://(localhost|127\\.0\\.0\\.1):[0-9]+/api/rag/v1/ask-enhanced$" },
+    "default_mode": { "enum": ["basic", "enhanced"] },
+    "expected_embedding_dimension": { "const": 3072 },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answer_contains", "out_of_scope_refusal", "expected_source", "latency_ms"],
+      "properties": {
+        "answer_contains": { "type": "boolean" },
+        "out_of_scope_refusal": { "type": "boolean" },
+        "expected_source": { "type": "boolean" },
+        "latency_ms": { "type": "boolean" }
+      }
+    },
+    "latency_budget_ms": { "type": "integer", "minimum": 1, "maximum": 600000 }
+  }
+}

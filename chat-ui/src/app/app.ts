@@ -3,7 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Chat, Message } from './services/chat';
+import { Chat, Message, RagProblem } from './services/chat';
 
 @Component({
   selector: 'app-root',
@@ -37,9 +37,13 @@ export class App {
 
     this.chatService.sendMessage(messageText).subscribe({
       next: (response) => {
+        // NO_EVIDENCE is an abstention (no relevant documents), shown as such; it is not an error.
+        const content = response.status === 'NO_EVIDENCE'
+          ? `No matching information was found in the ingested documents. ${response.response || ''}`.trim()
+          : response.response || 'No response';
         const assistantMessage: Message = {
           role: 'assistant',
-          content: response.response || 'No response',
+          content,
           timestamp: new Date()
         };
         this.messages.push(assistantMessage);
@@ -47,10 +51,15 @@ export class App {
       },
       error: (error: HttpErrorResponse) => {
         console.error('Error sending message:', error);
-        const detail = error.error?.message || error.message || error.statusText || 'Unknown error';
+        // Errors are problem details with a stable errorCode and a correlation id (HD-06).
+        const problem: RagProblem | undefined = typeof error.error === 'object' ? error.error : undefined;
+        const content = problem?.errorCode
+          ? `Sorry, the request failed (${problem.errorCode}): ${problem.detail || problem.message || ''}`.trim()
+            + (problem.correlationId ? ` Reference: ${problem.correlationId}` : '')
+          : `Sorry, there was an error processing your request. Please make sure the backend server is running. ${error.message || error.statusText || 'Unknown error'}`;
         const errorMessage: Message = {
           role: 'assistant',
-          content: `Sorry, there was an error processing your request. Please make sure the backend server is running. ${detail}`,
+          content,
           timestamp: new Date()
         };
         this.messages.push(errorMessage);

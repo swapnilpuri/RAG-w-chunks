@@ -92,8 +92,9 @@ database-migrations/
       V1_2__runtime_grants_and_status_view.sql   rag_ingest DML, rag_reader SELECT, rag_schema_migration_status view
       V2__halfvec_hnsw_cosine_index.sql    CREATE INDEX CONCURRENTLY … hnsw ((embedding::halfvec(3072)) halfvec_cosine_ops)
       V2__halfvec_hnsw_cosine_index.sql.conf   executeInTransaction=false
+      V3__ingestion_identity_and_jobs.sql  content_hash + PENDING/READY status, ingestion_job, UNIQUE(filename) dropped (HD-05, ADR-0002)
     rag-manual/                            operator-only SQL, never run automatically
-      rollback-ann-index.sql, recreate-ann-index.sql
+      rollback-ann-index.sql, recreate-ann-index.sql, rollback-v3.sql (RECOVERY_RUNBOOK §6)
   src/main/java/com/rag/learning/db/
     cli/        RagDbCli (info, validate, conformance, checksum, verify-restore, migrate, adopt, recover-v2),
                 RagFlyway (fixed configuration), TargetGuard (refuses unsafe targets)
@@ -172,7 +173,7 @@ The callers apply the similarity threshold (`similarity = 1 − cosine distance`
 | `rag.retrieval.candidates` | 40 | > 0 and ≥ top-k |
 | `rag.retrieval.ef-search` | 100 | > 0, ≥ candidates, ≤ 1000 |
 | `rag.retrieval.similarity-threshold` | 0.3 | finite, in [-1, 1] |
-| `rag.retrieval.fallback-to-exact` | true | exact path in the same snapshot with a reason, or `RetrievalUnavailableException` when false: `ANN_INDEX_UNAVAILABLE` (missing, not valid or not ready), `ANN_INDEX_DEFINITION_MISMATCH` (the definition, owning table or a rival hnsw/ivfflat index differs from V2; never trusted by name and flags), `ANN_CANDIDATE_UNDERFILL` (stage 1 returned fewer ids than the snapshot's usable rows, capped at `candidates`). A corpus smaller than `candidates` is not a fallback (`corpusSmallerThanCandidates`). Database errors always propagate. |
+| `rag.retrieval.fallback-to-exact` | true | exact path in the same snapshot with a reason, or `RetrievalUnavailableException` when false: `ANN_INDEX_UNAVAILABLE` (missing, not valid or not ready), `ANN_INDEX_DEFINITION_MISMATCH` (the definition, owning table or a rival hnsw/ivfflat index differs from V2; never trusted by name and flags), `ANN_CANDIDATE_UNDERFILL` (stage 1 returned fewer ids than the snapshot's usable rows, capped at `candidates`). `ANN_CANDIDATES_NOT_READY` (Batch 2B: after the rerank, fewer candidates belong to `READY` documents than the snapshot can supply, for example while a document is staged `PENDING`). Only chunks of `READY` documents are ever returned. A corpus smaller than `candidates` is not a fallback (`corpusSmallerThanCandidates`). Database errors always propagate. |
 
 Database errors propagate as errors. They are never reported as "no relevant information".
 

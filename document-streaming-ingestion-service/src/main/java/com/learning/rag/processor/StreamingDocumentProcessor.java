@@ -62,7 +62,13 @@ public class StreamingDocumentProcessor {
      */
     private Reader getPdfReader(File file) throws IOException {
         PDDocument document = Loader.loadPDF(file);
-        return new PdfStreamReader(document);
+        try {
+            return new PdfStreamReader(document);
+        } catch (Throwable failure) {
+            // The first page is extracted in the constructor; release the document if that fails (Batch 2B).
+            closeAll(failure, document);
+            throw failure;
+        }
     }
 
     private Reader getDocxReader(File file) throws IOException {
@@ -136,9 +142,105 @@ public class StreamingDocumentProcessor {
     }
 
     private Reader getXlsxReader(File file) throws IOException {
-        FileInputStream fis = new FileInputStream(file);
-        XSSFWorkbook workbook = new XSSFWorkbook(fis);
-        return new XlsxStreamReader(workbook, fis);
+        return openXlsxReader(file, XlsxResourceFactory.DEFAULT);
+    }
+
+    /**
+     * Opens an XLSX reader (Batch 2B, resource release on failure). Like {@link #openDocxReader}, the text is extracted before
+     * the reader takes ownership; if opening the workbook or extracting its text fails (checked or
+     * unchecked), the workbook and the file handle are closed before the failure is rethrown.
+     */
+    static Reader openXlsxReader(File file, XlsxResourceFactory factory) throws IOException {
+        InputStream in = null;
+        XSSFWorkbook workbook = null;
+        try {
+            in = factory.openStream(file);
+            workbook = factory.openWorkbook(in);
+            String text = factory.extractText(workbook);
+            return new XlsxStreamReader(text, workbook, in);
+        } catch (Throwable failure) {
+            closeAll(failure, workbook, in);
+            throw failure;
+        }
+    }
+
+    /** Creates the XLSX resources. Package-private so tests can inject failures at each step. */
+    interface XlsxResourceFactory {
+        XlsxResourceFactory DEFAULT = new XlsxResourceFactory() { };
+
+        default InputStream openStream(File file) throws IOException {
+            return new FileInputStream(file);
+        }
+
+        default XSSFWorkbook openWorkbook(InputStream in) throws IOException {
+            return new XSSFWorkbook(in);
+        }
+
+        default String extractText(XSSFWorkbook workbook) {
+            return extractWorkbookText(workbook);
+        }
+    }
+
+    static String extractWorkbookText(XSSFWorkbook workbook) {
+        StringBuilder allText = new StringBuilder();
+        DataFormatter dataFormatter = new DataFormatter();
+
+        for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
+            Sheet sheet = workbook.getSheetAt(sheetIndex);
+            allText.append("=== Sheet: ").append(sheet.getSheetName()).append(" ===\n\n");
+
+            if (sheet.getPhysicalNumberOfRows() == 0) {
+                allText.append("(Empty sheet)\n\n");
+                continue;
+            }
+
+            for (Row row : sheet) {
+                StringBuilder rowText = new StringBuilder();
+                boolean hasContent = false;
+
+                for (Cell cell : row) {
+                    String cellValue = getCellValueAsString(cell, dataFormatter);
+
+                    if (cellValue != null && !cellValue.trim().isEmpty()) {
+                        if (hasContent) {
+                            rowText.append(" | ");
+                        }
+                        rowText.append(cellValue.trim());
+                        hasContent = true;
+                    }
+                }
+
+                if (hasContent) {
+                    allText.append(rowText).append("\n");
+                }
+            }
+
+            allText.append("\n");
+        }
+
+        return allText.toString();
+    }
+
+    private static String getCellValueAsString(Cell cell, DataFormatter dataFormatter) {
+        if (cell == null) {
+            return "";
+        }
+
+        return switch (cell.getCellType()) {
+            case STRING -> cell.getStringCellValue();
+            case NUMERIC -> dataFormatter.formatCellValue(cell);
+            case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
+            case FORMULA -> {
+                try {
+                    yield dataFormatter.formatCellValue(cell);
+                } catch (Exception e) {
+                    yield cell.getCellFormula();
+                }
+            }
+            case BLANK -> "";
+            case ERROR -> "ERROR:" + cell.getErrorCellValue();
+            default -> "";
+        };
     }
 
     private static class PdfStreamReader extends Reader {
@@ -186,8 +288,14 @@ public class StreamingDocumentProcessor {
             return charsRead;
         }
 
+        private boolean closed;
+
         @Override
         public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
             if (currentPageReader != null) {
                 currentPageReader.close();
             }
@@ -248,77 +356,17 @@ public class StreamingDocumentProcessor {
         }
     }
 
+    /** Owns the workbook and the input stream; the text was extracted before construction. */
     private static class XlsxStreamReader extends Reader {
-        private final XSSFWorkbook workbook;
-        private final FileInputStream fis;
         private final StringReader textReader;
+        private final XSSFWorkbook workbook;
+        private final InputStream in;
+        private boolean closed;
 
-        public XlsxStreamReader(XSSFWorkbook workbook, FileInputStream fis) {
+        XlsxStreamReader(String text, XSSFWorkbook workbook, InputStream in) {
+            this.textReader = new StringReader(text);
             this.workbook = workbook;
-            this.fis = fis;
-            this.textReader = new StringReader(extractAllText());
-        }
-
-        private String extractAllText() {
-            StringBuilder allText = new StringBuilder();
-            DataFormatter dataFormatter = new DataFormatter();
-
-            for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
-                Sheet sheet = workbook.getSheetAt(sheetIndex);
-                allText.append("=== Sheet: ").append(sheet.getSheetName()).append(" ===\n\n");
-
-                if (sheet.getPhysicalNumberOfRows() == 0) {
-                    allText.append("(Empty sheet)\n\n");
-                    continue;
-                }
-
-                for (Row row : sheet) {
-                    StringBuilder rowText = new StringBuilder();
-                    boolean hasContent = false;
-
-                    for (Cell cell : row) {
-                        String cellValue = getCellValueAsString(cell, dataFormatter);
-
-                        if (cellValue != null && !cellValue.trim().isEmpty()) {
-                            if (hasContent) {
-                                rowText.append(" | ");
-                            }
-                            rowText.append(cellValue.trim());
-                            hasContent = true;
-                        }
-                    }
-
-                    if (hasContent) {
-                        allText.append(rowText).append("\n");
-                    }
-                }
-
-                allText.append("\n");
-            }
-
-            return allText.toString();
-        }
-
-        private String getCellValueAsString(Cell cell, DataFormatter dataFormatter) {
-            if (cell == null) {
-                return "";
-            }
-
-            return switch (cell.getCellType()) {
-                case STRING -> cell.getStringCellValue();
-                case NUMERIC -> dataFormatter.formatCellValue(cell);
-                case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
-                case FORMULA -> {
-                    try {
-                        yield dataFormatter.formatCellValue(cell);
-                    } catch (Exception e) {
-                        yield cell.getCellFormula();
-                    }
-                }
-                case BLANK -> "";
-                case ERROR -> "ERROR:" + cell.getErrorCellValue();
-                default -> "";
-            };
+            this.in = in;
         }
 
         @Override
@@ -326,11 +374,29 @@ public class StreamingDocumentProcessor {
             return textReader.read(cbuf, off, len);
         }
 
+        /** Closes the workbook and the stream even if one fails; idempotent. */
         @Override
         public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
             textReader.close();
-            workbook.close();
-            fis.close();
+            IOException failure = null;
+            for (AutoCloseable resource : new AutoCloseable[] {workbook, in}) {
+                try {
+                    resource.close();
+                } catch (Exception e) {
+                    if (failure == null) {
+                        failure = (e instanceof IOException io) ? io : new IOException(e);
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
         }
     }
 }

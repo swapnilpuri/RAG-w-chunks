@@ -1,4 +1,4 @@
-﻿{
+{
   "rag_api_url": "http://localhost:8081/api/rag/v1/ask",
   "enhanced_rag_api_url": "http://localhost:8081/api/rag/v1/ask-enhanced",
   "default_mode": "enhanced",

@@ -1,4 +1,4 @@
-﻿# AppB Customer Loyalty
+# AppB Customer Loyalty
 
 ## Overview
 

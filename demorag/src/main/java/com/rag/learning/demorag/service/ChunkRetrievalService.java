@@ -61,6 +61,16 @@ import org.springframework.transaction.support.TransactionTemplate;
  * </ul>
  * Each fallback searches exactly in the same snapshot, or fails with
  * {@link RetrievalUnavailableException} when {@code rag.retrieval.fallback-to-exact=false}.
+ *
+ * <p><b>Published documents only (Batch 2B, DEF-008).</b> Results come from READY documents only; a
+ * document staged by a running ingestion (PENDING) is never returned. The index cannot filter by status,
+ * so stage 1 may return candidates of a PENDING document: stage 2 re-scores every candidate (keeping the
+ * consistency check) and drops them; when that leaves fewer READY candidates than the snapshot has usable
+ * READY rows (up to {@code candidates}), the retrieval searches exactly instead
+ * ({@link #FALLBACK_ANN_CANDIDATES_NOT_READY}).
+ *
+ * <p><b>Evidence (Batch 2B, DEF-015/DEF-016).</b> {@link #retrieveEvidence} applies the threshold and top-K
+ * and fetches the adjacent chunks of the matches with one bounded statement, in the same snapshot.
  */
 @Service
 @Slf4j
@@ -72,6 +82,11 @@ public class ChunkRetrievalService {
     public static final String FALLBACK_ANN_INDEX_DEFINITION_MISMATCH = "ANN_INDEX_DEFINITION_MISMATCH";
     /** Fallback reason: stage 1 returned fewer candidates than the snapshot has usable rows. */
     public static final String FALLBACK_ANN_CANDIDATE_UNDERFILL = "ANN_CANDIDATE_UNDERFILL";
+    /** Fallback reason: candidates of unpublished (PENDING) documents left too few READY candidates. */
+    public static final String FALLBACK_ANN_CANDIDATES_NOT_READY = "ANN_CANDIDATES_NOT_READY";
+
+    /** Upper bound of {@code rag.retrieval.adjacent-chunk-count}, so the adjacency statement stays bounded. */
+    public static final int MAX_ADJACENT_WINDOW = 5;
 
     /** Which path produced a result. */
     public enum SearchPath {
@@ -134,7 +149,8 @@ public class ChunkRetrievalService {
             dm.filename,
             dm.file_type,
             dm.total_chunks,
-            dm.metadata AS doc_metadata""";
+            dm.metadata AS doc_metadata,
+            dm.status AS doc_status""";
 
     /**
      * Transaction-local stage-1 settings. Iterative index scans are pinned to {@code strict_order} (the
@@ -159,7 +175,7 @@ public class ChunkRetrievalService {
     static final String EXACT_SQL = "SELECT * FROM (SELECT " + CHUNK_COLUMNS
             + ", (dc.embedding <=> ?::vector) AS distance FROM document_chunks dc "
             + "JOIN document_master dm ON dc.document_id = dm.id "
-            + "WHERE dc.embedding IS NOT NULL) r "
+            + "WHERE dc.embedding IS NOT NULL AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "') r "
             + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\" LIMIT ?";
 
     /** First statement of every retrieval transaction: pins the tables and their indexes (no snapshot yet). */
@@ -187,9 +203,32 @@ public class ChunkRetrievalService {
             + "WHERE dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
             + ")) > 0 LIMIT ?) usable";
 
+    /** USABLE_ROWS_SQL restricted to READY documents: what a complete READY result can contain. */
+    static final String USABLE_READY_ROWS_SQL = "SELECT count(*) FROM (SELECT 1 FROM document_chunks dc "
+            + "JOIN document_master dm ON dc.document_id = dm.id WHERE dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY
+            + "' AND dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
+            + ")) > 0 LIMIT ?) usable";
+
     private static final String FIND_BY_INDEX_SQL = "SELECT " + CHUNK_COLUMNS
             + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
-            + "WHERE dc.document_id = ? AND dc.chunk_index = ?";
+            + "WHERE dc.document_id = ? AND dc.chunk_index = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'";
+
+    /**
+     * All adjacent chunks of a selection in ONE statement: the wanted (document id, chunk index) pairs are
+     * passed as two arrays; READY documents only; deterministic order.
+     */
+    static final String ADJACENT_SQL = "SELECT " + CHUNK_COLUMNS
+            + " FROM unnest(?::text[], ?::int[]) AS w(document_id, chunk_index) "
+            + "JOIN document_chunks dc ON dc.document_id = w.document_id AND dc.chunk_index = w.chunk_index "
+            + "JOIN document_master dm ON dc.document_id = dm.id WHERE dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY
+            + "' ORDER BY dc.document_id COLLATE \"C\", dc.chunk_index";
+
+    /**
+     * Matches (threshold and top-K applied, rank order) and their adjacent chunks, from one snapshot.
+     * {@code adjacent} excludes the matches and is ordered by document id and chunk index.
+     */
+    public record Evidence(RetrievalOutcome outcome, List<ChunkResult> matched, List<ChunkResult> adjacent) {
+    }
 
     private final JdbcTemplate jdbcTemplate;
     private final RetrievalProperties properties;
@@ -218,43 +257,114 @@ public class ChunkRetrievalService {
     public RetrievalOutcome retrieve(float[] queryEmbedding) {
         EmbeddingVectors.validate(queryEmbedding);
         String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
+        return snapshotTransaction.execute(status -> search(vectorText));
+    }
+
+    /**
+     * Retrieval for the RAG flows: ranked candidates, then the similarity threshold and top-K, then (when
+     * {@code adjacentWindow > 0}) the chunks within {@code adjacentWindow} positions of each match, fetched
+     * by one statement. Everything reads one snapshot.
+     */
+    public Evidence retrieveEvidence(float[] queryEmbedding, int topK, double similarityThreshold, int adjacentWindow) {
+        if (topK < 1 || adjacentWindow < 0 || adjacentWindow > MAX_ADJACENT_WINDOW) {
+            throw new IllegalArgumentException("topK must be >= 1 and adjacentWindow within 0.." + MAX_ADJACENT_WINDOW);
+        }
+        EmbeddingVectors.validate(queryEmbedding);
+        String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
         return snapshotTransaction.execute(status -> {
-            jdbcTemplate.execute(LOCK_SQL);
-            if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
-                return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
-            }
-            AnnIndexState state = annIndexState();
-            if (state != AnnIndexState.USABLE) {
-                return fallback(vectorText, state == AnnIndexState.DEFINITION_MISMATCH
-                        ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1);
-            }
-            jdbcTemplate.query(ANN_SETTINGS_SQL, rs -> { }, String.valueOf(properties.getEfSearch()));
-            observer.beforeCandidateSelection();
-            List<String> candidateIds = jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
-                    pgObject("halfvec", vectorText), properties.getCandidates());
-            Integer usable = null;
-            if (candidateIds.size() < properties.getCandidates()) {
-                usable = usableRows();
-                if (candidateIds.size() < usable) {
-                    return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size());
-                }
-            }
-            observer.afterCandidates(candidateIds);
-            List<ChunkResult> reranked = rerank(vectorText, candidateIds);
-            if (reranked.size() != candidateIds.size()) {
-                // Legitimate only when stage 1 ran as a scan on a corpus with fewer usable rows than
-                // candidates: rows without a usable embedding then sort last and stage 2 drops them.
-                usable = usable == null ? usableRows() : usable;
-                if (reranked.size() != usable) {
-                    throw new RetrievalConsistencyException("stage 2 re-scored " + reranked.size() + " of "
-                            + candidateIds.size() + " stage-1 candidates (" + usable + " usable rows) within one snapshot");
-                }
-            }
-            boolean smallCorpus = usable != null && usable < properties.getCandidates();
-            log.debug("ANN returned {} candidate ids (ef_search={}, small corpus={}), {} after exact rerank",
-                    candidateIds.size(), properties.getEfSearch(), smallCorpus, reranked.size());
-            return new RetrievalOutcome(reranked, SearchPath.ANN_EXACT_RERANK, null, candidateIds.size(), smallCorpus);
+            RetrievalOutcome outcome = search(vectorText);
+            List<ChunkResult> matched = outcome.rankedCandidates().stream()
+                    .filter(c -> c.getSimilarity() >= similarityThreshold)
+                    .limit(topK)
+                    .toList();
+            List<ChunkResult> adjacent = adjacentWindow == 0 || matched.isEmpty() ? List.of() : adjacent(matched, adjacentWindow);
+            return new Evidence(outcome, matched, adjacent);
         });
+    }
+
+    /** The chunks within {@code window} positions of the matches, excluding the matches; one statement. */
+    List<ChunkResult> adjacent(List<ChunkResult> matched, int window) {
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (ChunkResult m : matched) {
+            taken.add(m.getDocumentId() + "\u0000" + m.getChunkIndex());
+        }
+        java.util.LinkedHashSet<String> wanted = new java.util.LinkedHashSet<>();
+        List<String> documentIds = new java.util.ArrayList<>();
+        List<Integer> indexes = new java.util.ArrayList<>();
+        for (ChunkResult m : matched) {
+            for (int d = -window; d <= window; d++) {
+                int index = m.getChunkIndex() + d;
+                String key = m.getDocumentId() + "\u0000" + index;
+                if (d == 0 || index < 0 || taken.contains(key) || !wanted.add(key)) {
+                    continue;
+                }
+                documentIds.add(m.getDocumentId());
+                indexes.add(index);
+            }
+        }
+        if (documentIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbcTemplate.query(ADJACENT_SQL, ps -> {
+            ps.setArray(1, ps.getConnection().createArrayOf("text", documentIds.toArray()));
+            ps.setArray(2, ps.getConnection().createArrayOf("int4", indexes.toArray()));
+        }, this::mapChunkRow);
+    }
+
+    /** One search inside the caller's snapshot transaction. */
+    private RetrievalOutcome search(String vectorText) {
+        jdbcTemplate.execute(LOCK_SQL);
+        if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
+            return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
+        }
+        AnnIndexState state = annIndexState();
+        if (state != AnnIndexState.USABLE) {
+            return fallback(vectorText, state == AnnIndexState.DEFINITION_MISMATCH
+                    ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1);
+        }
+        jdbcTemplate.query(ANN_SETTINGS_SQL, rs -> { }, String.valueOf(properties.getEfSearch()));
+        observer.beforeCandidateSelection();
+        List<String> candidateIds = jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
+                pgObject("halfvec", vectorText), properties.getCandidates());
+        Integer usable = null;
+        if (candidateIds.size() < properties.getCandidates()) {
+            usable = usableRows();
+            if (candidateIds.size() < usable) {
+                return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size());
+            }
+        }
+        observer.afterCandidates(candidateIds);
+        List<ChunkResult> reranked = rerank(vectorText, candidateIds);
+        if (reranked.size() != candidateIds.size()) {
+            // Legitimate only when stage 1 ran as a scan on a corpus with fewer usable rows than
+            // candidates: rows without a usable embedding then sort last and stage 2 drops them.
+            usable = usable == null ? usableRows() : usable;
+            if (reranked.size() != usable) {
+                throw new RetrievalConsistencyException("stage 2 re-scored " + reranked.size() + " of "
+                        + candidateIds.size() + " stage-1 candidates (" + usable + " usable rows) within one snapshot");
+            }
+        }
+        boolean smallCorpus = usable != null && usable < properties.getCandidates();
+        List<ChunkResult> ready = reranked.stream().filter(ChunkRetrievalService::isReady).toList();
+        if (ready.size() < reranked.size()) {
+            int usableReady = usableReadyRows();
+            if (ready.size() < Math.min(properties.getCandidates(), usableReady)) {
+                return fallback(vectorText, FALLBACK_ANN_CANDIDATES_NOT_READY, candidateIds.size());
+            }
+            smallCorpus = usableReady < properties.getCandidates();
+        }
+        log.debug("ANN returned {} candidate ids (ef_search={}, small corpus={}), {} after exact rerank, {} READY",
+                candidateIds.size(), properties.getEfSearch(), smallCorpus, reranked.size(), ready.size());
+        return new RetrievalOutcome(ready, SearchPath.ANN_EXACT_RERANK, null, candidateIds.size(), smallCorpus);
+    }
+
+    private static boolean isReady(ChunkResult chunk) {
+        return SchemaContract.DOCUMENT_STATUS_READY.equals(chunk.getDocumentStatus());
+    }
+
+    private int usableReadyRows() {
+        Integer usable = jdbcTemplate.queryForObject(USABLE_READY_ROWS_SQL, Integer.class, properties.getCandidates());
+        return usable == null ? 0 : usable;
     }
 
     private int usableRows() {
@@ -346,7 +456,8 @@ public class ChunkRetrievalService {
         chunk.setFileType(rs.getString("file_type"));
         chunk.setTotalChunks((Integer) rs.getObject("total_chunks"));
         chunk.setDocMetadata(rs.getString("doc_metadata"));
-        if (rs.getMetaData().getColumnCount() > 10) {
+        chunk.setDocumentStatus(rs.getString("doc_status"));
+        if (rs.getMetaData().getColumnCount() > 11) {
             chunk.setDistance(rs.getDouble("distance"));
         }
         return chunk;

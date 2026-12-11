@@ -318,7 +318,7 @@ class LegacyAdoptionIT {
         CliResult adopted = adopt(db, backup.file(), manifest);
         assertThat(adopted.exitCode()).as(adopted.output()).isEqualTo(RagDbCli.OK);
         assertThat(adopted.output()).contains("baselined at version 1")
-                .contains("3 migration(s) executed, schema version 2")
+                .contains("4 migration(s) executed, schema version 3")
                 .contains("row counts and content checksums unchanged");
 
         // 5. Data preserved: logical checksums and every vector bit for bit; full conformance; runtime ready.
@@ -331,7 +331,7 @@ class LegacyAdoptionIT {
             while (rs.next()) {
                 history.add(rs.getString(1) + "/" + rs.getString(2) + "/" + rs.getBoolean(3));
             }
-            assertThat(history).containsExactly("1/BASELINE/true", "1.1/SQL/true", "1.2/SQL/true", "2/SQL/true");
+            assertThat(history).containsExactly("1/BASELINE/true", "1.1/SQL/true", "1.2/SQL/true", "2/SQL/true", "3/SQL/true");
         }
         try (Connection c = DisposablePostgres.connect(db, SchemaContract.ROLE_READER)) {
             RuntimeSchemaVerifier.Result ready = RuntimeSchemaVerifier.verify(c, RuntimeSchemaVerifier.Access.READ_ONLY);

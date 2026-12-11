@@ -1,4 +1,4 @@
-﻿# Architecture Decision Records
+# Architecture Decision Records
 
 ## ADR-001: Use PostgreSQL with pgvector for Vector Storage
 

@@ -26,6 +26,12 @@ public final class SchemaContract {
     public static final String SCHEMA = "public";
     public static final String DOCUMENT_TABLE = "document_master";
     public static final String CHUNK_TABLE = "document_chunks";
+    /** Ingestion job records (V3, Batch 2B, DEF-012). */
+    public static final String JOB_TABLE = "ingestion_job";
+
+    /** Document lifecycle (V3, DEF-008): only READY documents are visible to retrieval. */
+    public static final String DOCUMENT_STATUS_PENDING = "PENDING";
+    public static final String DOCUMENT_STATUS_READY = "READY";
     public static final String EMBEDDING_COLUMN = "embedding";
 
     /** The halfvec cosine HNSW expression index created by V2 (HD-01). */

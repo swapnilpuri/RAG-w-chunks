@@ -3,3 +3,6 @@
 /mvnw           text eol=lf
 /mvnw.cmd       text eol=crlf
 *.sh            text eol=lf
+# Byte-identical prompt snapshots and the prompt template (Batch 2B, AC-M1.3-04): LF on every platform.
+/demorag/src/test/resources/prompt-snapshots/* text eol=lf
+/demorag/src/main/resources/rag/system-prompt.txt text eol=lf
