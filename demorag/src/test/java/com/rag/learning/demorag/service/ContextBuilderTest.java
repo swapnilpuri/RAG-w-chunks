@@ -47,6 +47,27 @@ class ContextBuilderTest {
         assertThat(context.omittedAdjacent()).isZero();
     }
 
+    /**
+     * AC-FR-QRY-014 (exact duplicates): each (document, chunk) appears at most once in the context. An adjacent
+     * chunk that is also a match, and an adjacent chunk returned twice (the neighbour of two matches), are kept
+     * once, in their first role. Near-duplicate filtering by similarity is not implemented (recorded gap).
+     */
+    @Test
+    void eachDocumentChunkAppearsAtMostOnceInTheContext() {
+        List<ChunkResult> matched = List.of(chunk("a", 4, "A4 best", 0.1), chunk("a", 6, "A6 second", 0.2));
+        List<ChunkResult> adjacent = List.of(chunk("a", 3, "A3", null), chunk("a", 5, "A5", null),
+                chunk("a", 5, "A5", null), chunk("a", 6, "A6 again", null), chunk("a", 7, "A7", null),
+                chunk("a", 4, "A4 again", null));
+
+        ContextBuilder.Context context = new ContextBuilder(2000).build(matched, adjacent);
+
+        assertThat(context.items()).extracting(i -> i.kind() + ":" + i.chunk().getId())
+                .containsExactly("MATCH:a-4", "MATCH:a-6", "ADJACENT:a-3", "ADJACENT:a-5", "ADJACENT:a-7");
+        assertThat(context.items()).extracting(i -> i.chunk().getDocumentId() + "#" + i.chunk().getChunkIndex())
+                .doesNotHaveDuplicates();
+        assertThat(context.text()).doesNotContain("again");
+    }
+
     @Test
     void adjacentChunksNeverDisplaceMatchesUnderATightBudget() {
         String body = "x".repeat(380); // ~100 tokens per block with its header
