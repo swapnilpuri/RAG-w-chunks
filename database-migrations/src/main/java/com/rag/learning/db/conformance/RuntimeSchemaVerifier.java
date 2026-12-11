@@ -32,7 +32,10 @@ public final class RuntimeSchemaVerifier {
     public enum Access {
         /** Retrieval: SELECT only; any write privilege is rejected (least privilege). */
         READ_ONLY,
-        /** Ingestion: SELECT, INSERT, UPDATE, DELETE on the two application tables. */
+        /**
+         * Ingestion: SELECT, INSERT, UPDATE, DELETE on the two application tables and SELECT, INSERT, UPDATE
+         * (no DELETE) on the V3 ingestion job table.
+         */
         READ_WRITE
     }
 
@@ -107,7 +110,7 @@ public final class RuntimeSchemaVerifier {
                     superuser ? "superuser" : "member of the schema owner or migrator role"));
             return role;
         }
-        for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+        for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE)) {
             try (PreparedStatement ps = connection.prepareStatement("SELECT to_regclass(?) IS NOT NULL")) {
                 ps.setString(1, "public." + table);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -128,8 +131,11 @@ public final class RuntimeSchemaVerifier {
                         has = rs.getBoolean(1);
                     }
                 }
-                boolean want = privilege.equals("SELECT")
-                        || (access == Access.READ_WRITE && !privilege.equals("TRUNCATE"));
+                boolean want = table.equals(SchemaContract.JOB_TABLE)
+                        // V3 job records: ingestion reads, inserts and updates them (no DELETE: audit trail);
+                        // retrieval has no access at all.
+                        ? access == Access.READ_WRITE && !privilege.equals("TRUNCATE") && !privilege.equals("DELETE")
+                        : privilege.equals("SELECT") || (access == Access.READ_WRITE && !privilege.equals("TRUNCATE"));
                 if (has != want) {
                     out.add(new ConformanceIssue(want ? Code.PRIVILEGE_MISSING : Code.RUNTIME_ROLE_NOT_LEAST_PRIVILEGE,
                             "runtime role " + role + " on " + table,

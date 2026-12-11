@@ -17,6 +17,9 @@ public final class EmbeddingVectors {
     /** Largest finite IEEE 754 half-precision value. */
     public static final float HALF_MAX = 65504f;
 
+    /** Allowed deviation of the L2 norm from 1 for provider vectors (DEF-017, AC-M1.3-07, AC-FR-EMB-006). */
+    public static final double UNIT_NORM_TOLERANCE = 1e-3;
+
     private EmbeddingVectors() {
     }
 
@@ -60,6 +63,34 @@ public final class EmbeddingVectors {
             throw new EmbeddingValidationException(Code.EMBEDDING_HALFVEC_ZERO_NORM,
                     "every value underflows to zero in half precision, so the ANN index form has zero norm");
         }
+    }
+
+    /**
+     * Validates a provider vector at a system boundary (Batch 2B, DEF-017, AC-M1.3-07): everything
+     * {@link #validate(float[])} checks, and an L2 norm of 1 within {@link #UNIT_NORM_TOLERANCE}.
+     *
+     * <p>Similarity is cosine everywhere, which does not depend on vector length, so the stored and the
+     * retrieval semantics are unchanged; the check makes the documented assumption that provider vectors
+     * are unit-length (gemini-embedding-001 at 3072 dimensions) explicit and fails closed when it does not
+     * hold, instead of silently changing what a similarity threshold means. The vector is never rescaled.
+     * Stored vectors that predate this check are not re-validated or modified.
+     *
+     * @return the L2 norm that was verified
+     */
+    public static double requireUnitNorm(float[] vector) {
+        validate(vector);
+        double sum = 0;
+        for (float v : vector) {
+            sum += (double) v * v;
+        }
+        double norm = Math.sqrt(sum);
+        if (!(Math.abs(norm - 1.0) <= UNIT_NORM_TOLERANCE)) {
+            throw new EmbeddingValidationException(Code.EMBEDDING_NOT_UNIT_NORM,
+                    "L2 norm is " + norm + ", expected 1 +/- " + UNIT_NORM_TOLERANCE
+                            + ". The embedding model or its output dimensionality does not produce unit-length "
+                            + "vectors; vectors are never rescaled.");
+        }
+        return norm;
     }
 
     /**

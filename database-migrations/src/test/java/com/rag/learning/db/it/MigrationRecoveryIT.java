@@ -161,7 +161,7 @@ class MigrationRecoveryIT {
         assertThat(indexState(db)).isEqualTo("absent");
         CliResult again = DisposablePostgres.cli(db, MIGRATOR, "migrate", "--expected-database", db);
         assertThat(again.exitCode()).as(again.output()).isEqualTo(RagDbCli.OK);
-        assertThat(again.output()).contains("1 migration(s) executed, schema version 2").contains("CONFORMS");
+        assertThat(again.output()).contains("2 migration(s) executed, schema version 3").contains("CONFORMS");
         assertThat(indexState(db)).isEqualTo("valid=true");
         assertThat(checksum(db).differences(before)).as("data preserved through interruption and recovery").isEmpty();
 
@@ -199,7 +199,7 @@ class MigrationRecoveryIT {
         }
         CliResult restart = DisposablePostgres.cli(db, MIGRATOR, "migrate", "--expected-database", db);
         assertThat(restart.exitCode()).as(restart.output()).isEqualTo(RagDbCli.OK);
-        assertThat(restart.output()).contains("3 migration(s) executed, schema version 2").contains("CONFORMS");
+        assertThat(restart.output()).contains("4 migration(s) executed, schema version 3").contains("CONFORMS");
         try (Connection c = DisposablePostgres.admin(Server.PG17, db); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT count(*) FROM document_master WHERE id = 'kept'")) {
             rs.next();

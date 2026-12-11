@@ -49,7 +49,7 @@ class FreshDatabaseMigrationIT {
     @Test
     void freshMigrationSucceedsWithZeroErrorsAndConforms() throws Exception {
         assertThat(firstMigration.exitCode()).as(firstMigration.output()).isEqualTo(RagDbCli.OK);
-        assertThat(firstMigration.output()).contains("4 migration(s) executed, schema version 2")
+        assertThat(firstMigration.output()).contains("5 migration(s) executed, schema version 3")
                 .contains("schema conformance (FULL): CONFORMS").doesNotContain("ERROR");
         try (Connection c = DisposablePostgres.admin(Server.PG17, db)) {
             ConformanceReport report = SchemaConformanceChecker.check(c, ConformanceMode.FULL);
@@ -57,7 +57,7 @@ class FreshDatabaseMigrationIT {
             assertThat(report.facts()).containsEntry("embedding_column_type", "vector(3072)")
                     .containsEntry("pgvector_version", "1.0.0")
                     .containsEntry("ann_index", "valid=true,ready=true")
-                    .containsEntry("history_versions", "1,1.1,1.2,2");
+                    .containsEntry("history_versions", "1,1.1,1.2,2,3");
             assertThat(report.facts().get("server_version")).startsWith("17.");
         }
     }
@@ -111,7 +111,7 @@ class FreshDatabaseMigrationIT {
     void migrationIsRepeatableAndValidates() {
         CliResult again = DisposablePostgres.cli(db, SchemaContract.ROLE_MIGRATOR, "migrate", "--expected-database", db);
         assertThat(again.exitCode()).as(again.output()).isEqualTo(RagDbCli.OK);
-        assertThat(again.output()).contains("0 migration(s) executed, schema version 2").contains("CONFORMS");
+        assertThat(again.output()).contains("0 migration(s) executed, schema version 3").contains("CONFORMS");
         CliResult validate = DisposablePostgres.cli(db, SchemaContract.ROLE_MIGRATOR, "validate");
         assertThat(validate.exitCode()).as(validate.output()).isEqualTo(RagDbCli.OK);
         assertThat(validate.output()).contains("flyway validation: OK");

@@ -93,6 +93,75 @@ public final class SchemaConformanceChecker {
 
     static final ObjectSpec ANN_INDEX = new ObjectSpec(SchemaContract.ANN_INDEX, SchemaContract.ANN_INDEX_DEFINITION);
 
+    // ------------------------------------------------------------------ V3 (Batch 2B, HD-05)
+    // The adoption modes check the V1 structure of a database without history (above); FULL checks the
+    // latest schema of this build, which V3 changes as follows.
+
+    /** Columns V3 adds to document_master. */
+    static final Map<String, ColumnSpec> V3_DOCUMENT_COLUMNS = ordered(
+            "content_hash", new ColumnSpec("character varying(64)", false, null),
+            "status", new ColumnSpec("character varying(20)", true, "'READY'::character varying"));
+
+    /** document_master constraints after V3 (UNIQUE(filename) of V1 is dropped by V3). */
+    static final List<ObjectSpec> V3_DOCUMENT_CONSTRAINTS = List.of(
+            new ObjectSpec("document_master_pkey", "PRIMARY KEY (id)"),
+            new ObjectSpec("document_master_status_check",
+                    "CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'READY'::character varying])::text[])))"),
+            new ObjectSpec("document_master_content_hash_check",
+                    "CHECK (((content_hash)::text ~ '^[0-9a-f]{64}$'::text))"),
+            new ObjectSpec("document_master_ready_has_chunks",
+                    "CHECK ((((status)::text <> 'READY'::text) OR (content_hash IS NULL) OR (total_chunks > 0)))"));
+
+    static final List<ObjectSpec> V3_DOCUMENT_CONSTRAINT_INDEXES = List.of(
+            new ObjectSpec("document_master_pkey",
+                    "CREATE UNIQUE INDEX document_master_pkey ON public.document_master USING btree (id)"));
+
+    static final List<ObjectSpec> V3_DOCUMENT_SECONDARY_INDEXES = List.of(
+            new ObjectSpec("document_master_filename_idx",
+                    "CREATE INDEX document_master_filename_idx ON public.document_master USING btree (filename)"),
+            new ObjectSpec("document_master_content_hash_key",
+                    "CREATE UNIQUE INDEX document_master_content_hash_key ON public.document_master USING btree (content_hash) "
+                            + "WHERE (content_hash IS NOT NULL)"));
+
+    static final Map<String, ColumnSpec> JOB_COLUMNS = ordered(
+            "id", new ColumnSpec("text", true, UUID_DEFAULT),
+            "correlation_id", new ColumnSpec("character varying(64)", true, null),
+            "filename", new ColumnSpec("character varying(500)", true, null),
+            "file_type", new ColumnSpec("character varying(10)", true, null),
+            "content_hash", new ColumnSpec("character varying(64)", false, null),
+            "document_id", new ColumnSpec("text", false, null),
+            "status", new ColumnSpec("character varying(20)", true, null),
+            "failure_class", new ColumnSpec("character varying(40)", false, null),
+            "retryable", new ColumnSpec("boolean", false, null),
+            "failure_message", new ColumnSpec("character varying(500)", false, null),
+            "attempt", new ColumnSpec("integer", true, "1"),
+            "chunk_count", new ColumnSpec("integer", false, null),
+            "started_at", new ColumnSpec("timestamp with time zone", true, "CURRENT_TIMESTAMP"),
+            "finished_at", new ColumnSpec("timestamp with time zone", false, null));
+
+    static final List<ObjectSpec> JOB_CONSTRAINTS = List.of(
+            new ObjectSpec("ingestion_job_pkey", "PRIMARY KEY (id)"),
+            new ObjectSpec("ingestion_job_status_check",
+                    "CHECK (((status)::text = ANY ((ARRAY['RUNNING'::character varying, 'SUCCEEDED'::character varying, "
+                            + "'SKIPPED_DUPLICATE'::character varying, 'FAILED'::character varying])::text[])))"),
+            new ObjectSpec("ingestion_job_failure_check",
+                    "CHECK ((((status)::text = 'FAILED'::text) = ((failure_class IS NOT NULL) AND (retryable IS NOT NULL))))"),
+            new ObjectSpec("ingestion_job_finished_check",
+                    "CHECK ((((status)::text = 'RUNNING'::text) = (finished_at IS NULL)))"),
+            new ObjectSpec("ingestion_job_attempt_check", "CHECK ((attempt >= 1))"),
+            new ObjectSpec("ingestion_job_content_hash_check",
+                    "CHECK (((content_hash)::text ~ '^[0-9a-f]{64}$'::text))"));
+
+    static final List<ObjectSpec> JOB_CONSTRAINT_INDEXES = List.of(
+            new ObjectSpec("ingestion_job_pkey",
+                    "CREATE UNIQUE INDEX ingestion_job_pkey ON public.ingestion_job USING btree (id)"));
+
+    static final List<ObjectSpec> JOB_SECONDARY_INDEXES = List.of(
+            new ObjectSpec("ingestion_job_content_hash_idx",
+                    "CREATE INDEX ingestion_job_content_hash_idx ON public.ingestion_job USING btree (content_hash)"),
+            new ObjectSpec("ingestion_job_filename_idx",
+                    "CREATE INDEX ingestion_job_filename_idx ON public.ingestion_job USING btree (filename)"));
+
     private final Connection connection;
     private final ConformanceMode mode;
     private final List<ConformanceIssue> issues = new ArrayList<>();
@@ -120,9 +189,13 @@ public final class SchemaConformanceChecker {
             issue(Code.SERVER_VERSION_UNSUPPORTED, "server", "PostgreSQL 17 or newer (approved baseline)", serverVersion);
         }
         checkExtension();
-        boolean tablesPresent = checkTables();
-        if (tablesPresent) {
-            for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+        Set<String> present = checkTables();
+        // The two V1 tables are checked together (as before V3); the V3 job table is checked whenever it
+        // exists, so a database stopped before V3 (for example after an interrupted V2) still gets its V1
+        // tables, constraints and indexes verified and reported.
+        boolean tablesPresent = present.containsAll(List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE));
+        for (String table : applicationTables()) {
+            if (table.equals(SchemaContract.JOB_TABLE) ? present.contains(table) : tablesPresent) {
                 checkColumns(table);
                 checkConstraints(table);
                 checkIndexes(table);
@@ -161,8 +234,9 @@ public final class SchemaConformanceChecker {
         }
     }
 
-    private boolean checkTables() throws SQLException {
-        Set<String> allowedNonIndex = new HashSet<>(Set.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE));
+    /** Reports missing and unexpected relations; returns the application tables that are present. */
+    private Set<String> checkTables() throws SQLException {
+        Set<String> allowedNonIndex = new HashSet<>(applicationTables());
         if (mode == ConformanceMode.FULL) {
             allowedNonIndex.add(SchemaContract.HISTORY_TABLE);
             allowedNonIndex.add(SchemaContract.STATUS_VIEW);
@@ -178,15 +252,15 @@ public final class SchemaConformanceChecker {
                 }
             }
         }
-        boolean allPresent = true;
-        for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+        Set<String> present = new HashSet<>();
+        for (String table : applicationTables()) {
             String kind = relations.get(table);
             if (kind == null) {
                 issue(Code.TABLE_MISSING, "table " + table, "ordinary table", "absent");
-                allPresent = false;
             } else if (!"r".equals(kind)) {
                 issue(Code.TABLE_MISSING, "table " + table, "ordinary table (relkind r)", "relkind " + kind);
-                allPresent = false;
+            } else {
+                present.add(table);
             }
         }
         if (mode == ConformanceMode.FULL && "v".equals(relations.get(SchemaContract.STATUS_VIEW)) == false) {
@@ -199,13 +273,13 @@ public final class SchemaConformanceChecker {
                 issue(Code.UNEXPECTED_RELATION, "relation public." + e.getKey(), "absent", "relkind " + e.getValue());
             }
         }
-        return allPresent;
+        return present;
     }
 
     // ------------------------------------------------------------------ columns
 
     private void checkColumns(String table) throws SQLException {
-        Map<String, ColumnSpec> expected = COLUMNS.get(table);
+        Map<String, ColumnSpec> expected = expectedColumns(table);
         Map<String, ColumnSpec> actual = new LinkedHashMap<>();
         Map<String, String> generatedOrIdentity = new HashMap<>();
         try (PreparedStatement ps = connection.prepareStatement(
@@ -279,7 +353,7 @@ public final class SchemaConformanceChecker {
             }
         }
         Set<String> expectedNames = new HashSet<>();
-        for (ObjectSpec spec : CONSTRAINTS.get(table)) {
+        for (ObjectSpec spec : expectedConstraints(table)) {
             expectedNames.add(spec.name());
             String got = actual.get(spec.name());
             if (got == null) {
@@ -312,11 +386,11 @@ public final class SchemaConformanceChecker {
             }
         }
         Set<String> known = new HashSet<>();
-        for (ObjectSpec spec : CONSTRAINT_INDEXES.get(table)) {
+        for (ObjectSpec spec : expectedConstraintIndexes(table)) {
             known.add(spec.name());
             requireIndex(table, spec, actual.get(spec.name()), true);
         }
-        for (ObjectSpec spec : SECONDARY_INDEXES.get(table)) {
+        for (ObjectSpec spec : expectedSecondaryIndexes(table)) {
             known.add(spec.name());
             // In the adoption modes the V1.1 indexes may be absent (V1.1 creates them), but a present
             // index must be exactly equivalent, valid and ready.
@@ -357,6 +431,51 @@ public final class SchemaConformanceChecker {
             issue(Code.INDEX_INVALID, object, "indisvalid=true, indisready=true",
                     "indisvalid=" + state.valid() + ", indisready=" + state.ready());
         }
+    }
+
+    // ------------------------------------------------------------------ expected structure per mode
+
+    /** The application tables: V1's two tables, plus the V3 job table for a fully migrated database. */
+    private List<String> applicationTables() {
+        return mode == ConformanceMode.FULL
+                ? List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE)
+                : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE);
+    }
+
+    private Map<String, ColumnSpec> expectedColumns(String table) {
+        if (table.equals(SchemaContract.JOB_TABLE)) {
+            return JOB_COLUMNS;
+        }
+        if (mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)) {
+            Map<String, ColumnSpec> columns = new LinkedHashMap<>(COLUMNS.get(table));
+            columns.putAll(V3_DOCUMENT_COLUMNS);
+            return columns;
+        }
+        return COLUMNS.get(table);
+    }
+
+    private List<ObjectSpec> expectedConstraints(String table) {
+        if (table.equals(SchemaContract.JOB_TABLE)) {
+            return JOB_CONSTRAINTS;
+        }
+        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? V3_DOCUMENT_CONSTRAINTS : CONSTRAINTS.get(table);
+    }
+
+    private List<ObjectSpec> expectedConstraintIndexes(String table) {
+        if (table.equals(SchemaContract.JOB_TABLE)) {
+            return JOB_CONSTRAINT_INDEXES;
+        }
+        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? V3_DOCUMENT_CONSTRAINT_INDEXES : CONSTRAINT_INDEXES.get(table);
+    }
+
+    private List<ObjectSpec> expectedSecondaryIndexes(String table) {
+        if (table.equals(SchemaContract.JOB_TABLE)) {
+            return JOB_SECONDARY_INDEXES;
+        }
+        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? V3_DOCUMENT_SECONDARY_INDEXES : SECONDARY_INDEXES.get(table);
     }
 
     // ------------------------------------------------------------------ history
@@ -499,7 +618,10 @@ public final class SchemaConformanceChecker {
                 }
             }
             if (tablesPresent) {
-                for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+                for (String table : applicationTables()) {
+                    if (!relationExists(table)) {
+                        continue; // reported as TABLE_MISSING
+                    }
                     String owner = single("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = to_regclass('public." + table + "')");
                     if (!SchemaContract.ROLE_SCHEMA_OWNER.equals(owner)) {
                         found.add(new ConformanceIssue(Code.OWNERSHIP_MISMATCH, "table " + table, SchemaContract.ROLE_SCHEMA_OWNER, owner));
@@ -528,13 +650,14 @@ public final class SchemaConformanceChecker {
             if (!exists("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '" + role + "')")) {
                 continue;
             }
-            for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE)) {
+            for (String table : applicationTables()) {
                 if (!relationExists(table)) {
                     continue;
                 }
+                Set<String> wanted = table.equals(SchemaContract.JOB_TABLE) ? JOB_PRIVILEGES.get(role) : expected.get(role);
                 for (String privilege : all) {
                     boolean has = exists("SELECT has_table_privilege('" + role + "', 'public." + table + "', '" + privilege + "')");
-                    boolean want = expected.get(role).contains(privilege);
+                    boolean want = wanted.contains(privilege);
                     if (has != want) {
                         found.add(new ConformanceIssue(want ? Code.PRIVILEGE_MISSING : Code.EXCESS_PRIVILEGE,
                                 "role " + role + " on " + table, (want ? "" : "no ") + privilege, has ? "granted" : "not granted"));
@@ -553,6 +676,14 @@ public final class SchemaConformanceChecker {
             }
         }
     }
+
+    /**
+     * Runtime privileges on the V3 job table: the ingestion role records jobs but cannot delete them (audit
+     * trail); the retrieval role has no access.
+     */
+    static final Map<String, Set<String>> JOB_PRIVILEGES = Map.of(
+            SchemaContract.ROLE_INGEST, Set.of("SELECT", "INSERT", "UPDATE"),
+            SchemaContract.ROLE_READER, Set.of());
 
     // ------------------------------------------------------------------ helpers
 

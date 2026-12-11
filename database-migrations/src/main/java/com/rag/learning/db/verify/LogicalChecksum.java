@@ -29,8 +29,25 @@ import java.util.Map;
  *
  * <p>Works on any table shape (also the 768-dimensional legacy fixture), reads inside a read-only
  * transaction, and never logs row content.
+ *
+ * <p><b>Columns added by later additive migrations (Batch 2B, V3).</b> A column listed in
+ * {@link #ADDITIVE_COLUMNS} is rendered only when its value differs from the value that represents a row
+ * written before that column existed ({@code content_hash} NULL, {@code status} READY), and then as a
+ * {@code ,name='value'} suffix that cannot be confused with the comma-separated quoted values. A row that
+ * an additive migration only extended therefore keeps its checksum (so adoption and recovery can prove
+ * that existing data is unchanged across V3), while every non-neutral value, such as a stored hash or a
+ * PENDING document, is still covered.
  */
 public final class LogicalChecksum {
+
+    /**
+     * Columns added by additive migrations after V1, per table: column name to the SQL predicate that is
+     * true when the column holds its neutral value (the value every pre-existing row receives).
+     */
+    static final Map<String, Map<String, String>> ADDITIVE_COLUMNS = Map.of(
+            SchemaContract.DOCUMENT_TABLE, Map.of(
+                    "content_hash", "%s IS NULL",
+                    "status", "%s::text IS NOT DISTINCT FROM '" + SchemaContract.DOCUMENT_STATUS_READY + "'"));
 
     public record TableChecksum(String table, long rows, String sha256, long embeddedRows, String vectorSha256) {
     }
@@ -134,9 +151,20 @@ public final class LogicalChecksum {
             throw new SQLException("table public." + table + " does not exist");
         }
         StringBuilder row = new StringBuilder();
+        Map<String, String> additive = ADDITIVE_COLUMNS.getOrDefault(table, Map.of());
         for (String column : columns) {
-            row.append(row.isEmpty() ? "" : " || ',' || ")
-                    .append("quote_nullable(").append(quoteIdent(column)).append("::text)");
+            if (!additive.containsKey(column)) {
+                row.append(row.isEmpty() ? "" : " || ',' || ")
+                        .append("quote_nullable(").append(quoteIdent(column)).append("::text)");
+            }
+        }
+        for (String column : columns) {
+            String neutral = additive.get(column);
+            if (neutral != null) {
+                row.append(" || CASE WHEN ").append(String.format(neutral, quoteIdent(column)))
+                        .append(" THEN '' ELSE ',").append(column).append("=' || quote_nullable(")
+                        .append(quoteIdent(column)).append("::text) END");
+            }
         }
         String order = " ORDER BY " + quoteIdent("id") + " COLLATE \"C\"";
         String all = digest(connection, "SELECT " + row + " FROM public." + quoteIdent(table) + order);

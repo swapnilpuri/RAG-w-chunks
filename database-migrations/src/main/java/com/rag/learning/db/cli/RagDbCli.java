@@ -539,12 +539,31 @@ public final class RagDbCli {
         }
     }
 
+    /**
+     * A migration of this build's manifest that comes after V2 and is reported only as resolved but not
+     * applied: the expected state of every later migration while V2 is recorded as failed. Anything else
+     * (an unknown version, a checksum mismatch, a missing or failed later migration) is not tolerated.
+     */
+    static boolean isPendingAfterV2(ValidateOutput o) {
+        if (o.version == null || o.errorDetails == null
+                || o.errorDetails.errorCode != CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED) {
+            return false;
+        }
+        java.util.List<String> versions = new java.util.ArrayList<>(SchemaContract.migrationManifest().keySet());
+        int v2 = versions.indexOf("2");
+        int index = versions.indexOf(o.version);
+        return v2 >= 0 && index > v2;
+    }
+
     private int recoverV2Locked() throws Exception {
         Flyway flyway = flyway();
         ValidateResult validation = flyway.validateWithResult();
         boolean v2Failed = false;
         for (ValidateOutput o : validation.invalidMigrations) {
             boolean isFailedV2 = "2".equals(o.version) && o.errorDetails.errorCode == CoreErrorCode.FAILED_VERSIONED_MIGRATION;
+            if (!isFailedV2 && isPendingAfterV2(o)) {
+                continue; // Batch 2B: later migrations of this build (V3) are simply not applied yet after a failed V2
+            }
             if (!isFailedV2) {
                 throw new TargetGuard.RefusedException("recover-v2 handles only a failed V2; Flyway also reports version "
                         + o.version + " " + o.errorDetails.errorCode + ". Investigate manually; nothing was changed.");

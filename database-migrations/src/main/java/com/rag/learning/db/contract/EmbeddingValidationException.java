@@ -19,7 +19,13 @@ public class EmbeddingValidationException extends RuntimeException {
         /** A value lies outside the half-precision range, so the halfvec ANN index cannot hold it. */
         EMBEDDING_HALFVEC_OVERFLOW,
         /** Every value underflows to zero in half precision, so the halfvec ANN form has zero norm. */
-        EMBEDDING_HALFVEC_ZERO_NORM
+        EMBEDDING_HALFVEC_ZERO_NORM,
+        /**
+         * The L2 norm differs from 1 by more than {@link EmbeddingVectors#UNIT_NORM_TOLERANCE} (Batch 2B,
+         * DEF-017, AC-M1.3-07). Checked where provider vectors enter the system (ingestion before
+         * persistence, the query path before retrieval).
+         */
+        EMBEDDING_NOT_UNIT_NORM
     }
 
     private final Code code;

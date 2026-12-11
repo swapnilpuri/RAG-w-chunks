@@ -28,7 +28,8 @@ class SchemaContractTest {
             "V1__baseline_document_schema.sql",
             "V1_1__secondary_indexes.sql",
             "V1_2__runtime_grants_and_status_view.sql",
-            "V2__halfvec_hnsw_cosine_index.sql");
+            "V2__halfvec_hnsw_cosine_index.sql",
+            "V3__ingestion_identity_and_jobs.sql");
 
     @Test
     void manifestListsEveryMigrationInOrderWithFlywayChecksums() {
@@ -43,7 +44,7 @@ class SchemaContractTest {
         assertThat(SchemaContract.migrationManifest())
                 .as("db/rag-migrations-manifest.properties must be updated together with the migrations: %s", computed)
                 .containsExactlyEntriesOf(computed);
-        assertThat(SchemaContract.latestVersion()).isEqualTo("2");
+        assertThat(SchemaContract.latestVersion()).isEqualTo("3");
     }
 
     @Test
@@ -81,6 +82,30 @@ class SchemaContractTest {
                     .doesNotContain("DELETE FROM").doesNotContain("CREATE EXTENSION").doesNotContain("ALTER SYSTEM")
                     .doesNotContain("CREATE ROLE").doesNotContain("SUPERUSER");
         }
+    }
+
+    /**
+     * Batch 2B (HD-05): V3 is additive. It never rewrites, deletes, hashes or re-embeds existing rows (no
+     * UPDATE/DELETE/INSERT, no backfill), never touches document_chunks or the stored vectors, and the only
+     * object it drops is the V1 UNIQUE(filename) constraint that HD-05 supersedes.
+     */
+    @Test
+    void v3IsAdditiveAndDropsOnlyTheFilenameUniqueness() throws Exception {
+        String v3 = sql("V3__ingestion_identity_and_jobs.sql");
+        String upper = v3.toUpperCase();
+        assertThat(upper).doesNotContainPattern("(?m)^\\s*(UPDATE|INSERT|DELETE|TRUNCATE|COPY)\\b")
+                .doesNotContain("DOCUMENT_CHUNKS").doesNotContain("EMBEDDING").doesNotContain("CONCURRENTLY");
+        assertThat(upper.split("DROP ", -1)).as("exactly one DROP").hasSize(2);
+        assertThat(v3).contains("ALTER TABLE document_master DROP CONSTRAINT document_master_filename_key;")
+                .contains("ADD COLUMN content_hash VARCHAR(64),")
+                .contains("ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'READY';")
+                .contains("CHECK (status <> 'READY' OR content_hash IS NULL OR total_chunks > 0)")
+                .contains("CREATE UNIQUE INDEX document_master_content_hash_key ON document_master (content_hash)")
+                .contains("GRANT SELECT, INSERT, UPDATE ON TABLE ingestion_job TO rag_ingest;");
+        assertThat(v3).doesNotContain("rag_reader");
+        assertThat(DisposablePostgres.class.getClassLoader()
+                .getResource(SchemaContract.MIGRATION_LOCATION + "/V3__ingestion_identity_and_jobs.sql.conf"))
+                .as("V3 runs in one transaction (no .conf override)").isNull();
     }
 
     @Test
