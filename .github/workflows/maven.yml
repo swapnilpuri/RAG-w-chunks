@@ -113,7 +113,8 @@ jobs:
           set -euo pipefail
           python3 scripts/ci/check-maven-advisories.py --self-test
           python3 scripts/ci/check-maven-advisories.py --seeded-self-test
-          ./mvnw -B -ntp -q dependency:list -DoutputFile=target/dependency-list.txt -DappendOutput=false
+          # package in the same invocation, so that the sibling modules resolve from the reactor
+          ./mvnw -B -ntp -q -DskipTests package dependency:list -DoutputFile=target/dependency-list.txt -DappendOutput=false
           python3 scripts/ci/check-maven-advisories.py --report "$RUNNER_TEMP/osv-maven.json" \
             database-migrations/target/dependency-list.txt demorag/target/dependency-list.txt \
             document-streaming-ingestion-service/target/dependency-list.txt
