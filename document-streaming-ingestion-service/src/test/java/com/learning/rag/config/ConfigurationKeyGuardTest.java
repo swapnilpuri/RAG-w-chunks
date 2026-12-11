@@ -33,9 +33,11 @@ class ConfigurationKeyGuardTest {
     @Test
     void knownKeysStartAndUnknownOrRetiredKeysFailStartup() {
         runner.withPropertyValues("chunking.chunk-size=900", "rag.ingestion.recover-on-startup=false",
-                        "rag.ingestion.instance-lock.heartbeat-interval=2s")
+                        "rag.ingestion.instance-lock.heartbeat-interval=2s", "rag.ingestion.instance-lock.transaction-timeout=30s")
                 .run(context -> assertThat(context).hasNotFailed());
-        for (String retired : new String[] {"chunking.chunk-sise=1000", "rag.retrieval.top-k=5", "rag.ingestion.typo=1"}) {
+        // rag.ingestion.instance-lock.enabled is retired (REV-B2B-03-R1): ownership cannot be switched off.
+        for (String retired : new String[] {"chunking.chunk-sise=1000", "rag.retrieval.top-k=5", "rag.ingestion.typo=1",
+                "rag.ingestion.instance-lock.enabled=false", "rag.ingestion.instance-lock.enabled=true"}) {
             runner.withPropertyValues(retired).run(context -> assertThat(context).hasFailed().getFailure()
                     .rootCause().hasMessageContaining("Unknown configuration key").hasMessageContaining(retired.split("=")[0]));
         }
@@ -101,10 +103,12 @@ class ConfigurationKeyGuardTest {
         bad.put("CHUNKING_CHUNK_SISE", "900");                  // misspelt
         bad.put("RAG_INGESTION_RECOVER_ON_START", "true");      // misspelt
         bad.put("RAG_DATABASE_SCHEMA_CHECK", "true");           // unknown key in an owned namespace
+        bad.put("RAG_INGESTION_INSTANCE_LOCK_ENABLED", "false"); // retired: ownership cannot be disabled (REV-B2B-03-R1)
         assertThat(unknown(new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, bad)))
                 .containsExactlyInAnyOrder("CHUNKING_CHUNK_SISE (environment variable)",
                         "RAG_INGESTION_RECOVER_ON_START (environment variable)",
-                        "RAG_DATABASE_SCHEMA_CHECK (environment variable)");
+                        "RAG_DATABASE_SCHEMA_CHECK (environment variable)",
+                        "RAG_INGESTION_INSTANCE_LOCK_ENABLED (environment variable)");
     }
 
     @Test

@@ -10,10 +10,9 @@ import java.util.Optional;
  *
  * <p>State transitions validate their affected row counts (REV-B2B-01): a transition that does not find
  * its row in the expected state throws {@link IllegalStateException} and rolls back, instead of silently
- * succeeding. Progress writes ({@link #startJob}, {@link #recordHash}, {@link #createPendingDocument},
- * {@link #insertChunks}, {@link #publishAndComplete}, {@link #completeAsDuplicate}) are fenced by the
- * single-instance ownership lock when it is enabled (REV-B2B-03); cleanup writes are not, so an instance
- * that lost ownership can still remove its own staging and record its own failure.
+ * succeeding. Every write, progress and cleanup alike, can only commit while this instance owns ingestion
+ * (REV-B2B-03, REV-B2B-03-R1); an instance that lost ownership writes nothing, and the interrupted work is
+ * cleaned up by the next owner's startup recovery.
  */
 public interface IngestionStore {
 
@@ -24,6 +23,14 @@ public interface IngestionStore {
     /** An existing document with a given content hash. */
     record ExistingDocument(String id, String status) {
     }
+
+    /**
+     * Fails fast, without a write, when this instance does not own ingestion (checked before a run starts and
+     * before every provider call, so an instance without ownership neither writes nor calls the provider).
+     *
+     * @throws IngestionOwnershipException when it does not
+     */
+    void requireOwnership();
 
     /** Inserts a RUNNING job (attempt 1) and returns its id. */
     String startJob(String correlationId, String filename, String fileType);

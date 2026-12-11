@@ -278,6 +278,44 @@ class IngestionPipelineTest {
                 });
     }
 
+    // ------------------------------------------------------------------ REV-B2B-03-R1: ownership fails closed
+
+    @Test
+    void withoutOwnershipNothingIsWrittenAndTheProviderIsNeverCalled() throws Exception {
+        store.owned = false;
+        Path file = write("unowned.md", text(20, "unowned"));
+
+        assertThatThrownBy(() -> pipeline().ingest(file.toFile(), "unowned.md", "md", "c"))
+                .isInstanceOfSatisfying(IngestionFailedException.class, e -> {
+                    assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.OWNERSHIP_LOST);
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.jobId()).isNull();
+                });
+        assertThat(embedCalls.get()).as("no provider call without ownership").isZero();
+        assertThat(store.jobs).isEmpty();
+        assertThat(store.documents).isEmpty();
+    }
+
+    @Test
+    void ownershipLostDuringARunStopsProviderCallsBeforeTheNextBatchAndNothingIsPublished() throws Exception {
+        Path file = write("lost.md", text(40, "lost"));
+        TextEmbedder counting = embedder;
+        embedder = t -> {
+            float[] v = counting.embed(t);
+            if (embedCalls.get() == 3) {
+                store.owned = false; // the ownership session is lost while the first batch (3 chunks) is embedded
+            }
+            return v;
+        };
+
+        IngestionFailedException e = failure(file, "md");
+
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.OWNERSHIP_LOST);
+        assertThat(embedCalls.get()).as("only the batch that was already being embedded").isEqualTo(3);
+        assertThat(store.publishCalls).isZero();
+        assertThat(store.documents.values()).noneMatch(d -> "READY".equals(d.status()));
+    }
+
     @Test
     void batchSizeMustBePositive() {
         assertThatThrownBy(() -> new IngestionPipeline(store, new StreamingDocumentProcessor(),

@@ -94,6 +94,8 @@ public class IngestionPipeline {
         String type = fileType == null ? "" : fileType.toLowerCase();
         String jobId;
         try {
+            // Fail closed before any write or provider call when this instance does not own ingestion.
+            store.requireOwnership();
             jobId = store.startJob(correlationId, filename, type.length() > 10 ? type.substring(0, 10) : type);
         } catch (RuntimeException e) {
             IngestionFailureClass failureClass = classify(e) == IngestionFailureClass.OWNERSHIP_LOST
@@ -250,6 +252,8 @@ public class IngestionPipeline {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("embedding provider must not be called inside a database transaction");
         }
+        // No provider call for an instance that no longer owns ingestion (its batch could not be written).
+        store.requireOwnership();
         List<IngestionStore.ChunkRow> rows = new ArrayList<>(batch.size());
         for (StreamingChunkingService.Chunk chunk : batch) {
             float[] vector;

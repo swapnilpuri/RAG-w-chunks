@@ -4,8 +4,6 @@ import com.rag.learning.db.contract.EmbeddingVectors;
 import com.rag.learning.db.contract.SchemaContract;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.util.PGobject;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -16,13 +14,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * JDBC implementation of {@link IngestionStore} (Batch 2B, DEF-008). Plain JDBC instead of JPA keeps no
  * entity in a persistence context, so memory does not grow with the document. Each method runs in its own
- * short transaction ({@link TransactionTemplate}, explicit; no {@code @Transactional} self-invocation).
+ * short transaction (explicit; no {@code @Transactional} self-invocation).
+ *
+ * <p><b>Ownership (REV-B2B-03-R1).</b> Every write, progress and cleanup alike, runs through
+ * {@link IngestionOwnership#inOwnedTransaction}, that is on the ownership session of the single-instance
+ * lock, so it can only commit while this instance owns ingestion (see {@link IngestionInstanceLock}). The
+ * ownership is mandatory: there is no unfenced write path. Reads ({@link #findByHash}, {@link #jobStatus})
+ * use the pool; they change nothing.
  */
 @Component
 @Slf4j
@@ -30,29 +37,35 @@ public class JdbcIngestionStore implements IngestionStore {
 
     static final int MAX_FAILURE_MESSAGE = 500;
 
+    /** Pool connection, for reads only. */
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
-    /** The single-instance ownership lock; null when it is disabled (hermetic and unit configurations). */
-    private final IngestionInstanceLock lock;
+    /** The single-instance ownership; every write runs on its session. Never null. */
+    private final IngestionOwnership ownership;
 
-    @Autowired
-    public JdbcIngestionStore(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
-                              ObjectProvider<IngestionInstanceLock> lock) {
-        this(jdbc, transactionManager, lock.getIfAvailable());
-    }
-
-    JdbcIngestionStore(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, IngestionInstanceLock lock) {
+    public JdbcIngestionStore(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, IngestionOwnership ownership) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        this.lock = lock;
+        this.ownership = Objects.requireNonNull(ownership,
+                "ingestion ownership is mandatory: ingestion never writes without the single-instance lock (ADR-0002)");
     }
 
-    /** Ownership fence, inside the current write transaction (REV-B2B-03). */
-    private void fence() {
-        if (lock != null) {
-            lock.verifyInTransaction(jdbc);
-        }
+    /** One owned write transaction; {@code w} is bound to the ownership session's transaction. */
+    private <T> T write(Function<JdbcTemplate, T> work) {
+        return ownership.inOwnedTransaction(work);
+    }
+
+    private void writeVoid(Consumer<JdbcTemplate> work) {
+        ownership.inOwnedTransaction(w -> {
+            work.accept(w);
+            return null;
+        });
+    }
+
+    @Override
+    public void requireOwnership() {
+        ownership.assertOwned();
     }
 
     private static void requireOne(int updated, String what) {
@@ -64,9 +77,8 @@ public class JdbcIngestionStore implements IngestionStore {
     @Override
     public String startJob(String correlationId, String filename, String fileType) {
         String id = UUID.randomUUID().toString();
-        tx.executeWithoutResult(s -> {
-            fence();
-            requireOne(jdbc.update("INSERT INTO " + SchemaContract.JOB_TABLE
+        writeVoid(w -> {
+            requireOne(w.update("INSERT INTO " + SchemaContract.JOB_TABLE
                     + " (id, correlation_id, filename, file_type, status) VALUES (?, ?, ?, ?, 'RUNNING')",
                     id, correlationId, filename, fileType), "job " + id + " was not recorded");
         });
@@ -75,13 +87,12 @@ public class JdbcIngestionStore implements IngestionStore {
 
     @Override
     public int recordHash(String jobId, String contentHash) {
-        return tx.execute(s -> {
-            fence();
-            requireOne(jdbc.update("UPDATE " + SchemaContract.JOB_TABLE + " SET content_hash = ?, attempt = 1 + (SELECT count(*) FROM "
+        return write(w -> {
+            requireOne(w.update("UPDATE " + SchemaContract.JOB_TABLE + " SET content_hash = ?, attempt = 1 + (SELECT count(*) FROM "
                     + SchemaContract.JOB_TABLE + " j WHERE j.content_hash = ? AND j.status = 'FAILED' AND j.id <> ?) "
                     + "WHERE id = ? AND status = 'RUNNING'", contentHash, contentHash, jobId, jobId),
                     "job " + jobId + " is no longer RUNNING; its hash was not recorded");
-            Integer attempt = jdbc.queryForObject("SELECT attempt FROM " + SchemaContract.JOB_TABLE + " WHERE id = ?",
+            Integer attempt = w.queryForObject("SELECT attempt FROM " + SchemaContract.JOB_TABLE + " WHERE id = ?",
                     Integer.class, jobId);
             return attempt == null ? 1 : attempt;
         });
@@ -98,9 +109,8 @@ public class JdbcIngestionStore implements IngestionStore {
     public Optional<String> createPendingDocument(String filename, String fileType, String contentHash, String metadataJson) {
         String id = UUID.randomUUID().toString();
         try {
-            tx.executeWithoutResult(s -> {
-                fence();
-                requireOne(jdbc.update("INSERT INTO document_master (id, filename, file_type, total_chunks, "
+            writeVoid(w -> {
+                requireOne(w.update("INSERT INTO document_master (id, filename, file_type, total_chunks, "
                         + "metadata, ingested_at, content_hash, status) VALUES (?, ?, ?, 0, CAST(? AS jsonb), LOCALTIMESTAMP, ?, '"
                         + SchemaContract.DOCUMENT_STATUS_PENDING + "')", id, filename, fileType, metadataJson, contentHash),
                         "document " + id + " was not staged");
@@ -116,14 +126,13 @@ public class JdbcIngestionStore implements IngestionStore {
         if (chunks.isEmpty()) {
             return;
         }
-        tx.executeWithoutResult(s -> {
-            fence();
+        writeVoid(w -> {
             // The document must still be PENDING (not removed by a successor's recovery, not published):
             // lock its row for the rest of this transaction so recovery cannot delete it under the batch.
-            Integer pending = jdbc.query("SELECT 1 FROM document_master WHERE id = ? AND status = '"
+            Integer pending = w.query("SELECT 1 FROM document_master WHERE id = ? AND status = '"
                     + SchemaContract.DOCUMENT_STATUS_PENDING + "' FOR SHARE", rs -> rs.next() ? 1 : 0, documentId);
             requireOne(pending == null ? 0 : pending, "document " + documentId + " is no longer PENDING; chunks not written");
-            int[][] counts = jdbc.batchUpdate("INSERT INTO document_chunks (id, document_id, chunk_index, content, "
+            int[][] counts = w.batchUpdate("INSERT INTO document_chunks (id, document_id, chunk_index, content, "
                         + "embedding, token_count, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), LOCALTIMESTAMP)",
                 chunks, chunks.size(), (ps, row) -> {
                     ps.setString(1, UUID.randomUUID().toString());
@@ -153,19 +162,18 @@ public class JdbcIngestionStore implements IngestionStore {
 
     @Override
     public void publishAndComplete(String jobId, String documentId, int totalChunks, String metadataJson) {
-        tx.executeWithoutResult(s -> {
-            fence();
-            Integer chunkRows = jdbc.queryForObject("SELECT count(*) FROM document_chunks WHERE document_id = ?",
+        writeVoid(w -> {
+            Integer chunkRows = w.queryForObject("SELECT count(*) FROM document_chunks WHERE document_id = ?",
                     Integer.class, documentId);
             if (chunkRows == null || chunkRows != totalChunks) {
                 throw new IllegalStateException("document " + documentId + " has " + chunkRows + " chunk rows, expected "
                         + totalChunks + "; not published");
             }
-            requireOne(jdbc.update("UPDATE document_master SET status = '" + SchemaContract.DOCUMENT_STATUS_READY
+            requireOne(w.update("UPDATE document_master SET status = '" + SchemaContract.DOCUMENT_STATUS_READY
                     + "', total_chunks = ?, metadata = CAST(? AS jsonb) WHERE id = ? AND status = '"
                     + SchemaContract.DOCUMENT_STATUS_PENDING + "'", totalChunks, metadataJson, documentId),
                     "document " + documentId + " is no longer PENDING; not published");
-            requireOne(jdbc.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'SUCCEEDED', document_id = ?, "
+            requireOne(w.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'SUCCEEDED', document_id = ?, "
                     + "chunk_count = ?, finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'RUNNING'",
                     documentId, totalChunks, jobId),
                     "job " + jobId + " is no longer RUNNING; document " + documentId + " not published");
@@ -174,16 +182,15 @@ public class JdbcIngestionStore implements IngestionStore {
 
     @Override
     public boolean discardPending(String documentId) {
-        Integer deleted = tx.execute(s -> jdbc.update("DELETE FROM document_master WHERE id = ? AND status = '"
+        Integer deleted = write(w -> w.update("DELETE FROM document_master WHERE id = ? AND status = '"
                 + SchemaContract.DOCUMENT_STATUS_PENDING + "'", documentId));
         return deleted != null && deleted > 0;
     }
 
     @Override
     public void completeAsDuplicate(String jobId, String documentId) {
-        tx.executeWithoutResult(s -> {
-            fence();
-            requireOne(jdbc.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'SKIPPED_DUPLICATE', document_id = ?, "
+        writeVoid(w -> {
+            requireOne(w.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'SKIPPED_DUPLICATE', document_id = ?, "
                     + "chunk_count = 0, finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'RUNNING' "
                     + "AND EXISTS (SELECT 1 FROM document_master WHERE id = ? AND status = '"
                     + SchemaContract.DOCUMENT_STATUS_READY + "')", documentId, jobId, documentId),
@@ -195,7 +202,7 @@ public class JdbcIngestionStore implements IngestionStore {
     public void failJob(String jobId, IngestionFailureClass failureClass, String message, String documentId) {
         String bounded = message == null ? null
                 : message.length() > MAX_FAILURE_MESSAGE ? message.substring(0, MAX_FAILURE_MESSAGE) : message;
-        tx.executeWithoutResult(s -> requireOne(jdbc.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'FAILED', "
+        writeVoid(w -> requireOne(w.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'FAILED', "
                 + "failure_class = ?, retryable = ?, failure_message = ?, document_id = coalesce(?, document_id), "
                 + "finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'RUNNING'",
                 failureClass.name(), failureClass.retryable(), bounded, documentId, jobId),
@@ -209,16 +216,15 @@ public class JdbcIngestionStore implements IngestionStore {
     }
 
     /**
-     * Startup recovery. With the ownership lock enabled it runs only while this instance owns ingestion, and
-     * re-checks the lock inside the recovery transaction, so it can never remove another live instance's
-     * staging (REV-B2B-03).
+     * Startup recovery. It runs on the ownership session, so only the instance that owns ingestion can run
+     * it, and only after every transaction of a former owner has committed or been aborted; it can never
+     * remove a live owner's staging (REV-B2B-03, REV-B2B-03-R1).
      */
     @Override
     public int[] recoverInterrupted() {
-        return tx.execute(s -> {
-            fence();
-            int documents = jdbc.update("DELETE FROM document_master WHERE status = '" + SchemaContract.DOCUMENT_STATUS_PENDING + "'");
-            int jobs = jdbc.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'FAILED', failure_class = ?, "
+        return write(w -> {
+            int documents = w.update("DELETE FROM document_master WHERE status = '" + SchemaContract.DOCUMENT_STATUS_PENDING + "'");
+            int jobs = w.update("UPDATE " + SchemaContract.JOB_TABLE + " SET status = 'FAILED', failure_class = ?, "
                     + "retryable = true, failure_message = 'the service stopped while this job was running', "
                     + "finished_at = CURRENT_TIMESTAMP WHERE status = 'RUNNING'", IngestionFailureClass.INTERRUPTED.name());
             return new int[] {documents, jobs};

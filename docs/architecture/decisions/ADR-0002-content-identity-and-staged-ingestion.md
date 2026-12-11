@@ -32,7 +32,7 @@ Before this change the ingestion service had four problems:
    - Every state transition validates its affected row count: exactly one document row, one job row, and the written chunk rows matching the count. Any mismatch rolls the whole transaction back, so a `READY` document always has a `SUCCEEDED` owning job.
    - If the outcome of that commit is unknown (for example the connection broke during commit), the job row decides: `SUCCEEDED` means it committed.
 4. **No provider call inside a transaction.**
-   - Every write is a `REQUIRES_NEW` `TransactionTemplate` call on a separate bean (`JdbcIngestionStore`), so there is no self-invocation.
+   - Every write is one explicit transaction on a separate bean (`JdbcIngestionStore`), run on the ownership session (§8), so there is no self-invocation.
    - The pipeline asserts that no transaction is active before it calls the embedder.
 5. **Jobs.** `ingestion_job` holds one row per attempt: status, failure class, retryability, sanitised message, attempt number and correlation id.
    - On failure the staged document is deleted before the job is marked `FAILED`. A retry is therefore idempotent.
@@ -41,14 +41,15 @@ Before this change the ingestion service had four problems:
 7. **Recovery.** At startup (`rag.ingestion.recover-on-startup=true`):
    - every `PENDING` document is deleted, chunks cascading;
    - every `RUNNING` job is marked `FAILED`/`INTERRUPTED` (retryable).
-8. **Single-instance boundary, enforced (REV-B2B-03).** The single-instance assumption is enforced, not just documented.
-   - At startup, before recovery and before the file route, the service takes a PostgreSQL **session-level advisory lock** (`pg_try_advisory_lock(0x52414749, 1)`). It holds the lock on a dedicated connection (not a pool connection) for its whole life.
-   - A second instance cannot take the lock. It fails to start (fail closed) and never runs recovery, so it cannot delete the first instance's in-flight staging.
-   - Every progress write (job start and hash, staging, chunk batches, publication, duplicate completion, recovery) re-checks in its own transaction, through `pg_locks`, that the lock is still granted to this instance's lock session. A heartbeat probes the lock session.
-   - If the session is lost (crash, connection loss, termination), the server releases the lock. The instance then refuses every further write and stops its file route (`OWNERSHIP_LOST`, retryable); it is never silently re-acquired.
-   - A successor can then take over and recover. Because publication is atomic, row-count validated and fenced, a successor's recovery can never leave a `READY` document with a failed or running owning job.
-   - Shutdown marks the instance non-owning before it releases the lock.
-   - The lock is advisory and needs no schema object or privilege. It is not distributed orchestration: there is one owner and no work sharing.
+8. **Single-instance boundary, enforced (REV-B2B-03, REV-B2B-03-R1).** The single-instance assumption is enforced, not just documented, and cannot be configured away.
+   - At startup, after the configuration and schema checks and before recovery and the file route, the service takes a PostgreSQL **session-level advisory lock** (`pg_try_advisory_lock(0x52414749, 1)`). It holds the lock on a dedicated connection, the **ownership session** (not a pool connection), for its whole life.
+   - A second instance cannot take the lock. It fails to start (fail closed) and never runs recovery, so it cannot delete the first instance's in-flight staging. An unreachable database also fails startup.
+   - **Every ingestion write (progress and cleanup) runs on the ownership session itself** (`IngestionOwnership.inOwnedTransaction`), one short transaction at a time. Reads (duplicate lookup, job status) use the pool.
+   - **Why this excludes stale-owner overlap.** A successor can take the lock only after the ownership session unlocked it (orderly shutdown, which first waits for the in-flight transaction and ends ownership) or ended. When a session ends, PostgreSQL aborts its open transaction *before* it releases its locks. So a stale owner's write either committed before the successor acquired the lock (and recovery then sees it; publication is atomic, so `READY`+`SUCCEEDED` or nothing) or is aborted; it can never commit after the successor took over, and a stale owner has no other connection to write on. A `pg_locks` check at the start of each write transaction remains as defence in depth only (REV-B2B-03-R1 replaced the former pool-connection fence, whose check could not cover the interval up to commit).
+   - **Bounds.** The ownership session has `statement_timeout` and `idle_in_transaction_session_timeout` (`rag.ingestion.instance-lock.transaction-timeout`, default 60s). A client stalled inside a transaction loses its session, and with it ownership, instead of blocking a successor indefinitely.
+   - If the session is lost (crash, connection loss, termination, the idle bound), the server releases the lock. The instance refuses every further write and provider call and stops its file route (`OWNERSHIP_LOST`, retryable); it is never silently re-acquired. Its interrupted work is cleaned up by the next owner's recovery.
+   - **No configuration bypass.** There is no property that disables ownership: the former `rag.ingestion.instance-lock.enabled` is rejected at startup as an unknown key, and `rag.ingestion.recover-on-startup=false` skips recovery only. Hermetic tests (no database) replace the ownership bean with a refusing test double from the test sources only.
+   - The lock is advisory and needs no schema object or privilege. It is not distributed orchestration: there is one owner and no work sharing. Writes of the one instance are serialized on its ownership session.
 
 ## Consequences
 
@@ -62,7 +63,8 @@ Before this change the ingestion service had four problems:
 All evidence is synthetic, using disposable databases and fake embedders (HD-16):
 - `IngestionIdentitySchemaIT` (7);
 - `IngestionDatabaseIT` (14);
-- `IngestionOwnershipIT` (6, REV-B2B-01/03);
-- `IngestionPipelineTest` (22, REV-B2B-01/02 included);
+- `IngestionOwnershipIT` (14, REV-B2B-01/03/03-R1, deterministic ownership-loss races included);
+- `IngestionOwnershipEnforcementTest` (6) and `HermeticIngestionOwnershipTest` (2) (REV-B2B-03-R1, no configuration bypass);
+- `IngestionPipelineTest` (24, REV-B2B-01/02/03-R1 included);
 - `HeapBoundedIngestionTest`;
 - `CanonicalTextTest`.

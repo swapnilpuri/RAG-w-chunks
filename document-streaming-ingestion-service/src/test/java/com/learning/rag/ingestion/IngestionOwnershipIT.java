@@ -1,5 +1,7 @@
 package com.learning.rag.ingestion;
 
+import com.learning.rag.processor.StreamingDocumentProcessor;
+import com.learning.rag.service.StreamingChunkingService;
 import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.db.it.DisposablePostgres;
 import com.rag.learning.db.it.DisposablePostgres.Server;
@@ -9,12 +11,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -23,10 +30,16 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /**
  * Single-instance ingestion ownership and atomic publication against a disposable PostgreSQL 17 database
@@ -40,6 +53,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *       refused in its transaction, the heartbeat reports the loss, and a successor recovers safely.</li>
  *   <li>Publication and job completion commit together (same transaction id) or not at all; every state
  *       transition validates its row count.</li>
+ *   <li>REV-B2B-03-R1, deterministic ownership-loss races: barriers hold the stale owner <em>inside</em> its
+ *       write transaction (after its ownership validation, before or after its writes) while its ownership
+ *       session is terminated ({@code pg_terminate_backend(pid, timeout)} returns once the backend has
+ *       exited) and a successor acquires ownership and recovers. The stale transaction can never commit after
+ *       the successor took over, no PENDING document or RUNNING job is orphaned, a successor's active work is
+ *       never removed, release waits for the in-flight transaction, the idle-in-transaction bound ends a
+ *       stalled owner, and the provider is never called while the ownership session is in a transaction.
+ *       Synchronization is by latches and database state, never by sleeping.</li>
  * </ul>
  */
 @Timeout(120)
@@ -90,20 +111,130 @@ class IngestionOwnershipIT {
                 SchemaContract.ROLE_INGEST, DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST)));
     }
 
-    private static JdbcIngestionStore store(JdbcTemplate jdbc, IngestionInstanceLock lock) {
-        return new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), lock);
+    private static JdbcIngestionStore store(JdbcTemplate jdbc, IngestionOwnership ownership) {
+        return new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), ownership);
     }
 
-    private static JdbcIngestionStore store(IngestionInstanceLock lock) {
-        return store(jdbc(), lock);
+    private static JdbcIngestionStore store(IngestionOwnership ownership) {
+        return store(jdbc(), ownership);
     }
 
-    private static ObjectProvider<IngestionInstanceLock> provider(IngestionInstanceLock lock) {
-        DefaultListableBeanFactory factory = new DefaultListableBeanFactory();
-        if (lock != null) {
-            factory.registerSingleton("lock", lock);
+    /** Called around every update statement of an owned write transaction, on the writing thread. */
+    interface UpdateHook {
+        void at(String phase, String sql);
+    }
+
+    /**
+     * The lock's ownership, with {@code hook} around each update of its write transactions (failure injection
+     * and barriers). The intercepted template is bound to the same ownership-session transaction.
+     */
+    private static IngestionOwnership intercepted(IngestionInstanceLock lock, UpdateHook hook) {
+        return new IngestionOwnership() {
+            @Override
+            public boolean owned() {
+                return lock.owned();
+            }
+
+            @Override
+            public void assertOwned() {
+                lock.assertOwned();
+            }
+
+            @Override
+            public <T> T inOwnedTransaction(Function<JdbcTemplate, T> work) {
+                return lock.inOwnedTransaction(session -> work.apply(new JdbcTemplate(session.getDataSource()) {
+                    @Override
+                    public int update(String sql, Object... args) {
+                        hook.at("before", sql);
+                        int n = super.update(sql, args);
+                        hook.at("after", sql);
+                        return n;
+                    }
+
+                    @Override
+                    public int update(String sql) {
+                        hook.at("before", sql);
+                        int n = super.update(sql);
+                        hook.at("after", sql);
+                        return n;
+                    }
+
+                    @Override
+                    public <R> int[][] batchUpdate(String sql, java.util.Collection<R> batchArgs, int batchSize,
+                                                   org.springframework.jdbc.core.ParameterizedPreparedStatementSetter<R> pss) {
+                        hook.at("before", sql);
+                        int[][] n = super.batchUpdate(sql, batchArgs, batchSize, pss);
+                        hook.at("after", sql);
+                        return n;
+                    }
+                }));
+            }
+
+            @Override
+            public void onLoss(Runnable listener) {
+                lock.onLoss(listener);
+            }
+        };
+    }
+
+    /** A one-shot barrier: the writer {@link #pass()}es (and waits), the test awaits it and then opens it. */
+    static final class Barrier {
+        private final CountDownLatch reached = new CountDownLatch(1);
+        private final CountDownLatch release = new CountDownLatch(1);
+
+        void pass() {
+            reached.countDown();
+            try {
+                if (!release.await(60, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("barrier never opened");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
         }
-        return factory.getBeanProvider(IngestionInstanceLock.class);
+
+        /** Waits until the writer is at the barrier; fails at once with the writer's own error if it ended first. */
+        void awaitReached(Future<?> writer) throws Exception {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            while (!reached.await(50, TimeUnit.MILLISECONDS)) {
+                if (writer.isDone()) {
+                    writer.get(); // rethrows the writer's failure
+                    throw new AssertionError("the writer ended without reaching the barrier");
+                }
+                assertThat(System.nanoTime()).as("the writer reached the barrier").isLessThan(deadline);
+            }
+        }
+
+        void open() {
+            release.countDown();
+        }
+    }
+
+    /** Terminates the backend and returns only once it has exited (PostgreSQL 14+ timeout form). */
+    private static void terminateAndWait(int pid) throws Exception {
+        assertThat(rows("SELECT pg_terminate_backend(?, 30000)", pid)).as("backend %s exited", pid).containsExactly(List.of(true));
+        assertThat(rows("SELECT count(*) FROM pg_stat_activity WHERE pid = ?", pid)).containsExactly(List.of(0L));
+    }
+
+    /** The cause chain contains an {@link IngestionOwnershipException}. */
+    private static boolean ownershipFailure(Throwable failure) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof IngestionOwnershipException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void assertNoOrphans() throws Exception {
+        assertThat(rows("SELECT count(*) FROM document_master WHERE status = 'PENDING'")).as("no PENDING document").containsExactly(List.of(0L));
+        assertThat(rows("SELECT count(*) FROM ingestion_job WHERE status = 'RUNNING'")).as("no RUNNING job").containsExactly(List.of(0L));
+        assertThat(rows("SELECT count(*) FROM document_master d WHERE d.status = 'READY' AND d.content_hash IS NOT NULL "
+                + "AND NOT EXISTS (SELECT 1 FROM ingestion_job j WHERE j.document_id = d.id AND j.status = 'SUCCEEDED')"))
+                .as("every READY document has a SUCCEEDED job").containsExactly(List.of(0L));
+        assertThat(rows("SELECT count(*) FROM document_chunks c WHERE NOT EXISTS (SELECT 1 FROM document_master d WHERE d.id = c.document_id)"))
+                .containsExactly(List.of(0L));
     }
 
     private static List<List<Object>> rows(String sql, Object... params) throws Exception {
@@ -155,11 +286,12 @@ class IngestionOwnershipIT {
         assertThatThrownBy(second::acquire).isInstanceOf(IngestionOwnershipException.class)
                 .hasMessageContaining("another ingestion instance owns this database");
         assertThat(second.owned()).isFalse();
-        // The second instance cannot run startup recovery, with or without its lock bean ...
-        assertThatThrownBy(() -> new IngestionRecovery(store(second), provider(second)).afterPropertiesSet())
+        // The second instance cannot run startup recovery, and neither recovery nor a store exists without ownership ...
+        assertThatThrownBy(() -> new IngestionRecovery(store(second), second).afterPropertiesSet())
                 .isInstanceOf(IngestionOwnershipException.class);
-        assertThatThrownBy(() -> new IngestionRecovery(store(second), provider(null)).afterPropertiesSet())
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("requires the single-instance ingestion lock");
+        assertThatThrownBy(() -> new IngestionRecovery(store(second), null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> store((IngestionOwnership) null)).isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("ingestion ownership is mandatory");
         // ... nor any fenced write, recovery included.
         assertThatThrownBy(() -> store(second).recoverInterrupted()).isInstanceOf(IngestionOwnershipException.class);
         assertThatThrownBy(() -> store(second).startJob("c", "x.md", "md")).isInstanceOf(IngestionOwnershipException.class);
@@ -203,14 +335,14 @@ class IngestionOwnershipIT {
         Staged interrupted = stage(firstStore, "interrupted");
 
         // Connection loss of the lock session (here: terminated by the administrator).
-        assertThat(rows("SELECT pg_terminate_backend(?)", first.backendPid())).containsExactly(List.of(true));
+        terminateAndWait(first.backendPid());
 
         // Writes of the former owner are refused inside their transactions, before the heartbeat noticed.
         assertThatThrownBy(() -> firstStore.insertChunks(interrupted.documentId(),
                 List.of(new IngestionStore.ChunkRow(1, "more", UNIT, 1, "{}")))).isInstanceOf(IngestionOwnershipException.class);
         assertThat(rows("SELECT count(*) FROM document_chunks WHERE document_id = ?", interrupted.documentId()))
                 .as("the refused batch rolled back").containsExactly(List.of(1L));
-        assertThat(lossReported.await(20, TimeUnit.SECONDS)).as("the heartbeat or the fence reported the loss").isTrue();
+        assertThat(lossReported.await(20, TimeUnit.SECONDS)).as("the failed write or the heartbeat reported the loss").isTrue();
         assertThat(first.owned()).isFalse();
         assertThat(first.lost()).isTrue();
         assertThatThrownBy(() -> firstStore.publishAndComplete(interrupted.jobId(), interrupted.documentId(), 1, "{}"))
@@ -220,7 +352,7 @@ class IngestionOwnershipIT {
         IngestionInstanceLock successor = lock();
         successor.acquire();
         JdbcIngestionStore successorStore = store(successor);
-        IngestionRecovery recovery = new IngestionRecovery(successorStore, provider(successor));
+        IngestionRecovery recovery = new IngestionRecovery(successorStore, successor);
         recovery.afterPropertiesSet();
         assertThat(recovery.recovered()).containsExactly(1, 1);
         assertThat(rows("SELECT count(*) FROM document_master WHERE id = ?", interrupted.documentId())).containsExactly(List.of(0L));
@@ -264,16 +396,12 @@ class IngestionOwnershipIT {
     void aFailureWhileCompletingTheJobRollsBackThePublication() throws Exception {
         IngestionInstanceLock owner = lock();
         owner.acquire();
-        JdbcTemplate failing = new JdbcTemplate(jdbc().getDataSource()) {
-            @Override
-            public int update(String sql, Object... args) {
-                if (sql.contains("SET status = 'SUCCEEDED'")) {
-                    throw new org.springframework.dao.DataAccessResourceFailureException("synthetic failure completing the job");
-                }
-                return super.update(sql, args);
+        IngestionOwnership failing = intercepted(owner, (phase, sql) -> {
+            if ("before".equals(phase) && sql.contains("SET status = 'SUCCEEDED'")) {
+                throw new org.springframework.dao.DataAccessResourceFailureException("synthetic failure completing the job");
             }
-        };
-        JdbcIngestionStore store = store(failing, owner);
+        });
+        JdbcIngestionStore store = store(failing);
         Staged staged = stage(store, "rollback");
 
         assertThatThrownBy(() -> store.publishAndComplete(staged.jobId(), staged.documentId(), 1, "{}"))
@@ -283,6 +411,7 @@ class IngestionOwnershipIT {
                 .as("the document update rolled back with the failed job update").containsExactly(List.of("PENDING", 0));
         assertThat(rows("SELECT status FROM ingestion_job WHERE id = ?", staged.jobId())).containsExactly(List.of("RUNNING"));
         assertThat(store.jobStatus(staged.jobId())).contains("RUNNING");
+        assertThat(owner.owned()).as("a failed transaction on a live ownership session keeps ownership").isTrue();
     }
 
     @Test
@@ -320,5 +449,274 @@ class IngestionOwnershipIT {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(rows("SELECT count(*) FROM document_chunks WHERE content = 'orphan'")).containsExactly(List.of(0L));
         assertThat(store.jobStatus("no-such-job")).isEmpty();
+    }
+
+    // ------------------------------------------------------------------ REV-B2B-03-R1: ownership-loss races
+
+    /** Runs {@code write} on its own thread; the test thread drives the race. */
+    private static Future<?> onWriterThread(ExecutorService writer, Runnable write) {
+        return writer.submit(write);
+    }
+
+    private static String state(int pid) throws Exception {
+        List<List<Object>> r = rows("SELECT state FROM pg_stat_activity WHERE pid = ?", pid);
+        return r.isEmpty() ? "gone" : (String) r.getFirst().getFirst();
+    }
+
+    @ParameterizedTest(name = "stale owner held {0}")
+    @ValueSource(strings = {"after:INSERT INTO document_chunks", "before:UPDATE document_master SET status = 'READY'",
+            "after:UPDATE document_master SET status = 'READY'", "after:UPDATE ingestion_job SET status = 'SUCCEEDED'"})
+    void aStaleOwnerHeldInsideItsWriteTransactionNeverCommitsOnceASuccessorTookOverAndRecovered(String point) throws Exception {
+        String phase = point.substring(0, point.indexOf(':'));
+        String marker = point.substring(point.indexOf(':') + 1);
+        boolean chunks = marker.startsWith("INSERT INTO document_chunks");
+        IngestionInstanceLock stale = lock();
+        stale.acquire();
+        int stalePid = stale.backendPid();
+        Staged staged = stage(store(stale), "stale-" + Math.abs(point.hashCode()));
+        Barrier barrier = new Barrier();
+        AtomicInteger hits = new AtomicInteger();
+        AtomicInteger writerPid = new AtomicInteger(-1);
+        JdbcIngestionStore staleStore = store(intercepted(stale, (p, sql) -> {
+            if (p.equals(phase) && sql.startsWith(marker) && hits.getAndIncrement() == 0) {
+                barrier.pass();
+            }
+        }));
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        try {
+            // 1. Instance A enters a protected write transaction and passes its ownership validation.
+            Future<?> write = onWriterThread(writer, () -> {
+                if (chunks) {
+                    staleStore.insertChunks(staged.documentId(), List.of(new IngestionStore.ChunkRow(1, "stale chunk", UNIT, 1, "{}")));
+                } else {
+                    staleStore.publishAndComplete(staged.jobId(), staged.documentId(), 1, "{}");
+                }
+            });
+            barrier.awaitReached(write);
+            // A is inside its write transaction (on whatever backend it writes; checked at the end).
+            List<List<Object>> inTransaction = rows("SELECT pid FROM pg_stat_activity WHERE state = 'idle in transaction' "
+                    + "AND datname = current_database() AND usename = ?", SchemaContract.ROLE_INGEST);
+            assertThat(inTransaction).as("exactly one open write transaction of A").hasSize(1);
+            writerPid.set((Integer) inTransaction.getFirst().getFirst());
+            IngestionInstanceLock early = lock();
+            assertThatThrownBy(early::acquire).as("nobody takes over while A's session lives")
+                    .isInstanceOf(IngestionOwnershipException.class);
+
+            // 2. Ownership is interrupted after A's validation: its session ends (the backend has exited).
+            terminateAndWait(stalePid);
+
+            // 3. Instance B acquires ownership and recovers.
+            IngestionInstanceLock successor = lock();
+            successor.acquire();
+            IngestionRecovery recovery = new IngestionRecovery(store(successor), successor);
+            recovery.afterPropertiesSet();
+            assertThat(recovery.recovered()).as("A's work was uncommitted staging when B recovered").containsExactly(1, 1);
+            Staged active = stage(store(successor), "successor-" + Math.abs(point.hashCode()));
+
+            // 4. A resumes: its transaction can neither commit nor touch B's state.
+            barrier.open();
+            assertThatThrownBy(write::get).isInstanceOf(java.util.concurrent.ExecutionException.class)
+                    .satisfies(e -> assertThat(ownershipFailure(e.getCause())).as("classified as ownership loss: %s", e.getCause()).isTrue());
+            assertThat(stale.owned()).isFalse();
+            assertThat(stale.lost()).isTrue();
+
+            // 5. No stale write survived; recovery's outcome stands; B's active work is untouched.
+            assertThat(rows("SELECT count(*) FROM document_master WHERE id = ?", staged.documentId())).containsExactly(List.of(0L));
+            assertThat(rows("SELECT count(*) FROM document_chunks WHERE content = 'stale chunk'")).containsExactly(List.of(0L));
+            assertThat(rows("SELECT status, failure_class FROM ingestion_job WHERE id = ?", staged.jobId()))
+                    .containsExactly(List.of("FAILED", "INTERRUPTED"));
+            assertThat(rows("SELECT status FROM document_master WHERE id = ?", active.documentId())).containsExactly(List.of("PENDING"));
+            assertThat(rows("SELECT status FROM ingestion_job WHERE id = ?", active.jobId())).containsExactly(List.of("RUNNING"));
+
+            // 6. A never silently re-acquires (restart required); B completes; nothing is orphaned.
+            assertThatThrownBy(stale::acquire).hasMessageContaining("restart the instance");
+            assertThatThrownBy(() -> staleStore.publishAndComplete(active.jobId(), active.documentId(), 1, "{}"))
+                    .isInstanceOf(IngestionOwnershipException.class);
+            store(successor).publishAndComplete(active.jobId(), active.documentId(), 1, "{}");
+            assertNoOrphans();
+            // Why: A's write transaction ran on its ownership session, which had to end before B could acquire.
+            assertThat(writerPid.get()).as("A's write transaction ran on its ownership session").isEqualTo(stalePid);
+        } finally {
+            barrier.open();
+            writer.shutdownNow();
+        }
+    }
+
+    @Test
+    void aStaleOwnersAdmittedRecoveryCannotDeleteTheActiveWorkOfAValidSuccessor() throws Exception {
+        IngestionInstanceLock stale = lock();
+        stale.acquire();
+        int stalePid = stale.backendPid();
+        Barrier barrier = new Barrier();
+        JdbcIngestionStore staleStore = store(intercepted(stale, (p, sql) -> {
+            if ("before".equals(p) && sql.startsWith("DELETE FROM document_master WHERE status = 'PENDING'")) {
+                barrier.pass();
+            }
+        }));
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        try {
+            // A's recovery transaction is admitted (ownership validated) and held before its DELETE.
+            Future<?> staleRecovery = onWriterThread(writer, staleStore::recoverInterrupted);
+            barrier.awaitReached(staleRecovery);
+            terminateAndWait(stalePid);
+
+            // B owns ingestion and has active staging when A's recovery resumes.
+            IngestionInstanceLock successor = lock();
+            successor.acquire();
+            Staged active = stage(store(successor), "successor-active");
+            barrier.open();
+            assertThatThrownBy(staleRecovery::get).satisfies(e -> assertThat(ownershipFailure(e.getCause())).isTrue());
+
+            assertThat(rows("SELECT status FROM document_master WHERE id = ?", active.documentId())).containsExactly(List.of("PENDING"));
+            assertThat(rows("SELECT count(*) FROM document_chunks WHERE document_id = ?", active.documentId())).containsExactly(List.of(1L));
+            assertThat(rows("SELECT status FROM ingestion_job WHERE id = ?", active.jobId())).containsExactly(List.of("RUNNING"));
+            // Neither the former owner nor a third instance can run recovery against B's work.
+            assertThatThrownBy(staleStore::recoverInterrupted).isInstanceOf(IngestionOwnershipException.class);
+            IngestionInstanceLock third = lock();
+            assertThatThrownBy(third::acquire).isInstanceOf(IngestionOwnershipException.class);
+            assertThatThrownBy(() -> new IngestionRecovery(store(third), third).afterPropertiesSet())
+                    .isInstanceOf(IngestionOwnershipException.class);
+            assertThat(rows("SELECT status FROM document_master WHERE id = ?", active.documentId())).containsExactly(List.of("PENDING"));
+
+            store(successor).publishAndComplete(active.jobId(), active.documentId(), 1, "{}");
+            assertNoOrphans();
+        } finally {
+            barrier.open();
+            writer.shutdownNow();
+        }
+    }
+
+    @Test
+    void releaseWaitsForTheInFlightTransactionAndTheSuccessorSeesItsCommittedResult() throws Exception {
+        IngestionInstanceLock owner = lock();
+        owner.acquire();
+        int ownerPid = owner.backendPid();
+        Staged staged = stage(store(owner), "release");
+        Barrier barrier = new Barrier();
+        JdbcIngestionStore ownerStore = store(intercepted(owner, (p, sql) -> {
+            if ("after".equals(p) && sql.startsWith("UPDATE ingestion_job SET status = 'SUCCEEDED'")) {
+                barrier.pass();
+            }
+        }));
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        Thread closer = new Thread(owner::close, "release-during-write");
+        try {
+            Future<?> publish = onWriterThread(writer,
+                    () -> ownerStore.publishAndComplete(staged.jobId(), staged.documentId(), 1, "{}"));
+            barrier.awaitReached(publish);
+            closer.start();
+            // The release blocks on the ownership session until the in-flight transaction ends.
+            await().atMost(Duration.ofSeconds(30)).until(() -> closer.getState() == Thread.State.WAITING);
+            assertThat(rows("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid = ?", ownerPid))
+                    .as("the lock is still held while the transaction is in flight").containsExactly(List.of(1L));
+            IngestionInstanceLock successor = lock();
+            assertThatThrownBy(successor::acquire).isInstanceOf(IngestionOwnershipException.class);
+
+            barrier.open();
+            publish.get(30, TimeUnit.SECONDS);
+            closer.join(30_000);
+            assertThat(closer.isAlive()).isFalse();
+            assertThat(owner.owned()).isFalse();
+            assertThat(rows("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = ?",
+                    (long) IngestionInstanceLock.LOCK_KEY_NAMESPACE)).containsExactly(List.of(0L));
+
+            // The successor takes over after the release and leaves the committed publication alone.
+            successor.acquire();
+            IngestionRecovery recovery = new IngestionRecovery(store(successor), successor);
+            recovery.afterPropertiesSet();
+            assertThat(recovery.recovered()).containsExactly(0, 0);
+            assertThat(rows("SELECT d.status, j.status FROM document_master d JOIN ingestion_job j ON j.document_id = d.id "
+                    + "WHERE d.id = ?", staged.documentId())).containsExactly(List.of("READY", "SUCCEEDED"));
+            assertNoOrphans();
+        } finally {
+            barrier.open();
+            writer.shutdownNow();
+            closer.join(30_000);
+        }
+    }
+
+    @Test
+    void aStalledOwnerIsEndedByTheIdleInTransactionBoundAndCannotBlockOrOverlapASuccessor() throws Exception {
+        // A long heartbeat, so only the server-side bound (1 s idle in transaction) can end the session.
+        IngestionInstanceLock stalled = new IngestionInstanceLock(DisposablePostgres.url(Server.PG17, database),
+                SchemaContract.ROLE_INGEST, DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST),
+                Duration.ofMinutes(5), Duration.ofSeconds(1));
+        locks.add(stalled);
+        stalled.acquire();
+        int stalledPid = stalled.backendPid();
+        Staged staged = stage(store(stalled), "stalled");
+        Barrier barrier = new Barrier();
+        JdbcIngestionStore stalledStore = store(intercepted(stalled, (p, sql) -> {
+            if ("after".equals(p) && sql.startsWith("UPDATE document_master SET status = 'READY'")) {
+                barrier.pass();
+            }
+        }));
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> publish = onWriterThread(writer,
+                    () -> stalledStore.publishAndComplete(staged.jobId(), staged.documentId(), 1, "{}"));
+            barrier.awaitReached(publish);
+            // The client stalls inside its transaction; the server ends the session at the bound (a condition on
+            // the database, not a sleep), aborting the transaction and releasing the lock.
+            await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(100))
+                    .until(() -> "gone".equals(state(stalledPid)));
+
+            IngestionInstanceLock successor = lock();
+            successor.acquire();
+            IngestionRecovery recovery = new IngestionRecovery(store(successor), successor);
+            recovery.afterPropertiesSet();
+            assertThat(recovery.recovered()).containsExactly(1, 1);
+
+            barrier.open();
+            assertThatThrownBy(publish::get).satisfies(e -> assertThat(ownershipFailure(e.getCause())).isTrue());
+            assertThat(stalled.lost()).isTrue();
+            assertThat(rows("SELECT count(*) FROM document_master WHERE id = ?", staged.documentId())).containsExactly(List.of(0L));
+            assertThat(rows("SELECT status, failure_class FROM ingestion_job WHERE id = ?", staged.jobId()))
+                    .containsExactly(List.of("FAILED", "INTERRUPTED"));
+            assertNoOrphans();
+        } finally {
+            barrier.open();
+            writer.shutdownNow();
+        }
+    }
+
+    @Test
+    void theProviderIsNeverCalledWhileTheOwnershipSessionIsInATransaction(@TempDir Path dir) throws Exception {
+        // A long heartbeat: a probe running at the moment of a provider call would show the session "active".
+        IngestionInstanceLock owner = new IngestionInstanceLock(DisposablePostgres.url(Server.PG17, database),
+                SchemaContract.ROLE_INGEST, DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST), Duration.ofMinutes(5));
+        locks.add(owner);
+        owner.acquire();
+        int ownerPid = owner.backendPid();
+        List<String> sessionStates = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AtomicInteger calls = new AtomicInteger();
+        TextEmbedder embedder = text -> {
+            calls.incrementAndGet();
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            try {
+                sessionStates.add(state(ownerPid));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return UNIT;
+        };
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            text.append("Paragraph ").append(i).append(": synthetic text for the provider-outside-transaction check.\n\n");
+        }
+        Path file = Files.writeString(dir.resolve("provider.md"), text);
+        IngestionPipeline pipeline = new IngestionPipeline(store(owner), new StreamingDocumentProcessor(),
+                new StreamingChunkingService(), embedder, new JsonMapper(), 2);
+
+        IngestionResult result = pipeline.ingest(file.toFile(), "provider.md", "md", "provider");
+
+        assertThat(result.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        assertThat(result.chunkCount()).isGreaterThan(2);
+        assertThat(calls.get()).isEqualTo(result.chunkCount());
+        assertThat(sessionStates).as("the ownership session was idle (no open transaction) at every provider call")
+                .hasSize(result.chunkCount()).containsOnly("idle");
+        assertThat(rows("SELECT d.status, j.status FROM document_master d JOIN ingestion_job j ON j.document_id = d.id "
+                + "WHERE d.id = ?", result.documentId())).containsExactly(List.of("READY", "SUCCEEDED"));
+        assertNoOrphans();
     }
 }

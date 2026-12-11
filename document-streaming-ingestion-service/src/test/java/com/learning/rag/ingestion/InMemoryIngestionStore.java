@@ -38,6 +38,19 @@ class InMemoryIngestionStore implements IngestionStore {
     boolean discardChunkRows;
     long insertedChunks;
 
+    /** Ownership of this (test) instance; when false, requireOwnership and every write refuse. */
+    volatile boolean owned = true;
+    /** Number of requireOwnership calls. */
+    int ownershipChecks;
+
+    @Override
+    public synchronized void requireOwnership() {
+        ownershipChecks++;
+        if (!owned) {
+            throw new IngestionOwnershipException("test store: this instance does not own ingestion");
+        }
+    }
+
     @Override
     public synchronized String startJob(String correlationId, String filename, String fileType) {
         String id = UUID.randomUUID().toString();

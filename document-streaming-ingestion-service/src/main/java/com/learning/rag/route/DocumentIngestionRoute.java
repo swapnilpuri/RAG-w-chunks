@@ -1,7 +1,7 @@
 package com.learning.rag.route;
 
 import com.learning.rag.ingestion.IngestionFailedException;
-import com.learning.rag.ingestion.IngestionInstanceLock;
+import com.learning.rag.ingestion.IngestionOwnership;
 import com.learning.rag.ingestion.IngestionRecovery;
 import com.learning.rag.ingestion.IngestionResult;
 import com.learning.rag.service.StreamingIngestionService;
@@ -40,7 +40,7 @@ public class DocumentIngestionRoute extends RouteBuilder {
     public static final String CORRELATION_HEADER = "RagCorrelationId";
 
     private final StreamingIngestionService streamingIngestionService;
-    private final IngestionInstanceLock instanceLock;
+    private final IngestionOwnership ownership;
 
     @Value("${document.archive.path}")
     private String archiveFolder;
@@ -62,11 +62,12 @@ public class DocumentIngestionRoute extends RouteBuilder {
 
     public DocumentIngestionRoute(StreamingIngestionService streamingIngestionService,
                                   ObjectProvider<IngestionRecovery> recovery,
-                                  ObjectProvider<IngestionInstanceLock> instanceLock) {
+                                  IngestionOwnership ownership) {
         this.streamingIngestionService = streamingIngestionService;
-        // The single-instance lock is acquired and startup recovery (when enabled) completes before any file
-        // is consumed (REV-B2B-03).
-        this.instanceLock = instanceLock.getIfAvailable();
+        // Ownership is mandatory and acquired, and startup recovery (when enabled) completes, before any file
+        // is consumed (REV-B2B-03, REV-B2B-03-R1). Every file is then ingested through the pipeline, which
+        // refuses to run, write or call the provider without ownership.
+        this.ownership = ownership;
         recovery.ifAvailable(r -> { });
     }
 
@@ -107,17 +108,15 @@ public class DocumentIngestionRoute extends RouteBuilder {
             return;
         }
 
-        if (instanceLock != null) {
-            // Ownership lost (lock session gone): stop consuming files. Writes are refused by the fence anyway.
-            instanceLock.onLoss(() -> {
-                try {
-                    getContext().getRouteController().stopRoute("document-file-polling");
-                    log.error("Stopped route 'document-file-polling': this instance no longer owns ingestion");
-                } catch (Exception e) {
-                    log.error("Could not stop route 'document-file-polling' after ownership loss", e);
-                }
-            });
-        }
+        // Ownership lost (ownership session gone): stop consuming files. Writes are refused anyway.
+        ownership.onLoss(() -> {
+            try {
+                getContext().getRouteController().stopRoute("document-file-polling");
+                log.error("Stopped route 'document-file-polling': this instance no longer owns ingestion");
+            } catch (Exception e) {
+                log.error("Could not stop route 'document-file-polling' after ownership loss", e);
+            }
+        });
 
         String failureDir = absolute(failureFolder);
         from("file:{{document.input.path}}"

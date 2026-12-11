@@ -23,7 +23,9 @@ import com.learning.rag.ingestion.IngestionResult;
 import com.learning.rag.ingestion.IngestionStore;
 import com.learning.rag.service.EmbeddingService;
 import com.learning.rag.service.StreamingIngestionService;
-import com.learning.rag.support.HermeticSpringBootTest;
+import com.learning.rag.support.HermeticTestProperties;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import com.rag.learning.db.contract.EmbeddingValidationException;
 import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.db.conformance.RuntimeSchemaVerifier.SchemaNotReadyException;
@@ -69,7 +71,9 @@ import static org.mockito.Mockito.when;
  * <p>Provider vectors are unit-norm since Batch 2B (embedding norm validation at write, AC-M1.3-07); the
  * mocks normalize the synthetic vectors, which are otherwise stored bit-identically as before.
  */
-@HermeticSpringBootTest
+@SpringBootTest
+@ActiveProfiles("test")
+@HermeticTestProperties // isolation, but the real ingestion ownership (not @HermeticSpringBootTest's refusing double)
 class IngestionDatabaseIT {
 
     private static final long SEED = 7_000_001L;
@@ -86,7 +90,6 @@ class IngestionDatabaseIT {
         registry.add("spring.datasource.password", () -> DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST));
         registry.add("rag.database.schema-validation.enabled", () -> "true");
         registry.add("rag.ingestion.recover-on-startup", () -> "true");
-        registry.add("rag.ingestion.instance-lock.enabled", () -> "true");
         registry.add("rag.ingestion.instance-lock.heartbeat-interval", () -> "1s");
         registry.add("embedding.batch-size", () -> "4");
     }
@@ -444,27 +447,29 @@ class IngestionDatabaseIT {
                     + "VALUES ('active-job', 'c', 'active.md', 'md', '" + hash + "', 'RUNNING')");
         }
         try {
-            List<String> args = List.of("--spring.profiles.active=test",
-                    "--spring.datasource.url=" + DisposablePostgres.url(Server.PG17, database),
-                    "--spring.datasource.username=" + SchemaContract.ROLE_INGEST,
-                    "--spring.datasource.password=" + DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST),
-                    "--rag.database.schema-validation.enabled=true",
-                    "--rag.ingestion.instance-lock.enabled=true",
-                    "--rag.ingestion.recover-on-startup=true",
-                    "--spring.main.web-application-type=none");
-            Throwable failure = null;
-            try (var ignored = new SpringApplicationBuilder(DocumentIngestionServiceApplication.class)
-                    .run(args.toArray(String[]::new))) {
-                // must not start
-            } catch (Throwable t) {
-                failure = t;
+            // With and without startup recovery: disabling recovery never disables ownership (REV-B2B-03-R1).
+            for (String recover : new String[] {"true", "false"}) {
+                List<String> args = List.of("--spring.profiles.active=test",
+                        "--spring.datasource.url=" + DisposablePostgres.url(Server.PG17, database),
+                        "--spring.datasource.username=" + SchemaContract.ROLE_INGEST,
+                        "--spring.datasource.password=" + DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST),
+                        "--rag.database.schema-validation.enabled=true",
+                        "--rag.ingestion.recover-on-startup=" + recover,
+                        "--spring.main.web-application-type=none");
+                Throwable failure = null;
+                try (var ignored = new SpringApplicationBuilder(DocumentIngestionServiceApplication.class)
+                        .run(args.toArray(String[]::new))) {
+                    // must not start
+                } catch (Throwable t) {
+                    failure = t;
+                }
+                assertThat(failure).as("the second instance must not start (recover-on-startup=%s)", recover).isNotNull();
+                assertThat(failure).hasRootCauseInstanceOf(IngestionOwnershipException.class)
+                        .rootCause().hasMessageContaining("another ingestion instance owns this database");
+                assertThat(rows("SELECT status FROM document_master WHERE id = 'active-doc'")).containsExactly(List.of("PENDING"));
+                assertThat(rows("SELECT status FROM ingestion_job WHERE id = 'active-job'")).containsExactly(List.of("RUNNING"));
+                assertThat(instanceLock.owned()).as("the first instance still owns ingestion").isTrue();
             }
-            assertThat(failure).as("the second instance must not start").isNotNull();
-            assertThat(failure).hasRootCauseInstanceOf(IngestionOwnershipException.class)
-                    .rootCause().hasMessageContaining("another ingestion instance owns this database");
-            assertThat(rows("SELECT status FROM document_master WHERE id = 'active-doc'")).containsExactly(List.of("PENDING"));
-            assertThat(rows("SELECT status FROM ingestion_job WHERE id = 'active-job'")).containsExactly(List.of("RUNNING"));
-            assertThat(instanceLock.owned()).as("the first instance still owns ingestion").isTrue();
         } finally {
             try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement()) {
                 s.execute("DELETE FROM document_master WHERE id = 'active-doc'");
