@@ -7,6 +7,13 @@ import java.util.Optional;
  * Persistence port of the ingestion pipeline (Batch 2B, DEF-008). Every method is one short, bounded
  * database transaction of its own; no method calls a provider and the pipeline never calls a provider
  * inside one of them.
+ *
+ * <p>State transitions validate their affected row counts (REV-B2B-01): a transition that does not find
+ * its row in the expected state throws {@link IllegalStateException} and rolls back, instead of silently
+ * succeeding. Progress writes ({@link #startJob}, {@link #recordHash}, {@link #createPendingDocument},
+ * {@link #insertChunks}, {@link #publishAndComplete}, {@link #completeAsDuplicate}) are fenced by the
+ * single-instance ownership lock when it is enabled (REV-B2B-03); cleanup writes are not, so an instance
+ * that lost ownership can still remove its own staging and record its own failure.
  */
 public interface IngestionStore {
 
@@ -35,15 +42,25 @@ public interface IngestionStore {
     /** Inserts a batch of chunks of a PENDING document in one transaction. */
     void insertChunks(String documentId, List<ChunkRow> chunks);
 
-    /** PENDING to READY with the final chunk count and metadata; fails if the document is not PENDING. */
-    void publish(String documentId, int totalChunks, String metadataJson);
+    /**
+     * Publishes the document and completes its job in <em>one</em> transaction (REV-B2B-01, AC-M1.2-06): the
+     * document goes PENDING to READY with its final chunk count and metadata, and the job RUNNING to
+     * SUCCEEDED. If either row is not in the expected state (exactly one row each), nothing changes and
+     * {@link IllegalStateException} is thrown; so a READY document always has a SUCCEEDED owning job.
+     */
+    void publishAndComplete(String jobId, String documentId, int totalChunks, String metadataJson);
 
     /** Removes a PENDING document and its chunks (failed or interrupted ingestion). Returns whether it existed. */
     boolean discardPending(String documentId);
 
-    void finishJob(String jobId, IngestionResult.Status status, String documentId, int chunkCount);
+    /** RUNNING to SKIPPED_DUPLICATE, pointing at the existing READY document; exactly one row or it throws. */
+    void completeAsDuplicate(String jobId, String documentId);
 
+    /** RUNNING to FAILED with its class; exactly one row or it throws (the job was already terminal). */
     void failJob(String jobId, IngestionFailureClass failureClass, String message, String documentId);
+
+    /** The job's current status, if the job exists (to resolve an ambiguous commit outcome). */
+    Optional<String> jobStatus(String jobId);
 
     /** Startup recovery: removes PENDING documents and marks RUNNING jobs INTERRUPTED. Returns {documents, jobs}. */
     int[] recoverInterrupted();

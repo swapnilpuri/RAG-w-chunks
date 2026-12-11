@@ -16,7 +16,6 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.io.Reader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,10 +33,18 @@ import java.util.Set;
  *   <li>identical content already READY is skipped ({@code SKIPPED_DUPLICATE}) with zero provider calls,
  *       whatever the filename; changed content under a reused filename becomes a separate document;</li>
  *   <li>a PENDING document is staged (the unique content-hash index decides concurrent races);</li>
- *   <li>pass 2 streams the same canonical text through the chunker; chunks are embedded in batches
- *       <em>outside</em> any database transaction, every vector is validated (dimension, finiteness, unit
- *       norm) and each batch is written in one short transaction;</li>
- *   <li>the document is published PENDING to READY and the job SUCCEEDED.</li>
+ *   <li>pass 2 streams the canonical text again through the chunker and, at the same time, through a
+ *       second SHA-256 ({@link CanonicalText#digesting}); chunks are embedded in batches <em>outside</em> any
+ *       database transaction, every vector is validated (dimension, finiteness, unit norm) and each batch is
+ *       written in one short transaction;</li>
+ *   <li>the second digest (hash and length of the whole pass-2 text) must equal the pass-1 digest, so the
+ *       persisted chunks are exactly the content the identity hash describes; a mismatch is
+ *       {@link IngestionFailureClass#CONTENT_CHANGED} and nothing is published (REV-B2B-02, bounded memory:
+ *       no copy of the text is kept);</li>
+ *   <li>the document is published PENDING to READY <em>and</em> the job completed SUCCEEDED in one short
+ *       transaction with row-count validation (REV-B2B-01), so a READY document always has a SUCCEEDED
+ *       owning job. If the outcome of that commit is unknown (for example the connection broke during
+ *       commit), the job row decides: SUCCEEDED means it committed.</li>
  * </ol>
  *
  * <p>On any failure the staged document and its chunks are removed and the job is marked FAILED with a
@@ -89,10 +96,14 @@ public class IngestionPipeline {
         try {
             jobId = store.startJob(correlationId, filename, type.length() > 10 ? type.substring(0, 10) : type);
         } catch (RuntimeException e) {
-            throw new IngestionFailedException(null, IngestionFailureClass.DATABASE_FAILURE,
-                    "the ingestion job could not be recorded", e);
+            IngestionFailureClass failureClass = classify(e) == IngestionFailureClass.OWNERSHIP_LOST
+                    ? IngestionFailureClass.OWNERSHIP_LOST : IngestionFailureClass.DATABASE_FAILURE;
+            throw new IngestionFailedException(null, failureClass, "the ingestion job could not be recorded", e);
         }
         String documentId = null;
+        String hash = null;
+        int chunks = 0;
+        boolean publishing = false;
         try {
             if (!SUPPORTED_TYPES.contains(type)) {
                 throw new StageFailure(IngestionFailureClass.UNSUPPORTED_FILE_TYPE, "unsupported file type '" + type + "'", null);
@@ -102,7 +113,7 @@ public class IngestionPipeline {
                 throw new StageFailure(IngestionFailureClass.NO_EXTRACTABLE_TEXT,
                         "the file has no extractable text (empty, whitespace-only or image-only)", null);
             }
-            String hash = digest.sha256();
+            hash = digest.sha256();
             int attempt = store.recordHash(jobId, hash);
             Optional<IngestionStore.ExistingDocument> existing = store.findByHash(hash);
             if (existing.isEmpty()) {
@@ -119,21 +130,34 @@ public class IngestionPipeline {
                     throw new StageFailure(IngestionFailureClass.DUPLICATE_IN_PROGRESS,
                             "identical content is being ingested by another job (document " + other.id() + ")", null);
                 }
-                store.finishJob(jobId, IngestionResult.Status.SKIPPED_DUPLICATE, other.id(), 0);
+                store.completeAsDuplicate(jobId, other.id());
                 log.info("Skipped {}: identical content is already ingested as document {} (job {}, 0 provider calls)",
                         filename, other.id(), jobId);
                 return new IngestionResult(jobId, IngestionResult.Status.SKIPPED_DUPLICATE, other.id(), 0, hash);
             }
 
-            int chunks = chunkEmbedAndWrite(file, type, documentId);
+            Pass2 pass2 = chunkEmbedAndWrite(file, type, documentId);
+            if (!pass2.digest().equals(digest)) {
+                throw new StageFailure(IngestionFailureClass.CONTENT_CHANGED, "the extracted content changed between the "
+                        + "hashing pass and the chunking pass (pass 1: " + digest.length() + " chars, " + abbreviate(digest.sha256())
+                        + "; pass 2: " + pass2.digest().length() + " chars, " + abbreviate(pass2.digest().sha256())
+                        + "); nothing was published", null);
+            }
+            chunks = pass2.chunks();
             if (chunks == 0) {
                 throw new StageFailure(IngestionFailureClass.NO_EXTRACTABLE_TEXT, "the canonical text produced no chunks", null);
             }
-            store.publish(documentId, chunks, metadata(file, digest.length(), chunks));
-            store.finishJob(jobId, IngestionResult.Status.SUCCEEDED, documentId, chunks);
+            publishing = true;
+            store.publishAndComplete(jobId, documentId, chunks, metadata(file, digest.length(), chunks));
             log.info("Ingested {} as document {}: {} chunks (job {}, attempt {})", filename, documentId, chunks, jobId, attempt);
             return new IngestionResult(jobId, IngestionResult.Status.SUCCEEDED, documentId, chunks, hash);
         } catch (Throwable failure) {
+            if (publishing && committed(jobId, failure)) {
+                // The publication committed although its call failed (ambiguous commit): it is a success.
+                log.warn("Publication of document {} committed despite a reported failure ({}); job {} is SUCCEEDED",
+                        documentId, failure.getClass().getSimpleName(), jobId);
+                return new IngestionResult(jobId, IngestionResult.Status.SUCCEEDED, documentId, chunks, hash);
+            }
             IngestionFailureClass failureClass = classify(failure);
             String message = failure instanceof StageFailure ? failure.getMessage() : describe(failureClass, failure);
             if (documentId != null) {
@@ -166,15 +190,39 @@ public class IngestionPipeline {
         }
     }
 
-    private int chunkEmbedAndWrite(File file, String type, String documentId) {
-        List<StreamingChunkingService.Chunk> pending = new ArrayList<>(batchSize);
-        Reader reader;
+    /** Outcome of pass 2: the number of chunks written and the digest of exactly the text that was chunked. */
+    record Pass2(int chunks, CanonicalText.Digest digest) {
+    }
+
+    /**
+     * True when the job row says the publication committed although the call reported a failure (REV-B2B-01).
+     * A failure to read the job row leaves the outcome unknown: the run is then reported failed, and the
+     * cleanup below only removes a document that is still PENDING, so a committed READY document is never
+     * removed; its job row stays SUCCEEDED.
+     */
+    private boolean committed(String jobId, Throwable failure) {
         try {
-            reader = CanonicalText.reader(processor.getDocumentReader(file, type));
+            return store.jobStatus(jobId).filter(IngestionResult.Status.SUCCEEDED.name()::equals).isPresent();
+        } catch (RuntimeException e) {
+            failure.addSuppressed(e);
+            return false;
+        }
+    }
+
+    private static String abbreviate(String sha256) {
+        return sha256.substring(0, 12) + "...";
+    }
+
+    private Pass2 chunkEmbedAndWrite(File file, String type, String documentId) {
+        List<StreamingChunkingService.Chunk> pending = new ArrayList<>(batchSize);
+        CanonicalText.DigestingReader reader;
+        try {
+            reader = CanonicalText.digesting(processor.getDocumentReader(file, type));
         } catch (IOException | RuntimeException e) {
             throw new StageFailure(IngestionFailureClass.EXTRACTION_FAILED, "the file could not be read", e);
         }
         int count;
+        CanonicalText.Digest pass2Digest;
         try {
             count = chunker.stream(reader, chunk -> {
                 pending.add(chunk);
@@ -183,6 +231,8 @@ public class IngestionPipeline {
                     pending.clear();
                 }
             });
+            // The chunker reads to the end; the digest refuses a text whose end was not reached.
+            pass2Digest = reader.endReached() ? reader.digest() : new CanonicalText.Digest("incomplete", -1);
         } catch (StreamingChunkingService.ChunkConsumerException e) {
             throw e.getCause() instanceof RuntimeException r ? r : new StageFailure(IngestionFailureClass.INTERNAL_ERROR,
                     "chunk processing failed", e.getCause());
@@ -192,7 +242,7 @@ public class IngestionPipeline {
         if (!pending.isEmpty()) {
             embedAndWrite(documentId, pending);
         }
-        return count;
+        return new Pass2(count, pass2Digest);
     }
 
     /** Embeds a batch outside any transaction, validates every vector, then writes the batch in one transaction. */
@@ -252,6 +302,11 @@ public class IngestionPipeline {
     static IngestionFailureClass classify(Throwable failure) {
         if (failure instanceof StageFailure stage) {
             return stage.failureClass;
+        }
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof IngestionOwnershipException) {
+                return IngestionFailureClass.OWNERSHIP_LOST;
+            }
         }
         for (Throwable t = failure; t != null; t = t.getCause()) {
             if (t instanceof DataAccessException || t instanceof java.sql.SQLException) {

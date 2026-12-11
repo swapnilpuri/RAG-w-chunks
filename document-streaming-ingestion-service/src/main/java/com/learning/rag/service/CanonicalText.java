@@ -54,24 +54,93 @@ public final class CanonicalText {
 
     /** Reads the canonical form of {@code source} to the end (and closes it), returning its SHA-256 and length. */
     public static Digest digest(Reader source) throws IOException {
-        MessageDigest sha;
-        try {
-            sha = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-        long length = 0;
-        try (Reader in = reader(source);
-             Writer utf8 = new OutputStreamWriter(new DigestOutputStream(OutputStream.nullOutputStream(), sha),
-                     StandardCharsets.UTF_8)) {
+        try (DigestingReader in = digesting(source)) {
             char[] buffer = new char[8192];
-            int n;
-            while ((n = in.read(buffer)) >= 0) {
-                utf8.write(buffer, 0, n);
-                length += n;
+            while (in.read(buffer) >= 0) {
+                // the digesting reader hashes what passes through
+            }
+            return in.digest();
+        }
+    }
+
+    /**
+     * Wraps a reader so that it yields the canonical form of its text and, at the same time, computes the
+     * same SHA-256 and length as {@link #digest(Reader)} over exactly the characters it returned (REV-B2B-02).
+     * Constant memory. Closing it closes the source.
+     */
+    public static DigestingReader digesting(Reader source) {
+        return new DigestingReader(reader(source));
+    }
+
+    /**
+     * A canonical reader that hashes every character it returns. {@link #digest()} is available once the
+     * end of the text has been read; before that the digest of the full text is unknown and
+     * {@link #digest()} throws, so a consumer that stopped early can never be mistaken for one that saw
+     * the whole text.
+     */
+    public static final class DigestingReader extends Reader {
+        private final Reader canonical;
+        private final MessageDigest sha;
+        private final Writer utf8;
+        private long length;
+        private boolean endReached;
+        private Digest result;
+
+        private DigestingReader(Reader canonical) {
+            this.canonical = canonical;
+            try {
+                this.sha = MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+            this.utf8 = new OutputStreamWriter(new DigestOutputStream(OutputStream.nullOutputStream(), sha),
+                    StandardCharsets.UTF_8);
+        }
+
+        @Override
+        public int read(char[] cbuf, int off, int len) throws IOException {
+            if (endReached) {
+                return -1;
+            }
+            int n = canonical.read(cbuf, off, len);
+            if (n < 0) {
+                endReached = true;
+                return -1;
+            }
+            utf8.write(cbuf, off, n);
+            length += n;
+            return n;
+        }
+
+        /** Whether the end of the canonical text has been read. */
+        public boolean endReached() {
+            return endReached;
+        }
+
+        /** Reads and hashes whatever the consumer left unread, up to the end of the text. */
+        public void drain() throws IOException {
+            char[] buffer = new char[8192];
+            while (read(buffer) >= 0) {
+                // hashed by read
             }
         }
-        return new Digest(HexFormat.of().formatHex(sha.digest()), length);
+
+        /** SHA-256 and length of the whole canonical text; only after the end has been read. */
+        public Digest digest() throws IOException {
+            if (!endReached) {
+                throw new IllegalStateException("the end of the canonical text has not been read");
+            }
+            if (result == null) {
+                utf8.flush();
+                result = new Digest(HexFormat.of().formatHex(sha.digest()), length);
+            }
+            return result;
+        }
+
+        @Override
+        public void close() throws IOException {
+            canonical.close();
+        }
     }
 
     /** Canonical form of a string (tests and small inputs). */

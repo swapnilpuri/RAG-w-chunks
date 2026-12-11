@@ -60,4 +60,36 @@ class CanonicalTextTest {
             assertThat(CanonicalText.of(canonical)).as("idempotent").isEqualTo(canonical);
         }
     }
+    @Test
+    void theDigestingReaderHashesExactlyWhatItReturnsAndEqualsTheDigest() throws Exception {
+        SplittableRandom r = new SplittableRandom(7);
+        for (int i = 0; i < 300; i++) {
+            String raw = (r.nextBoolean() ? "\uFEFF" : "") + StreamingChunkingPropertyTest.randomText(r, 3000);
+            CanonicalText.Digest expected = CanonicalText.digest(new StringReader(raw));
+            StringBuilder seen = new StringBuilder();
+            try (CanonicalText.DigestingReader in = CanonicalText.digesting(
+                    StreamingChunkingPropertyTest.jittery(raw, r.split(), 5))) {
+                char[] buffer = new char[1 + r.nextInt(64)];
+                int n;
+                while ((n = in.read(buffer, 0, buffer.length)) >= 0) {
+                    seen.append(buffer, 0, n);
+                }
+                assertThat(in.endReached()).isTrue();
+                assertThat(in.digest()).as("case %d", i).isEqualTo(expected);
+            }
+            assertThat(seen.toString()).isEqualTo(CanonicalText.of(raw));
+        }
+    }
+
+    @Test
+    void theDigestIsRefusedBeforeTheEndAndDrainCompletesIt() throws Exception {
+        String raw = "alpha beta gamma ".repeat(1000);
+        CanonicalText.DigestingReader in = CanonicalText.digesting(new StringReader(raw));
+        char[] buffer = new char[100];
+        assertThat(in.read(buffer)).isEqualTo(100);
+        org.assertj.core.api.Assertions.assertThatThrownBy(in::digest).isInstanceOf(IllegalStateException.class);
+        in.drain();
+        assertThat(in.digest()).isEqualTo(CanonicalText.digest(new StringReader(raw)));
+        assertThat(in.read(buffer)).isEqualTo(-1);
+    }
 }

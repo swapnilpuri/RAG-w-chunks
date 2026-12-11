@@ -1,6 +1,7 @@
 package com.learning.rag.route;
 
 import com.learning.rag.ingestion.IngestionFailedException;
+import com.learning.rag.ingestion.IngestionInstanceLock;
 import com.learning.rag.ingestion.IngestionRecovery;
 import com.learning.rag.ingestion.IngestionResult;
 import com.learning.rag.service.StreamingIngestionService;
@@ -39,6 +40,7 @@ public class DocumentIngestionRoute extends RouteBuilder {
     public static final String CORRELATION_HEADER = "RagCorrelationId";
 
     private final StreamingIngestionService streamingIngestionService;
+    private final IngestionInstanceLock instanceLock;
 
     @Value("${document.archive.path}")
     private String archiveFolder;
@@ -59,9 +61,12 @@ public class DocumentIngestionRoute extends RouteBuilder {
     private long readLockCheckInterval;
 
     public DocumentIngestionRoute(StreamingIngestionService streamingIngestionService,
-                                  ObjectProvider<IngestionRecovery> recovery) {
+                                  ObjectProvider<IngestionRecovery> recovery,
+                                  ObjectProvider<IngestionInstanceLock> instanceLock) {
         this.streamingIngestionService = streamingIngestionService;
-        // Startup recovery (when enabled) completes before any file is consumed.
+        // The single-instance lock is acquired and startup recovery (when enabled) completes before any file
+        // is consumed (REV-B2B-03).
+        this.instanceLock = instanceLock.getIfAvailable();
         recovery.ifAvailable(r -> { });
     }
 
@@ -100,6 +105,18 @@ public class DocumentIngestionRoute extends RouteBuilder {
         if (!pollingEnabled) {
             log.warn("File polling route 'document-file-polling' is not registered (document.polling.enabled=false)");
             return;
+        }
+
+        if (instanceLock != null) {
+            // Ownership lost (lock session gone): stop consuming files. Writes are refused by the fence anyway.
+            instanceLock.onLoss(() -> {
+                try {
+                    getContext().getRouteController().stopRoute("document-file-polling");
+                    log.error("Stopped route 'document-file-polling': this instance no longer owns ingestion");
+                } catch (Exception e) {
+                    log.error("Could not stop route 'document-file-polling' after ownership loss", e);
+                }
+            });
         }
 
         String failureDir = absolute(failureFolder);

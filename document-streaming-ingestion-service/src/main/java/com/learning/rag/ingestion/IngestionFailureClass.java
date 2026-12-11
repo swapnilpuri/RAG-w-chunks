@@ -25,6 +25,14 @@ public enum IngestionFailureClass {
     DUPLICATE_IN_PROGRESS(true),
     /** The service stopped while the job was running (recorded by startup recovery). */
     INTERRUPTED(true),
+    /**
+     * The canonical text of the second (chunking) extraction pass differs from the text hashed by the first
+     * pass (the file changed while it was ingested, or the extractor is not deterministic); nothing is
+     * published (REV-B2B-02). Retrying re-reads and re-hashes the file.
+     */
+    CONTENT_CHANGED(true),
+    /** This instance lost (or never had) ingestion ownership of the database (REV-B2B-03); nothing is published. */
+    OWNERSHIP_LOST(true),
     /** Any other failure. */
     INTERNAL_ERROR(false);
 

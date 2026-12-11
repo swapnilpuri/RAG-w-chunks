@@ -16,6 +16,8 @@ import com.learning.rag.DocumentIngestionServiceApplication;
 import com.learning.rag.config.DatabaseSchemaReadiness;
 import com.learning.rag.ingestion.IngestionFailedException;
 import com.learning.rag.ingestion.IngestionFailureClass;
+import com.learning.rag.ingestion.IngestionInstanceLock;
+import com.learning.rag.ingestion.IngestionOwnershipException;
 import com.learning.rag.ingestion.IngestionRecovery;
 import com.learning.rag.ingestion.IngestionResult;
 import com.learning.rag.ingestion.IngestionStore;
@@ -60,6 +62,8 @@ import static org.mockito.Mockito.when;
  *       inside a database transaction and a PENDING document is never visible as READY; a failed run
  *       leaves no rows, is classified and retryable, and its retry is idempotent; concurrent identical
  *       ingestions produce exactly one document; startup recovery removes interrupted staging.</li>
+ *   <li>REV-B2B-03: the running service owns the single-instance ingestion lock; a second application
+ *       instance against the same database fails to start and leaves the active ingestion untouched.</li>
  * </ul>
  *
  * <p>Provider vectors are unit-norm since Batch 2B (embedding norm validation at write, AC-M1.3-07); the
@@ -82,6 +86,8 @@ class IngestionDatabaseIT {
         registry.add("spring.datasource.password", () -> DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST));
         registry.add("rag.database.schema-validation.enabled", () -> "true");
         registry.add("rag.ingestion.recover-on-startup", () -> "true");
+        registry.add("rag.ingestion.instance-lock.enabled", () -> "true");
+        registry.add("rag.ingestion.instance-lock.heartbeat-interval", () -> "1s");
         registry.add("embedding.batch-size", () -> "4");
     }
 
@@ -417,6 +423,54 @@ class IngestionDatabaseIT {
         assertThat(rows("SELECT status, failure_class, retryable FROM ingestion_job WHERE id = 'interrupted-job'"))
                 .containsExactly(List.of("FAILED", "INTERRUPTED", true));
         assertThat(store.recoverInterrupted()).as("repeatable").containsExactly(0, 0);
+    }
+
+    // ------------------------------------------------------------------ REV-B2B-03: single instance
+
+    @Autowired
+    private IngestionInstanceLock instanceLock;
+
+    @Test
+    void theRunningServiceOwnsTheSingleInstanceLockAndASecondInstanceFailsClosed() throws Exception {
+        assertThat(instanceLock.owned()).isTrue();
+        assertThat(rows("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid = ?",
+                instanceLock.backendPid())).containsExactly(List.of(1L));
+        // An active ingestion of this instance: a PENDING document and a RUNNING job.
+        String hash = "cd".repeat(32);
+        try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO document_master (id, filename, file_type, total_chunks, metadata, ingested_at, content_hash, status) "
+                    + "VALUES ('active-doc', 'active.md', 'md', 0, '{}', LOCALTIMESTAMP, '" + hash + "', 'PENDING')");
+            s.execute("INSERT INTO ingestion_job (id, correlation_id, filename, file_type, content_hash, status) "
+                    + "VALUES ('active-job', 'c', 'active.md', 'md', '" + hash + "', 'RUNNING')");
+        }
+        try {
+            List<String> args = List.of("--spring.profiles.active=test",
+                    "--spring.datasource.url=" + DisposablePostgres.url(Server.PG17, database),
+                    "--spring.datasource.username=" + SchemaContract.ROLE_INGEST,
+                    "--spring.datasource.password=" + DisposablePostgres.rolePassword(SchemaContract.ROLE_INGEST),
+                    "--rag.database.schema-validation.enabled=true",
+                    "--rag.ingestion.instance-lock.enabled=true",
+                    "--rag.ingestion.recover-on-startup=true",
+                    "--spring.main.web-application-type=none");
+            Throwable failure = null;
+            try (var ignored = new SpringApplicationBuilder(DocumentIngestionServiceApplication.class)
+                    .run(args.toArray(String[]::new))) {
+                // must not start
+            } catch (Throwable t) {
+                failure = t;
+            }
+            assertThat(failure).as("the second instance must not start").isNotNull();
+            assertThat(failure).hasRootCauseInstanceOf(IngestionOwnershipException.class)
+                    .rootCause().hasMessageContaining("another ingestion instance owns this database");
+            assertThat(rows("SELECT status FROM document_master WHERE id = 'active-doc'")).containsExactly(List.of("PENDING"));
+            assertThat(rows("SELECT status FROM ingestion_job WHERE id = 'active-job'")).containsExactly(List.of("RUNNING"));
+            assertThat(instanceLock.owned()).as("the first instance still owns ingestion").isTrue();
+        } finally {
+            try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement()) {
+                s.execute("DELETE FROM document_master WHERE id = 'active-doc'");
+                s.execute("DELETE FROM ingestion_job WHERE id = 'active-job'");
+            }
+        }
     }
 
     // ------------------------------------------------------------------ startup refusals

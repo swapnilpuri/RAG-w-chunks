@@ -285,6 +285,183 @@ class IngestionPipelineTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    // ------------------------------------------------------------------ REV-B2B-02: pass 1 / pass 2 consistency
+
+    /** A processor whose extracted text is different on the second (chunking) pass. */
+    static final class ChangingProcessor extends StreamingDocumentProcessor {
+        private final String first;
+        private final String second;
+        final AtomicInteger reads = new AtomicInteger();
+
+        ChangingProcessor(String first, String second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        @Override
+        public java.io.Reader getDocumentReader(java.io.File file, String fileType) {
+            return new java.io.StringReader(reads.getAndIncrement() == 0 ? first : second);
+        }
+    }
+
+    IngestionPipeline pipeline(StreamingDocumentProcessor processor) {
+        return new IngestionPipeline(store, processor, new StreamingChunkingService(), t -> embedder.embed(t),
+                new JsonMapper(), 3);
+    }
+
+    @Test
+    void contentThatChangesBetweenTheHashingAndTheChunkingPassIsNeverPublished() throws Exception {
+        String hashed = text(30, "stable");
+        // Same length, one character different, in the middle of the text: only a full digest can tell.
+        char[] changed = hashed.toCharArray();
+        changed[changed.length / 2] = changed[changed.length / 2] == 'x' ? 'y' : 'x';
+        ChangingProcessor processor = new ChangingProcessor(hashed, new String(changed));
+        Path file = write("changing.md", hashed);
+
+        IngestionFailedException e;
+        try {
+            pipeline(processor).ingest(file.toFile(), "changing.md", "md", "c");
+            throw new AssertionError("expected CONTENT_CHANGED");
+        } catch (IngestionFailedException f) {
+            e = f;
+        }
+
+        assertThat(processor.reads.get()).isEqualTo(2);
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.CONTENT_CHANGED);
+        assertThat(e.retryable()).isTrue();
+        assertThat(e.getMessage()).contains("changed between the hashing pass and the chunking pass")
+                .contains(CanonicalText.digest(new java.io.StringReader(hashed)).sha256().substring(0, 12))
+                .contains(CanonicalText.digest(new java.io.StringReader(new String(changed))).sha256().substring(0, 12));
+        assertThat(store.publishCalls).as("publication is never attempted").isZero();
+        assertThat(store.documents).as("the staged document and its chunks are removed").isEmpty();
+        assertThat(store.chunks).isEmpty();
+        assertThat(store.jobs.get(e.jobId()).status()).isEqualTo("FAILED");
+        assertThat(store.jobs.get(e.jobId()).failureClass()).isEqualTo(IngestionFailureClass.CONTENT_CHANGED);
+
+        // A retry with stable content succeeds; a further copy is a duplicate with zero provider calls.
+        IngestionResult retry = pipeline().ingest(file.toFile(), "changing.md", "md", "c2");
+        assertThat(retry.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        int calls = embedCalls.get();
+        assertThat(pipeline().ingest(write("copy.md", hashed).toFile(), "copy.md", "md", "c3").status())
+                .isEqualTo(IngestionResult.Status.SKIPPED_DUPLICATE);
+        assertThat(embedCalls.get()).isEqualTo(calls);
+    }
+
+    @Test
+    void aSecondPassThatIsShorterOrLongerIsAlsoDetected() throws Exception {
+        String hashed = text(12, "length");
+        for (String second : List.of(hashed.substring(0, hashed.length() / 2), hashed + "\n\nAppended paragraph.")) {
+            InMemoryIngestionStore fresh = new InMemoryIngestionStore();
+            IngestionPipeline p = new IngestionPipeline(fresh, new ChangingProcessor(hashed, second),
+                    new StreamingChunkingService(), embedder, new JsonMapper(), 3);
+            assertThatThrownBy(() -> p.ingest(write("len.md", hashed).toFile(), "len.md", "md", "c"))
+                    .isInstanceOfSatisfying(IngestionFailedException.class, f ->
+                            assertThat(f.failureClass()).isEqualTo(IngestionFailureClass.CONTENT_CHANGED));
+            assertThat(fresh.documents).isEmpty();
+        }
+    }
+
+    @Test
+    void theSecondPassDigestEqualsTheFirstForEveryStableInput() throws Exception {
+        for (String content : List.of(text(50, "pdf-like"), "\uFEFFA\r\nB\u0000C\uD83D\uDE00 \u00E9 end  ",
+                "x".repeat(20_000))) {
+            InMemoryIngestionStore fresh = new InMemoryIngestionStore();
+            IngestionPipeline p = new IngestionPipeline(fresh, new StreamingDocumentProcessor(),
+                    new StreamingChunkingService(), embedder, new JsonMapper(), 3);
+            IngestionResult r = p.ingest(write("stable.txt", content).toFile(), "stable.txt", "txt", "c");
+            assertThat(r.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+            assertThat(r.contentHash()).isEqualTo(CanonicalText.digest(new java.io.StringReader(content)).sha256());
+        }
+    }
+
+    // ------------------------------------------------------------------ REV-B2B-01: atomic publication
+
+    @Test
+    void publicationAndJobCompletionAreOneStepAndNoProviderCallHappensDuringIt() throws Exception {
+        List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        embedder = text -> {
+            order.add("embed");
+            return unit(text);
+        };
+        store.beforePublish = id -> order.add("publish");
+        IngestionResult result = pipeline().ingest(write("atomic.md", text(20, "atomic")).toFile(), "atomic.md", "md", "c");
+
+        assertThat(order.getLast()).isEqualTo("publish");
+        assertThat(order.indexOf("publish")).as("no provider call after publication began").isEqualTo(order.size() - 1);
+        assertThat(store.publishCalls).isEqualTo(1);
+        assertThat(store.documents.get(result.documentId()).status()).isEqualTo("READY");
+        assertThat(store.jobs.get(result.jobId()).status()).isEqualTo("SUCCEEDED");
+        assertThat(store.jobs.get(result.jobId()).documentId()).isEqualTo(result.documentId());
+    }
+
+    @Test
+    void aFailureDuringPublicationRollsBackLeavesNoReadyDocumentAndIsRetryable() throws Exception {
+        Path file = write("pub.md", text(20, "pub"));
+        store.midPublish = id -> {
+            throw new org.springframework.dao.DataAccessResourceFailureException("synthetic failure mid-publication");
+        };
+        IngestionFailedException e = failure(file, "md");
+
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.DATABASE_FAILURE);
+        assertThat(e.retryable()).isTrue();
+        assertThat(store.documents).as("rolled back to PENDING, then discarded").isEmpty();
+        assertThat(store.jobs.get(e.jobId()).status()).isEqualTo("FAILED");
+
+        store.midPublish = id -> { };
+        IngestionResult retry = pipeline().ingest(file.toFile(), "pub.md", "md", "c2");
+        assertThat(retry.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        assertThat(store.jobs.get(retry.jobId()).attempt()).isEqualTo(2);
+        assertThat(pipeline().ingest(file.toFile(), "pub.md", "md", "c3").status())
+                .isEqualTo(IngestionResult.Status.SKIPPED_DUPLICATE);
+        assertThat(store.documents.values()).extracting(InMemoryIngestionStore.Doc::status).containsExactly("READY");
+    }
+
+    @Test
+    void aJobThatIsNoLongerRunningPreventsPublication() throws Exception {
+        // For example startup recovery of a successor marked the job FAILED while this run was writing.
+        store.beforePublish = id -> store.jobs.replaceAll((k, j) -> new InMemoryIngestionStore.Job(j.id(), j.filename(),
+                "FAILED", IngestionFailureClass.INTERRUPTED, j.hash(), null, j.attempt(), "recovered"));
+        IngestionFailedException e = failure(write("late.md", text(10, "late")), "md");
+
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.INTERNAL_ERROR);
+        assertThat(store.documents).as("no READY document without a SUCCEEDED job").isEmpty();
+        assertThat(store.jobs.get(e.jobId()).failureClass()).as("the earlier terminal state is kept")
+                .isEqualTo(IngestionFailureClass.INTERRUPTED);
+    }
+
+    @Test
+    void aCommittedPublicationWhoseCallFailedIsReportedAsSucceeded() throws Exception {
+        store.afterCommit = new org.springframework.dao.DataAccessResourceFailureException("connection lost during commit");
+        IngestionResult result = pipeline().ingest(write("ambiguous.md", text(10, "ambiguous")).toFile(), "ambiguous.md",
+                "md", "c");
+
+        assertThat(result.status()).isEqualTo(IngestionResult.Status.SUCCEEDED);
+        assertThat(store.documents.get(result.documentId()).status()).isEqualTo("READY");
+        assertThat(store.jobs.get(result.jobId()).status()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void aFailureBeforePublicationLeavesNothingAndTheJobIsFailed() throws Exception {
+        store.beforePublish = id -> {
+            throw new org.springframework.dao.DataAccessResourceFailureException("synthetic failure before publication");
+        };
+        IngestionFailedException e = failure(write("before.md", text(10, "before")), "md");
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.DATABASE_FAILURE);
+        assertThat(store.documents).isEmpty();
+        assertThat(store.jobs.get(e.jobId()).status()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void anOwnershipLossIsClassifiedAndRetryable() throws Exception {
+        store.beforeInsert = id -> {
+            throw new IngestionOwnershipException("the ingestion lock is no longer held by this instance");
+        };
+        IngestionFailedException e = failure(write("owner.md", text(10, "owner")), "md");
+        assertThat(e.failureClass()).isEqualTo(IngestionFailureClass.OWNERSHIP_LOST);
+        assertThat(e.retryable()).isTrue();
+        assertThat(store.documents).isEmpty();
+    }
+
     private static float[] scaled(float factor) {
         float[] v = new float[DIM];
         v[0] = factor;
