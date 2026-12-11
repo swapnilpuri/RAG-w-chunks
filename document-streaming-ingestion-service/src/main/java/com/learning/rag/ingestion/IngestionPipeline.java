@@ -120,7 +120,7 @@ public class IngestionPipeline {
             int attempt = store.recordHash(jobId, hash);
             Optional<IngestionStore.ExistingDocument> existing = store.findByHash(hash);
             if (existing.isEmpty()) {
-                documentId = store.createPendingDocument(filename, type, hash, metadata(file, digest.length(), null))
+                documentId = store.createPendingDocument(filename, type, hash, metadata(file, filename, digest.length(), null))
                         .orElse(null);
                 if (documentId == null) {
                     existing = store.findByHash(hash);
@@ -151,7 +151,7 @@ public class IngestionPipeline {
                 throw new StageFailure(IngestionFailureClass.NO_EXTRACTABLE_TEXT, "the canonical text produced no chunks", null);
             }
             publishing = true;
-            store.publishAndComplete(jobId, documentId, chunks, metadata(file, digest.length(), chunks));
+            store.publishAndComplete(jobId, documentId, chunks, metadata(file, filename, digest.length(), chunks));
             log.info("Ingested {} as document {}: {} chunks (job {}, attempt {})", filename, documentId, chunks, jobId, attempt);
             return new IngestionResult(jobId, IngestionResult.Status.SUCCEEDED, documentId, chunks, hash);
         } catch (Throwable failure) {
@@ -314,10 +314,15 @@ public class IngestionPipeline {
         return m;
     }
 
-    private String metadata(File file, long contentLength, Integer totalChunks) {
+    /**
+     * Document metadata. {@code originalPath} is the logical source URI {@code input/<file name>}, relative to the
+     * configured input folder (M1.4, SEC-007; M0 decision: new rows store relative paths). The host's absolute
+     * path, which can reveal user names and folder structure, is never stored. Existing rows are unchanged.
+     */
+    private String metadata(File file, String filename, long contentLength, Integer totalChunks) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("fileSize", file.length());
-        m.put("originalPath", file.getAbsolutePath().replace("\\", "/"));
+        m.put("originalPath", "input/" + filename);
         m.put("contentLength", contentLength);
         if (totalChunks != null) {
             m.put("totalChunks", totalChunks);

@@ -24,6 +24,8 @@ class InMemoryIngestionStore implements IngestionStore {
     final Map<String, Doc> documents = new LinkedHashMap<>();
     final Map<String, List<ChunkRow>> chunks = new LinkedHashMap<>();
     final Map<String, Job> jobs = new LinkedHashMap<>();
+    /** Every document metadata JSON passed to the store, in call order. */
+    final List<String> metadataWritten = new ArrayList<>();
     /** Called before each insertChunks; may throw to simulate a database failure. */
     Consumer<String> beforeInsert = id -> { };
     /** Called inside publishAndComplete before any change; may throw (the transaction then rolls back). */
@@ -82,6 +84,7 @@ class InMemoryIngestionStore implements IngestionStore {
         if (findByHash(contentHash).isPresent()) {
             return Optional.empty();
         }
+        metadataWritten.add(metadataJson);
         String id = UUID.randomUUID().toString();
         documents.put(id, new Doc(id, filename, contentHash, "PENDING", 0));
         chunks.put(id, new ArrayList<>());
@@ -104,6 +107,7 @@ class InMemoryIngestionStore implements IngestionStore {
     @Override
     public synchronized void publishAndComplete(String jobId, String documentId, int totalChunks, String metadataJson) {
         publishCalls++;
+        metadataWritten.add(metadataJson);
         // Concurrent activity (or a failure) before this transaction starts.
         beforePublish.accept(documentId);
         // One transaction: on any failure, both rows are restored.

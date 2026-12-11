@@ -9,6 +9,7 @@ import com.learning.rag.support.HermeticSpringBootTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -34,6 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @HermeticSpringBootTest
 @AutoConfigureMockMvc
+// The readiness probe really connects. An IP-literal loopback port that refuses connections keeps the
+// database unreachable without a name lookup, so the hermetic egress guard stays strict (no allow-list entry).
+@TestPropertySource(properties = "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/hermetic_no_database")
 class IngestionOperationalEndpointsTest {
 
     @Autowired
