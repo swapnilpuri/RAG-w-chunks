@@ -121,7 +121,55 @@ The goal is to take over a database created by the retired `init.sql` without lo
 
 > Running this procedure on the real legacy volume is **not authorised**. AC-M1.1-07 needs a separate owner approval for a read-only assessment of a restored copy under a new name.
 
-## 6. What is never done
+## 6. V3 (ingestion identity and job records)
+
+V3 is additive and runs in one transaction. If it fails, nothing is applied: follow §0 and §1.
+
+**What V3 adds** ([ADR-0002](../architecture/decisions/ADR-0002-content-identity-and-staged-ingestion.md)):
+- on `document_master`: `content_hash`, which stays `NULL` for existing rows, and `status`, which is `READY` for existing rows;
+- the unique partial index `document_master_content_hash_key`;
+- the table `ingestion_job`.
+
+It drops UNIQUE(filename). It does not change any existing document, chunk or vector, and there is no hash backfill.
+
+**Manual rollback** (`database-migrations/src/main/resources/db/rag-manual/rollback-v3.sql`). Use it only if V3 itself must be removed.
+1. **Preconditions:**
+   - both services are stopped;
+   - a verified backup exists;
+   - `rag-db.sh info` shows V3 applied;
+   - `ingestion_job` has been exported, if the audit trail is needed.
+2. **Run:** `psql` as `rag_migrator`, with `SET ROLE rag_schema_owner`, then the script. It runs in one transaction.
+3. **Refusals (nothing is changed):**
+   - a document is not `READY`: start the ingestion service once so that recovery runs (§7), or let the running ingestion finish;
+   - a filename occurs more than once: UNIQUE(filename) cannot be restored without deleting documents, which the script never does. Escalate.
+4. **Effect:**
+   - Kept: documents and chunks.
+   - Lost: job rows, hashes and status.
+   - Restored: UNIQUE(filename).
+   - Removed: the V3 history row.
+
+   Full conformance then reports the missing V3 objects (`HISTORY_VERSION_MISSING`, `TABLE_MISSING`), so this version of the services does not start. Running `rag-db.sh migrate` applies V3 again, and the database conforms.
+
+**Evidence:**
+- `IngestionIdentitySchemaIT.theManualRollbackRestoresTheV2SchemaAndKeepsDocumentsAndChunks`;
+- `…theManualRollbackRefusesDuplicateFilenamesOrPendingDocumentsAndChangesNothing`;
+- `…v3PreservesExistingRowsIdentitiesAndVectorsAndAddsNoHashes`.
+
+## 7. Interrupted or failed ingestion
+
+- **Symptoms:** `PENDING` documents, or `RUNNING` jobs, after a crash. Neither is ever visible to retrieval.
+- **Recovery:** start the ingestion service with `rag.ingestion.recover-on-startup=true` (the default). Startup recovery:
+  - deletes `PENDING` documents, with their chunks cascading;
+  - marks `RUNNING` jobs `FAILED` with class `INTERRUPTED` and `retryable = true`.
+- **Single instance only.** Never run recovery while another ingestion instance is writing to the same database.
+- **Retrying.** Put the file back into the input folder. The retry is a new job with the next attempt number, and is idempotent. Find the failure first:
+  - the file in `failure/` (a unique `name-N.ext` if the name was taken);
+  - the `ingestion_job` row with its failure class.
+- **Evidence:**
+  - `IngestionDatabaseIT.recoveryRemovesInterruptedStagingAndMarksRunningJobsInterrupted`;
+  - `…aFailedRunLeavesNoRowsIsClassifiedRetryableAndItsRetryIsIdempotent`.
+
+## 8. What is never done
 
 - No blind `repair`: only `recover-v2`, with its preconditions.
 - No `clean`, `down -v` or `prune`.
