@@ -9,6 +9,11 @@ info:
     HTTP 200 abstention (no model call), not an error. Errors are RFC 7807 problem details with a stable
     errorCode; exception and provider messages are never returned, only logged with the correlation id.
     No upload endpoint exists; documents are ingested from the ingestion service's input folder only.
+    M1.4 (SEC-001, HD-11a): every route except /api/rag/v1/health needs the X-API-Key header unless the
+    loopback-only dev profile is active; keys come from RAG_SECURITY_API_KEYS. Per key there is a request
+    rate limit and a daily budget of question calls (429 with Retry-After).
+security:
+  - ApiKey: []
 servers:
   - url: http://localhost:8081
 paths:
@@ -64,6 +69,7 @@ paths:
   /api/rag/v1/health:
     get:
       summary: Liveness and strategy availability (unchanged)
+      security: []
       responses:
         "200":
           description: Service is up
@@ -77,6 +83,11 @@ paths:
                   chunkedMode: { type: boolean }
                   enhancedAvailable: { type: boolean }
 components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
   parameters:
     Query:
       name: query
@@ -170,5 +181,10 @@ components:
         rag.prompt.max-prompt-tokens is INVALID_REQUEST; a budget too small for the best evidence's source
         header is INVALID_CONFIGURATION. Both are decided before any model call. PROVIDER_UNAVAILABLE also
         covers an open circuit, a full provider gateway (rag.provider.max-concurrent-calls) and shutdown.
+        M1.4 (SEC-001, HD-11a, FR-MDL-013): UNAUTHORIZED 401 (missing or invalid X-API-Key, with
+        WWW-Authenticate), RATE_LIMITED 429 and CALL_BUDGET_EXHAUSTED 429 (per API key, with Retry-After),
+        PROVIDER_DISABLED 503 (rag.provider.cloud-enabled=false, the default; nothing is sent to a provider) and
+        PROVIDER_BUDGET_EXHAUSTED 503 (the service-wide daily provider call budget).
       enum: [INVALID_REQUEST, INVALID_CONFIGURATION, EMBEDDING_FAILURE, RETRIEVAL_FAILURE, DATABASE_UNAVAILABLE,
-             PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR]
+             PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR, UNAUTHORIZED, RATE_LIMITED,
+             CALL_BUDGET_EXHAUSTED, PROVIDER_DISABLED, PROVIDER_BUDGET_EXHAUSTED]

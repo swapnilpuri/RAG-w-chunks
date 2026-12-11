@@ -49,6 +49,22 @@ public class ProviderProperties {
     @Max(1000)
     private int maxConcurrentCalls = 16;
 
+    /**
+     * Explicit cloud-usage authorization (M1.4, FR-MDL-013, AC-FR-MDL-013). False by default: every provider
+     * call is refused with PROVIDER_DISABLED before it is attempted. Enabling it is a configuration change
+     * ({@code rag.provider.cloud-enabled=true} or {@code RAG_PROVIDER_CLOUD_ENABLED=true}) and writes an AUDIT
+     * entry to the log at startup.
+     */
+    private boolean cloudEnabled = false;
+
+    /**
+     * Provider budget control (M1.4): at most this many provider calls (query embeddings and generations,
+     * all clients together) are admitted per UTC day; beyond it calls fail fast with PROVIDER_BUDGET_EXHAUSTED.
+     */
+    @Min(1)
+    @Max(10_000_000)
+    private int dailyCallBudget = 2_000;
+
     @AssertTrue(message = "rag.provider timeouts and open-duration must be between 100ms and 10m")
     public boolean isDurationsValid() {
         return within(generationTimeout) && within(queryEmbeddingTimeout) && within(openDuration);

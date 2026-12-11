@@ -85,9 +85,21 @@ public class ProviderGateway implements DisposableBean {
     private boolean trialInFlight;
     private volatile boolean shutdown;
 
+    /** Provider calls admitted on {@link #budgetDay} (UTC), for the daily provider budget (M1.4). */
+    private java.time.LocalDate budgetDay;
+    private int callsToday;
+
     @org.springframework.beans.factory.annotation.Autowired
     public ProviderGateway(ProviderProperties properties) {
         this(properties, Clock.systemUTC());
+        if (properties.isCloudEnabled()) {
+            log.warn("AUDIT cloud-provider-usage ENABLED by configuration (rag.provider.cloud-enabled=true): query "
+                    + "embeddings and generations may call the external model provider; daily provider call budget {}",
+                    properties.getDailyCallBudget());
+        } else {
+            log.info("Cloud provider calls are disabled (rag.provider.cloud-enabled=false): every provider call is "
+                    + "refused with PROVIDER_DISABLED");
+        }
     }
 
     ProviderGateway(ProviderProperties properties, Clock clock) {
@@ -105,6 +117,11 @@ public class ProviderGateway implements DisposableBean {
      * circuit, a full gateway and shutdown are thrown as classified {@link RagPipelineException}s.
      */
     public <T> T call(String what, Duration timeout, Callable<T> call) throws ProviderFailure {
+        if (!properties.isCloudEnabled()) {
+            // M1.4 (FR-MDL-013): refused before any slot, circuit or budget state is touched.
+            throw new RagPipelineException(RagErrorCode.PROVIDER_DISABLED,
+                    "The " + what + " call was refused: rag.provider.cloud-enabled is false.");
+        }
         if (shutdown) {
             throw unavailable("the service is shutting down", what);
         }
@@ -113,6 +130,8 @@ public class ProviderGateway implements DisposableBean {
         }
         Permit permit;
         try {
+            // Charged before admission: a call refused by an open circuit still counts (conservative).
+            chargeDailyBudget(what);
             permit = admit(what);
         } catch (RuntimeException e) {
             slots.release();
@@ -197,6 +216,21 @@ public class ProviderGateway implements DisposableBean {
     }
 
     /** A failure raised by the provider call itself; the caller classifies its cause. */
+    /** Admits one provider call against the UTC-day budget or refuses it (M1.4, provider budget control). */
+    private synchronized void chargeDailyBudget(String what) {
+        java.time.LocalDate today = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC);
+        if (!today.equals(budgetDay)) {
+            budgetDay = today;
+            callsToday = 0;
+        }
+        if (callsToday >= properties.getDailyCallBudget()) {
+            throw new RagPipelineException(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED, "The " + what
+                    + " call was refused: the daily provider call budget of " + properties.getDailyCallBudget()
+                    + " is exhausted until 00:00 UTC.");
+        }
+        callsToday++;
+    }
+
     public static class ProviderFailure extends Exception {
         public ProviderFailure(Throwable cause) {
             super(cause);

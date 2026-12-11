@@ -15,8 +15,18 @@ public enum IngestionFailureClass {
     UNSUPPORTED_FILE_TYPE(false),
     /** The parser could not open or read the file (corrupt or malformed). */
     EXTRACTION_FAILED(false),
+    /** M1.4 (SEC-005): the file is larger than {@code rag.ingestion.safety.max-file-size}. */
+    FILE_TOO_LARGE(false),
+    /** M1.4 (SEC-005): a DOCX/XLSX package breaks the inflated-size, compression-ratio or entry limit (zip bomb). */
+    DECOMPRESSION_LIMIT_EXCEEDED(false),
+    /** M1.4 (SEC-005): the content is positively identified as another format than the file extension says. */
+    CONTENT_TYPE_MISMATCH(false),
+    /** M1.4 (SEC-005): a structural limit of the parsed document was exceeded, such as the PDF page limit. */
+    DOCUMENT_LIMIT_EXCEEDED(false),
     /** The embedding provider failed or timed out (transient by nature). */
     EMBEDDING_FAILURE(true),
+    /** M1.4 (FR-MDL-013): cloud embedding calls are not enabled; retry after enabling them. */
+    PROVIDER_DISABLED(true),
     /** The provider returned a vector that violates the schema contract (dimension, finiteness, unit norm). */
     EMBEDDING_INVALID(false),
     /** The database was unreachable or a write failed. */

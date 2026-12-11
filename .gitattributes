@@ -6,3 +6,5 @@
 # Byte-identical prompt snapshots and the prompt template (Batch 2B, AC-M1.3-04): LF on every platform.
 /demorag/src/test/resources/prompt-snapshots/* text eol=lf
 /demorag/src/main/resources/rag/system-prompt.txt text eol=lf
+# Golden extraction fixtures (M1.4, AC-FR-KB-005): byte-exact on every platform (CRLF input is deliberate).
+/document-streaming-ingestion-service/src/test/resources/golden/** -text

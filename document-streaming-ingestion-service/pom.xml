@@ -87,11 +87,7 @@
         </dependency>
 
         <!--For XLSX-->
-            <!-- Apache POI OOXML Schemas -->
-    <dependency>
-        <groupId>org.apache.poi</groupId>
-        <artifactId>poi-ooxml-schemas</artifactId>
-    </dependency>
+            <!-- ARCH-002 (HD-08b): poi-ooxml-schemas 4.1.2 removed; poi-ooxml 5.5.1 brings poi-ooxml-lite. -->
     
     <!-- XMLBeans for POI -->
     <dependency>
@@ -111,6 +107,17 @@
         <artifactId>commons-collections4</artifactId>
     </dependency>
 
+        <!-- M1.4 (ARCH-004a): liveness/readiness probes with a database check, and request, error and latency metrics
+             exported in the Prometheus format. Versions managed by Spring Boot. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -130,11 +137,8 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- Google Generative AI (Gemini) -->
-        <dependency>
-            <groupId>com.google.cloud</groupId>
-            <artifactId>google-cloud-aiplatform</artifactId>
-        </dependency>
+        <!-- ARCH-002 (HD-08b): the unused google-cloud-aiplatform dependency (and with it guava -jre) is removed;
+             the service calls the Gemini REST API through OkHttp. -->
 
         <!-- HTTP Client for Gemini API -->
         <dependency>
@@ -161,6 +165,12 @@
                     <artifactId>junit-vintage-engine</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <!-- M1.4 (AC-M1.4-08): MockMvc test auto-configuration for the Actuator endpoint tests. Test scope only. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <!-- Loads .env from the working directory at startup -->

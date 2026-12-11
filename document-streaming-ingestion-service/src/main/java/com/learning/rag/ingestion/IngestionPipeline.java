@@ -1,6 +1,7 @@
 package com.learning.rag.ingestion;
 
 import com.learning.rag.processor.StreamingDocumentProcessor;
+import com.learning.rag.processor.UnsafeDocumentException;
 import com.learning.rag.service.CanonicalText;
 import com.learning.rag.service.StreamingChunkingService;
 import com.rag.learning.db.contract.EmbeddingValidationException;
@@ -188,8 +189,31 @@ public class IngestionPipeline {
             // digest(...) closes the reader and every parser resource it owns.
             return CanonicalText.digest(processor.getDocumentReader(file, type));
         } catch (IOException | RuntimeException e) {
-            throw new StageFailure(IngestionFailureClass.EXTRACTION_FAILED, "the file could not be read", e);
+            throw extractionFailure(e);
         }
+    }
+
+    /**
+     * Classifies a failure to open or read the file (M1.4, SEC-005): a refusal by an ingestion safety limit
+     * keeps its reason code, POI's own zip-bomb guard counts as a decompression limit, anything else is
+     * EXTRACTION_FAILED as before.
+     */
+    static StageFailure extractionFailure(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof UnsafeDocumentException unsafe) {
+                return new StageFailure(switch (unsafe.reason()) {
+                    case FILE_TOO_LARGE -> IngestionFailureClass.FILE_TOO_LARGE;
+                    case DECOMPRESSION_LIMIT_EXCEEDED -> IngestionFailureClass.DECOMPRESSION_LIMIT_EXCEEDED;
+                    case CONTENT_TYPE_MISMATCH -> IngestionFailureClass.CONTENT_TYPE_MISMATCH;
+                    case DOCUMENT_LIMIT_EXCEEDED -> IngestionFailureClass.DOCUMENT_LIMIT_EXCEEDED;
+                }, unsafe.getMessage(), e);
+            }
+            if (t.getMessage() != null && t.getMessage().contains("Zip bomb detected")) {
+                return new StageFailure(IngestionFailureClass.DECOMPRESSION_LIMIT_EXCEEDED,
+                        "the archive was refused by the parser's zip-bomb guard", e);
+            }
+        }
+        return new StageFailure(IngestionFailureClass.EXTRACTION_FAILED, "the file could not be read", e);
     }
 
     /** Outcome of pass 2: the number of chunks written and the digest of exactly the text that was chunked. */
@@ -221,7 +245,7 @@ public class IngestionPipeline {
         try {
             reader = CanonicalText.digesting(processor.getDocumentReader(file, type));
         } catch (IOException | RuntimeException e) {
-            throw new StageFailure(IngestionFailureClass.EXTRACTION_FAILED, "the file could not be read", e);
+            throw extractionFailure(e);
         }
         int count;
         CanonicalText.Digest pass2Digest;
@@ -259,6 +283,8 @@ public class IngestionPipeline {
             float[] vector;
             try {
                 vector = embedder.embed(chunk.text());
+            } catch (ProviderDisabledException e) {
+                throw new StageFailure(IngestionFailureClass.PROVIDER_DISABLED, e.getMessage(), e);
             } catch (InterruptedIOException e) {
                 throw new StageFailure(IngestionFailureClass.EMBEDDING_FAILURE, "the embedding provider timed out", e);
             } catch (IOException | RuntimeException e) {

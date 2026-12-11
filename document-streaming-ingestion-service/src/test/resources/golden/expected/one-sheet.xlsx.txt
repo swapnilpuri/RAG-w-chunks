@@ -1,0 +1,5 @@
+=== Sheet: Applications ===
+
+Application | Owner
+Payment Gateway | Payments
+Customer Loyalty | Marketing

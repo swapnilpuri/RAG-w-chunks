@@ -1,5 +1,6 @@
 package com.learning.rag.processor;
 
+import com.learning.rag.config.IngestionSafetyProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -11,7 +12,9 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -28,14 +31,36 @@ import java.nio.charset.StandardCharsets;
 @Slf4j
 public class StreamingDocumentProcessor {
 
+    private final DocumentSafetyInspector safety;
+
+    /** The default ingestion safety limits (used by tests and tools that build the processor directly). */
+    public StreamingDocumentProcessor() {
+        this(new IngestionSafetyProperties());
+    }
+
+    /**
+     * M1.4 (SEC-005): every file passes the {@link DocumentSafetyInspector} before a parser sees it. POI's own
+     * zip-bomb guard is configured from the same limits (defence in depth; ZipSecureFile settings are
+     * JVM-wide).
+     */
+    @Autowired
+    public StreamingDocumentProcessor(IngestionSafetyProperties limits) {
+        this.safety = new DocumentSafetyInspector(limits);
+        ZipSecureFile.setMinInflateRatio(1.0d / limits.getMaxCompressionRatio());
+        ZipSecureFile.setMaxEntrySize(limits.getMaxExpandedSize().toBytes());
+    }
+
     /**
      * Get a Reader for the document without forcing the ingestion service to
      * keep all chunks and embeddings in memory at once. Parser behavior still
      * varies by file format: text/Markdown can stream directly, while PDF/DOCX
      * and XLSX rely on their parser libraries internally.
+     *
+     * @throws UnsafeDocumentException when the file breaks an ingestion safety limit (M1.4, SEC-005)
      */
     public Reader getDocumentReader(File file, String fileType) throws IOException {
-        log.info("Creating reader for file type: {}", fileType);
+        log.debug("Creating reader for file type: {}", fileType);
+        safety.inspect(file, fileType);
 
         return switch (fileType.toLowerCase()) {
             case "txt", "md", "markdown" -> getTextReader(file);
@@ -63,6 +88,12 @@ public class StreamingDocumentProcessor {
     private Reader getPdfReader(File file) throws IOException {
         PDDocument document = Loader.loadPDF(file);
         try {
+            int pages = document.getNumberOfPages();
+            int maxPages = safety.limits().getMaxPdfPages();
+            if (pages > maxPages) {
+                throw new UnsafeDocumentException(UnsafeDocumentException.Reason.DOCUMENT_LIMIT_EXCEEDED, "the PDF has "
+                        + pages + " pages; the limit (rag.ingestion.safety.max-pdf-pages) is " + maxPages);
+            }
             return new PdfStreamReader(document);
         } catch (Throwable failure) {
             // The first page is extracted in the constructor; release the document if that fails (Batch 2B).

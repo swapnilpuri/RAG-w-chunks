@@ -1,0 +1,8 @@
+=== Sheet: Limits ===
+
+Portfolio | Limit | Active | Double
+Retail | 250000 | true | B2*2
+
+=== Sheet: Reviews ===
+
+Next review | 2027-01-15

@@ -58,6 +58,9 @@ class ProviderGatewayTest {
 
     ProviderGateway gateway(int failureThreshold, int maxConcurrent) {
         ProviderProperties p = new ProviderProperties();
+        // M1.4 (FR-MDL-013): the operations here are test doubles; the gate itself is covered by
+        // CloudProviderGateTest (setup change SA-M1.4-03).
+        p.setCloudEnabled(true);
         p.setFailureThreshold(failureThreshold);
         p.setOpenDuration(Duration.ofSeconds(30));
         p.setMaxConcurrentCalls(maxConcurrent);

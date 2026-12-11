@@ -70,6 +70,9 @@ class RagPipelineTest {
         retrieval = mock(ChunkRetrievalService.class);
         retrievalProperties = new RetrievalProperties();
         providerProperties = new ProviderProperties();
+        // M1.4 (FR-MDL-013): chat and embedding are Mockito doubles; the gate itself is covered by
+        // CloudProviderGateTest (setup change SA-M1.4-03).
+        providerProperties.setCloudEnabled(true);
         providerProperties.setGenerationTimeout(Duration.ofMillis(800));
         providerProperties.setQueryEmbeddingTimeout(Duration.ofMillis(800));
         providerProperties.setFailureThreshold(3);
