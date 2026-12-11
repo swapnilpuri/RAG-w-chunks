@@ -42,6 +42,12 @@ jobs:
       - name: BOM check on tracked sources (DEF-001)
         run: sh scripts/ci/check-no-bom.sh .
 
+      - name: Dataset schema validation self-test (malformed records must be rejected, DEF-020)
+        run: python3 scripts/ci/check-datasets.py --self-test .
+
+      - name: Dataset schema validation of the synthetic datasets (DEF-020)
+        run: python3 scripts/ci/check-datasets.py .
+
       - name: Configuration hardening and compose localhost binding (SEC-006a)
         env:
           REQUIRE_COMPOSE: "1"
@@ -130,7 +136,7 @@ jobs:
           python3 scripts/ci/check-test-evidence.py --db-it db-it.log
           database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IngestionIdentitySchemaIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
           demorag=DemoragDatabaseIT,EvidenceAssemblyIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT
-          document-streaming-ingestion-service=IngestionDatabaseIT
+          document-streaming-ingestion-service=IngestionDatabaseIT,IngestionOwnershipIT
 
       - name: Root compose database smoke test (disposable project, refusals, explicit migration)
         run: bash scripts/db/compose-smoke-test.sh
