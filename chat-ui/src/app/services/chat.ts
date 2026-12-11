@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface Message {
+  /** Unique within the session; used as the @for track key (timestamps can collide). */
+  id: number;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
@@ -44,10 +46,12 @@ export interface RagProblem {
 })
 export class Chat {
   private apiUrl = environment.apiUrl;
+  private apiKey = environment.apiKey;
 
   constructor(private http: HttpClient) { }
 
   sendMessage(message: string): Observable<RagAskResponse> {
-    return this.http.post<RagAskResponse>(`${this.apiUrl}/api/rag/v1/ask`, { query: message });
+    const headers = this.apiKey ? new HttpHeaders({ 'X-API-Key': this.apiKey }) : undefined;
+    return this.http.post<RagAskResponse>(`${this.apiUrl}/api/rag/v1/ask`, { query: message }, { headers });
   }
 }
