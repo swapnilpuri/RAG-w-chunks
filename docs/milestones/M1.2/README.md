@@ -1,6 +1,6 @@
 # M1.2 and M1.3 (rest) — Batch 2B Execution Record
 
-**Status:** implemented on `feature/batch-2b-m1.2-m1.3-correctness` as one consolidated **draft** pull request: `READY_FOR_CONSOLIDATED_INDEPENDENT_REVIEW_WITH_LIMITATIONS`.
+**Status:** implemented on `feature/batch-2b-m1.2-m1.3-correctness` as one consolidated **draft** pull request. The consolidated independent review of head `5f92067` returned `CORRECTIONS_REQUIRED_BEFORE_ACCEPTANCE` (REV-B2B-01..09). The corrections are on the same branch and pull request (section 7): `READY_FOR_FOCUSED_INDEPENDENT_REVERIFICATION`.
 
 **Not accepted or closed.** M1.2 and M1.3 are not accepted or closed. The registers in `docs/assessment` and `docs/roadmap` are unchanged: statuses change only at the owner's gate, after independent review and the owner's manual merge. AC-M1.1-07 remains **OPEN**. AC-M1.3-08 was already satisfied by Batch 2A and was not reimplemented.
 
@@ -93,7 +93,20 @@
 
 ## 3. Configuration (DEF-021)
 
-Every `rag.*` and `chunking.*` key is bound to a typed, validated properties class. **An unknown or retired key under these prefixes fails startup**, with the key named. The check covers application property files; environment variables and system properties are not checked.
+Every `rag.*` and `chunking.*` key is bound to a typed, validated properties class. **An unknown or retired key under these prefixes fails startup**, with the key named.
+
+Since REV-B2B-06 the check covers every supported source:
+- application property files;
+- command-line arguments;
+- JVM system properties (except the reserved test-harness namespace `rag.it.*`);
+- `SPRING_APPLICATION_JSON`;
+- environment variables in the service's own namespaces (the OS environment and the `.env` source): `RAG_DATABASE_*`, `RAG_RETRIEVAL_*`, `RAG_PROMPT_*` and `RAG_PROVIDER_*` for demorag, and `RAG_DATABASE_*`, `RAG_INGESTION_*` and `CHUNKING_*` for ingestion.
+
+Unrelated variables are never rejected. Examples: `PATH`, `RAG_DB_URL`, `RAG_IT_*`, the role passwords, and the other service's namespace.
+
+Relaxed binding works as in Spring Boot:
+- dotted keys match ignoring case, `-` and `_`;
+- an environment variable matches its key in upper case with dots and dashes removed, ignoring `_`. For example, `RAG_RETRIEVAL_TOPK` and the legacy `RAG_RETRIEVAL_TOP_K` both bind `rag.retrieval.top-k`.
 
 | Key | Default | Validation |
 |---|---|---|
@@ -106,11 +119,16 @@ Every `rag.*` and `chunking.*` key is bound to a typed, validated properties cla
 | `rag.retrieval.fetch-adjacent-chunks` | true | enhanced strategy only |
 | `rag.retrieval.adjacent-chunk-count` | 1 | 0–5 |
 | `rag.prompt.max-context-tokens` | 2000 | ≥ 64 |
+| `rag.prompt.max-prompt-tokens` | 8192 | 256–2,000,000; end-to-end budget: instructions + query + evidence + answer allocation (REV-B2B-04) |
+| `rag.prompt.answer-tokens` | 1024 | ≥ 1, < max-prompt-tokens; a budget reservation, not sent to the provider |
 | `rag.provider.generation-timeout` | 60s | 100ms–10m |
 | `rag.provider.query-embedding-timeout` | 30s | 100ms–10m |
 | `rag.provider.failure-threshold` | 5 | ≥ 1 consecutive failures to open the circuit |
 | `rag.provider.open-duration` | 30s | 100ms–10m; then one trial call |
-| `rag.ingestion.recover-on-startup` | true | — |
+| `rag.provider.max-concurrent-calls` | 16 | 1–1000 outstanding provider operations (REV-B2B-05) |
+| `rag.ingestion.recover-on-startup` | true | requires the instance lock |
+| `rag.ingestion.instance-lock.enabled` | true | single-instance advisory lock (REV-B2B-03); false only in hermetic tests |
+| `rag.ingestion.instance-lock.heartbeat-interval` | 5s | > 0 |
 | `chunking.chunk-size` / `chunk-overlap` / `buffer-size` / `boundary-lookback` | 1000 / 200 / 8192 / 100 | size 16–100,000; overlap ≤ size/2; buffer 256–1,048,576; size − lookback > overlap and > the canonical whitespace-run cap |
 
 Retired, and now rejected at startup:
@@ -204,11 +222,56 @@ AC-M1.3-08 was satisfied by Batch 2A (SEC-004a); it was not touched.
 
 - **L1 — DEF-017 threshold.** The 0.3 similarity threshold is not calibrated. Calibration needs real embeddings and an evaluation set, which are out of scope under HD-16; it is deferred to the evaluation milestones.
 - **L2 — DEF-007 token estimate.** `ceil(chars/4)` is a documented heuristic, not the model tokenizer. The budget can therefore be inexact for non-Latin text (M6.2). Boundaries are character, sentence and whitespace based. `BreakIterator` is not used.
-- **L3 — Single ingestion instance.** Startup recovery deletes every `PENDING` document. Running two ingestion instances against one database is not supported (ADR-0002).
-- **L4 — DEF-020 dataset schema validation.** BOMs are removed and blocked by the CI check (the allow-list is empty). Schema validation of the JSON datasets in CI was **not** added.
+- **L3 — Single ingestion instance.** ~~Assumed, not enforced.~~ **Enforced since REV-B2B-03** (section 7): a second instance fails closed. Several *active* ingestion instances (work sharing) remain unsupported and would need distributed orchestration, which is out of scope.
+- **L4 — DEF-020 dataset schema validation.** ~~Not added.~~ **Added in REV-B2B-08** (section 7): JSON Schemas in `synthetic-data/schemas`, `scripts/ci/check-datasets.py` and negative fixtures, run in the Hygiene CI job.
 - **L5 — Angular.** The chat-ui change was type-checked locally with `tsc` (app and spec configurations). Angular is not built or tested in CI.
 - **L6 — Superseded assertions.** Assertions pinned in Batch 2A were deliberately superseded where HD-06 or DEF-011 require it. They are listed in [SUPERSEDED_TEST_ASSERTIONS.md](SUPERSEDED_TEST_ASSERTIONS.md). No test was skipped or weakened, and the totals grew from 149 to 218 unit tests and from 60 to 78 ITs.
 - **L7 — Scope kept to the package.** Out of scope and not done:
   - Guava, Commons Compress and POI advisories (M1.4); DOCX/XLSX inputs remain trusted-source only (Batch 2A §2a–2b).
   - No dependency change, upload endpoint, streaming API, hybrid/BM25, OCR, new chunking strategy or provider, versioning, legacy access, backfill or re-embedding.
 - **L8 — Protected legacy boundary.** The volume `document-streaming-ingestion-service_postgres_data` and the container `pgvector-db` were not inspected, mounted, connected to or changed. Only disposable, uniquely named resources created by this execution were used, and their ownership was checked before removal. V1, V1.1, V1.2 and V2 are unmodified; V3 is additive.
+
+## 7. Consolidated independent review corrections (REV-B2B-01..09)
+
+The review was of head `5f9206718e96a51a2de678ef8bb08f87425c1374` (base `a5227aa`). Its disposition was `CORRECTIONS_REQUIRED_BEFORE_ACCEPTANCE`. All nine findings are resolved on this branch.
+
+Scope was kept to the package:
+- no new dependency;
+- no migration change (V1–V3 are byte-identical to the reviewed head; no new failure class needs a schema change);
+- no register change;
+- no change to workflow permissions, action pins, branch protection or job (status-check) names.
+
+| Finding | Change | Regression evidence |
+|---|---|---|
+| **REV-B2B-01** atomic publication (High) | `IngestionStore.publishAndComplete` publishes the document (`PENDING`→`READY`) and completes the job (`RUNNING`→`SUCCEEDED`) in one short transaction. Every transition validates its row count (document, job, chunk rows); `failJob`, `recordHash`, `completeAsDuplicate` and `insertChunks` refuse rows in the wrong state. An ambiguous commit is resolved from the job row. No provider call happens inside the transaction. | `IngestionOwnershipIT.publicationAndJobCompletionCommitInOneTransaction` (same `xmin`), `…aFailureWhileCompletingTheJobRollsBackThePublication`, `…transitionsValidateTheirRowCountsAndNeverPublishForATerminalJob`, `…aLostLockSessionFencesEveryWriteAndASuccessorRecoversSafely` (recovery after interruption and retry); `IngestionPipelineTest` failure before, during and after publication, `aCommittedPublicationWhoseCallFailedIsReportedAsSucceeded`, `publicationAndJobCompletionAreOneStepAndNoProviderCallHappensDuringIt`, retry idempotency |
+| **REV-B2B-02** hash and content consistency (High) | Pass 2 streams the canonical text through `CanonicalText.DigestingReader` (constant memory). The pass-2 hash and length must equal pass 1 before publication; otherwise `CONTENT_CHANGED` (retryable): staging discarded, job `FAILED` with both digests in its message, nothing published. | `IngestionPipelineTest.contentThatChangesBetweenTheHashingAndTheChunkingPassIsNeverPublished` (one character changed, same length), `…aSecondPassThatIsShorterOrLongerIsAlsoDetected`, `…theSecondPassDigestEqualsTheFirstForEveryStableInput`; `CanonicalTextTest` digesting-reader tests; duplicates still use zero provider calls; `HeapBoundedIngestionTest` still bounded (below) |
+| **REV-B2B-03** single instance enforced (High) | `IngestionInstanceLock`: a PostgreSQL session advisory lock on a dedicated connection, taken at startup before recovery. A second instance fails closed. Every progress write re-checks the lock in its transaction (`pg_locks`, by lock-session pid). A heartbeat detects a lost session, refuses writes (`OWNERSHIP_LOST`) and stops the file route. Release on shutdown happens after ownership ends. Recovery refuses to run without the lock. No schema object or dependency was added (ADR-0002 §8, RECOVERY_RUNBOOK §7). | `IngestionOwnershipIT` (first-instance ownership, second-instance rejection, active-ingestion preservation, release, lost session and safe recovery); `IngestionDatabaseIT.theRunningServiceOwnsTheSingleInstanceLockAndASecondInstanceFailsClosed` (a full second application instance) |
+| **REV-B2B-04** end-to-end prompt budget (High) | `PromptAssembler` accounts for the instructions and delimiters of the template, the user query, the evidence (headers, separators, text) and `rag.prompt.answer-tokens` within `rag.prompt.max-prompt-tokens`. The evidence gets the remaining capacity (at most `max-context-tokens`) in unchanged priority order. A query leaving no room is `INVALID_REQUEST`; a budget that cannot hold the best evidence header is `INVALID_CONFIGURATION`. Both are decided before any model call. A configuration leaving no evidence room fails startup. The estimate is still `ceil(chars/4)`, not provider tokens. | `PromptAssemblerTest` (full-prompt reconstruction, long queries, empty remaining budget, oversized evidence, 1,500 random budgets), `RagPipelineTest` budget tests |
+| **REV-B2B-05** provider resilience (High) | `ProviderGateway` is now an epoch-stamped CLOSED/OPEN/HALF_OPEN breaker. Stale completions are ignored, an interrupted trial frees the trial slot, and every terminal path resolves its permit exactly once. `rag.provider.max-concurrent-calls` (16) bounds outstanding operations: a slot is released only when the operation's thread ends. Timeouts cancel the operation. Shutdown rejects new calls and interrupts running ones. | `ProviderGatewayTest` (9 deterministic, latch-based tests); the existing `RagPipelineTest` timeout and breaker tests are unchanged |
+| **REV-B2B-06** configuration sources (Medium) | Both `ConfigurationKeyGuard`s check files, the command line, system properties (except `rag.it.*`) and owned environment variables, with documented relaxed binding (section 3). | `ConfigurationKeyGuardTest` in both modules (positive and negative cases, misspelt and retired keys, unrelated variables) |
+| **REV-B2B-07** feature flags (Medium) | The `features` values are derived from the effective configuration (`adjacentChunks` = fetch enabled and count > 0; `deduplication` acts on adjacent chunks only; `contextOptimization` is always applied). The field names, types and order are unchanged. | `RagControllerFeaturesTest`, `RagApiFeatureFlagsContractTest` (adjacency disabled), the unchanged `RagApiContractTest` |
+| **REV-B2B-08** dataset schemas (Medium) | JSON Schemas in `synthetic-data/schemas`. `scripts/ci/check-datasets.py` (standard library; rejects unsupported schema keywords) adds strict JSON/UTF-8/BOM checks and the cross-record rules. 26 committed negative fixtures plus 2 generated ones. Two new steps in the existing Hygiene job. The dataset content and ids are unchanged. | `check-datasets.py --self-test` (28/28 rejected) and the validation of the real datasets |
+| **REV-B2B-09** header overflow (Medium) | Every context path respects its character capacity, header and marker included. Filenames in headers are capped at 120 characters (code-point safe, control characters shown as spaces). When not even the header, one code point and the marker fit, the context is empty and flagged. | `ContextBuilderTest` (500-character filename at the 64-token minimum, Unicode cut, control characters, capacities −5..1200, zero capacity, worst-case header) |
+
+### Verification of the corrected head (local, synthetic, JDK 21 container, offline)
+
+| Check | Result | Before the corrections |
+|---|---|---|
+| Root reactor `clean verify`, `--network none` | **269** unit tests, 0 failures, 0 skipped: database-migrations 26, demorag 136, ingestion 107 | 218 (26/102/90) |
+| `check-test-evidence.py` (unit) | pass; egress guard 11 denied lookups, all from deliberate probes | 11 |
+| Disposable DB lane | **85** ITs, 0 failures, 0 skipped: database-migrations 43, demorag 22, ingestion 20 (`IngestionDatabaseIT` 14, `IngestionOwnershipIT` 6) | 78 (43/22/13) |
+| `check-test-evidence.py --db-it`, with `IngestionOwnershipIT` added to the required suites | pass; fixture reachable 1, direct-IP blocked 8/8, DNS blocked 2/2 | — |
+| Compose smoke test | 16/16 | 16 |
+| BOM check, configuration hardening, dataset validation and self-test | 0 / 0 violations; datasets valid; 28/28 negative cases rejected | — |
+| Bounded memory (`HeapBoundedIngestionTest`, `-Xmx32m`, 52,428,893-byte file) | `SUCCEEDED`, 72,772 chunks; sampled peak heap 24,801,152 bytes, with the pass-2 digest | 24,789,216 |
+| Migrations | V1, V1.1, V1.2, V2 and V3 are byte-identical to the reviewed head | — |
+| Registers | findings.json (49), milestones.json and acceptance_criteria.json are unchanged | — |
+
+The accepted DOCX/XLSX, Unicode and chunk-reconstruction tests all pass unchanged. One assertion was superseded, as REV-B2B-06 requires ([SUPERSEDED_TEST_ASSERTIONS.md](SUPERSEDED_TEST_ASSERTIONS.md)).
+
+### Limitations after the corrections
+- Token counts remain the approved `ceil(chars/4)` estimate (L2, M6.2). `answer-tokens` is a budget reservation; it is not sent to the provider as an output limit.
+- `ProviderGateway` cannot stop a provider client that ignores interruption. Such an operation keeps its slot until it ends. That is the bound, by design.
+- The ownership lock enforces one owning instance per database. Active-active ingestion is not supported.
+- L1, L5, L7 and L8 are unchanged.
+

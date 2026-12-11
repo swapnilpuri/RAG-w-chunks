@@ -161,13 +161,20 @@ It drops UNIQUE(filename). It does not change any existing document, chunk or ve
 - **Recovery:** start the ingestion service with `rag.ingestion.recover-on-startup=true` (the default). Startup recovery:
   - deletes `PENDING` documents, with their chunks cascading;
   - marks `RUNNING` jobs `FAILED` with class `INTERRUPTED` and `retryable = true`.
-- **Single instance only.** Never run recovery while another ingestion instance is writing to the same database.
+- **Single instance, enforced (REV-B2B-03).** The service takes the PostgreSQL session advisory lock
+  `pg_try_advisory_lock(1380009801, 1)` (keys `RAGI`, 1) on a dedicated connection at startup, before recovery.
+  - A second instance against the same database **fails to start** (`IngestionOwnershipException`, "another ingestion instance owns this database") and runs no recovery.
+  - Who holds it: `SELECT pid, application_name, backend_start FROM pg_locks JOIN pg_stat_activity USING (pid) WHERE locktype = 'advisory' AND classid = 1380009801 AND objid = 1;` (application name `rag-ingestion-instance-lock`).
+  - The lock is released when the instance stops or its session ends (crash, connection loss). Every ingestion write re-checks it in its transaction, and a heartbeat (`rag.ingestion.instance-lock.heartbeat-interval`, default 5s) detects a lost lock session: the instance then stops its file route and refuses all ingestion writes (`OWNERSHIP_LOST`, retryable) until it is restarted.
+  - Never disable the lock (`rag.ingestion.instance-lock.enabled=false`) outside hermetic tests; recovery refuses to run without it.
 - **Retrying.** Put the file back into the input folder. The retry is a new job with the next attempt number, and is idempotent. Find the failure first:
   - the file in `failure/` (a unique `name-N.ext` if the name was taken);
   - the `ingestion_job` row with its failure class.
 - **Evidence:**
   - `IngestionDatabaseIT.recoveryRemovesInterruptedStagingAndMarksRunningJobsInterrupted`;
-  - `…aFailedRunLeavesNoRowsIsClassifiedRetryableAndItsRetryIsIdempotent`.
+  - `…aFailedRunLeavesNoRowsIsClassifiedRetryableAndItsRetryIsIdempotent`;
+  - `…theRunningServiceOwnsTheSingleInstanceLockAndASecondInstanceFailsClosed`;
+  - `IngestionOwnershipIT` (ownership, rejection, release, lost lock session and safe recovery, atomic publication).
 
 ## 8. What is never done
 

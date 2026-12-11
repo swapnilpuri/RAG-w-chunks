@@ -1,6 +1,6 @@
 # ADR-0002: Content identity and staged ingestion
 
-- **Status:** Implemented in Batch 2B (M1.2). The owner's approval of HD-05 and of an additive V3 migration "in principle" is recorded in the Batch 2B execution package. This ADR records how the decision was implemented. **Not yet independently reviewed or accepted.**
+- **Status:** Implemented in Batch 2B (M1.2); corrected after the consolidated independent review (REV-B2B-01 atomic completion, REV-B2B-02 pass-2 digest, REV-B2B-03 enforced single instance). The owner's approval of HD-05 and of an additive V3 migration "in principle" is recorded in the Batch 2B execution package. This ADR records how the decision was implemented. **Not yet independently reviewed or accepted.**
 - **Date:** 2026-12-10
 - **Findings / decisions:**
   - **Findings:** DEF-008, DEF-009, DEF-010, DEF-012;
@@ -23,10 +23,14 @@ Before this change the ingestion service had four problems:
    - Documents that existed before V3 keep `content_hash = NULL`. There is **no backfill**, and they are never compared. Versioning (superseding an earlier document) is deferred to M6.1.
 2. **The text is read twice and never held whole.**
    - Pass 1 streams the extracted text into the digest.
-   - Pass 2 streams it into the chunker and embeds the chunks in batches.
+   - Pass 2 streams it into the chunker and embeds the chunks in batches. It also streams it through a second SHA-256 (REV-B2B-02).
+   - Before publication, the pass-2 digest (hash and length of the whole text) must equal the pass-1 digest. Otherwise the run fails with the retryable `CONTENT_CHANGED` and nothing is published. The persisted chunks are therefore exactly the content that the identity hash describes, even if the file or a non-deterministic extractor changed the text between the passes.
 
-   Heap use is bounded by the batch size, not by the file size (AC-M1.2-07).
-3. **Staging.** A document is inserted as `PENDING`. Its chunks are written batch by batch, each batch in its own short transaction, and the document is published `READY` in one statement. Retrieval reads only `READY` documents, so a partial document is never visible.
+   Heap use is bounded by the batch size, not by the file size (AC-M1.2-07). No copy of the text is kept for the comparison.
+3. **Staging.** A document is inserted as `PENDING`. Its chunks are written batch by batch, each batch in its own short transaction. Retrieval reads only `READY` documents, so a partial document is never visible.
+   - **Atomic completion (REV-B2B-01).** Publication (`PENDING` to `READY`, final chunk count) and job completion (`RUNNING` to `SUCCEEDED`) happen in **one** short transaction (`IngestionStore.publishAndComplete`). There is no provider call inside it.
+   - Every state transition validates its affected row count: exactly one document row, one job row, and the written chunk rows matching the count. Any mismatch rolls the whole transaction back, so a `READY` document always has a `SUCCEEDED` owning job.
+   - If the outcome of that commit is unknown (for example the connection broke during commit), the job row decides: `SUCCEEDED` means it committed.
 4. **No provider call inside a transaction.**
    - Every write is a `REQUIRES_NEW` `TransactionTemplate` call on a separate bean (`JdbcIngestionStore`), so there is no self-invocation.
    - The pipeline asserts that no transaction is active before it calls the embedder.
@@ -37,10 +41,18 @@ Before this change the ingestion service had four problems:
 7. **Recovery.** At startup (`rag.ingestion.recover-on-startup=true`):
    - every `PENDING` document is deleted, chunks cascading;
    - every `RUNNING` job is marked `FAILED`/`INTERRUPTED` (retryable).
+8. **Single-instance boundary, enforced (REV-B2B-03).** The single-instance assumption is enforced, not just documented.
+   - At startup, before recovery and before the file route, the service takes a PostgreSQL **session-level advisory lock** (`pg_try_advisory_lock(0x52414749, 1)`). It holds the lock on a dedicated connection (not a pool connection) for its whole life.
+   - A second instance cannot take the lock. It fails to start (fail closed) and never runs recovery, so it cannot delete the first instance's in-flight staging.
+   - Every progress write (job start and hash, staging, chunk batches, publication, duplicate completion, recovery) re-checks in its own transaction, through `pg_locks`, that the lock is still granted to this instance's lock session. A heartbeat probes the lock session.
+   - If the session is lost (crash, connection loss, termination), the server releases the lock. The instance then refuses every further write and stops its file route (`OWNERSHIP_LOST`, retryable); it is never silently re-acquired.
+   - A successor can then take over and recover. Because publication is atomic, row-count validated and fenced, a successor's recovery can never leave a `READY` document with a failed or running owning job.
+   - Shutdown marks the instance non-owning before it releases the lock.
+   - The lock is advisory and needs no schema object or privilege. It is not distributed orchestration: there is one owner and no work sharing.
 
 ## Consequences
 
-- **Single instance.** Recovery assumes **one ingestion instance per database**. A second instance starting up would delete the first instance's in-flight staging. Multi-instance ingestion needs leases or heartbeats, and is out of scope.
+- **Single instance (enforced since REV-B2B-03).** One ingestion instance per database owns ingestion. A second instance fails closed at startup instead of deleting the first instance's in-flight staging. Running several *active* instances (work sharing) is still out of scope and would need distributed orchestration.
 - **Duplicates across pre-V3 data.** A file whose content matches a pre-V3 document (hash `NULL`) is ingested again, as a new document. This follows from the no-backfill decision.
 - **Two extraction passes.** Each input is extracted twice. This costs CPU time, which is accepted in exchange for bounded memory.
 - **Rollback.** The manual V3 rollback (`rag-manual/rollback-v3.sql`) refuses to run while any document is `PENDING` or any filename occurs twice. It keeps documents and chunks, but drops job rows, hashes and status. See [RECOVERY_RUNBOOK §6](../../database/RECOVERY_RUNBOOK.md#6-v3-ingestion-identity-and-job-records).
@@ -49,7 +61,8 @@ Before this change the ingestion service had four problems:
 
 All evidence is synthetic, using disposable databases and fake embedders (HD-16):
 - `IngestionIdentitySchemaIT` (7);
-- `IngestionDatabaseIT` (13);
-- `IngestionPipelineTest` (13);
+- `IngestionDatabaseIT` (14);
+- `IngestionOwnershipIT` (6, REV-B2B-01/03);
+- `IngestionPipelineTest` (22, REV-B2B-01/02 included);
 - `HeapBoundedIngestionTest`;
 - `CanonicalTextTest`.

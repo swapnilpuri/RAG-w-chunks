@@ -21,3 +21,14 @@ Method-level comparison against `a5227aa`:
 | `CamelRouteCompatibilityTest.routesAndFileConsumerOptionsAreUnchanged` (same name) | consumer options as before | the consumer now has `move=${header.RagFinalPath}` and a `moveFailed` safety net; the other options are unchanged | DEF-011 |
 | `RetrievalCorrectnessIT.anInvalidQueryEmbeddingIsAClassifiedErrorNotAnEmptyAnswer` | the error went to the chat model in a prompt ("I encountered an error … EMBEDDING_DIMENSION_MISMATCH") | `anInvalidQueryEmbeddingIsAClassifiedErrorNotAnEmptyAnswerAndCallsNoModel`: `RagPipelineException` `EMBEDDING_FAILURE`, `verifyNoInteractions(chatModel)` | DEF-013, DEF-014, AC-M1.3-02 |
 | `RetrievalCorrectnessIT.aMissingAnnIndexFallsBackToTheExactPath…AndDatabaseFailuresPropagate` (same name) | a database failure produced an error prompt | the database failure is a classified `RagPipelineException`, and no model is called | DEF-013, AC-M1.3-02 |
+
+## Review corrections (REV-B2B-01..09)
+
+The consolidated independent review explicitly required these behaviour changes. One assertion was superseded as a result, again **replaced, not removed**. Every other existing test is unchanged and passes.
+
+| Test (Batch 2B method) | Superseded assertion | Successor | Authority |
+|---|---|---|---|
+| `ConfigurationKeyGuardTest.environmentVariablesAndSystemPropertiesAreNotChecked` (demorag and ingestion) | JVM system properties and environment variables were not checked | `jvmSystemPropertiesAreChecked`, `aMisspeltJvmSystemPropertyFailsStartup` / `aRetiredJvmSystemPropertyFailsStartup`, `ownedEnvironmentVariablesAreCheckedWithRelaxedBinding`, `unrelatedEnvironmentVariablesAreNeverRejected` and `commandLineArgumentsAreChecked`. The original example (`rag.it.report.dir` as a system property) is still accepted, because `rag.it.*` is the reserved test-harness namespace. | REV-B2B-06, DEF-021 |
+
+`IngestionStore.publish` and `finishJob` were replaced by `publishAndComplete` and `completeAsDuplicate` (REV-B2B-01). The tests that used them through the pipeline keep their assertions.
+

@@ -116,11 +116,19 @@ components:
         service: { type: string, enum: [basic, enhanced] }
         features:
           type: object
-          description: GET ask-enhanced only (unchanged flags describing the Enhanced strategy)
+          description: >
+            GET ask-enhanced only. Names and types unchanged; since REV-B2B-07 the values describe what the
+            Enhanced strategy does with the effective configuration instead of being constants.
           properties:
-            adjacentChunks: { type: boolean }
-            contextOptimization: { type: boolean }
-            deduplication: { type: boolean }
+            adjacentChunks:
+              type: boolean
+              description: rag.retrieval.fetch-adjacent-chunks is true and rag.retrieval.adjacent-chunk-count is above 0
+            contextOptimization:
+              type: boolean
+              description: Priority-ordered context assembly within the end-to-end prompt budget (always applied)
+            deduplication:
+              type: boolean
+              description: Adjacent chunks repeating a match or each other are dropped; reported with adjacentChunks
         status: { type: string, enum: [ANSWERED, NO_EVIDENCE] }
         strategyId: { type: string, enum: [basic-v1, enhanced-v1] }
         correlationId: { type: string }
@@ -158,5 +166,9 @@ components:
         Stable error codes and their HTTP status:
         INVALID_REQUEST 400, INVALID_CONFIGURATION 500, EMBEDDING_FAILURE 502, RETRIEVAL_FAILURE 503,
         DATABASE_UNAVAILABLE 503, PROVIDER_TIMEOUT 504, PROVIDER_UNAVAILABLE 503, INTERNAL_ERROR 500.
+        Prompt budget (REV-B2B-04): a query too long to leave room for the retrieved evidence in
+        rag.prompt.max-prompt-tokens is INVALID_REQUEST; a budget too small for the best evidence's source
+        header is INVALID_CONFIGURATION. Both are decided before any model call. PROVIDER_UNAVAILABLE also
+        covers an open circuit, a full provider gateway (rag.provider.max-concurrent-calls) and shutdown.
       enum: [INVALID_REQUEST, INVALID_CONFIGURATION, EMBEDDING_FAILURE, RETRIEVAL_FAILURE, DATABASE_UNAVAILABLE,
              PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR]
