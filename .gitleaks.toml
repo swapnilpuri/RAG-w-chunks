@@ -1,0 +1,18 @@
+# gitleaks configuration (M1.4, SEC-004b). Extends the default rule set. Every allow-list entry is narrow and
+# documented; scripts/ci/scan-leaks.sh proves that a seeded secret is still detected.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic API keys in tests: the literal digit run 0123456789 marks a non-secret fixture value"
+regexTarget = "match"
+regexes = ['''0123456789''']
+
+[[allowlists]]
+description = "Archived M0 harness (accepted evidence, not modified): disposable per-run container passwords"
+paths = ['''docs/milestones/M0/evidence/harness/M0(Ingestion|Retrieval)HarnessIT\.java$''']
+
+[[allowlists]]
+description = "README smoke harness: curl calls that pass shell variables, never literal credentials"
+targetRules = ["curl-auth-header"]
+paths = ['''scripts/ci/readme-smoke\.sh$''']

@@ -67,43 +67,33 @@ The project is designed for developers who want to understand how the parts of a
 ## Modules
 
 ```text
-RAG-w-chunks/
-  pom.xml
-  Readme.md
-  MAVEN_STRUCTURE.md
+pom.xml                      root reactor (Java 21, Enforcer: JDK, dependency targets, duplicate classes)
+compose.yaml                 development database (PostgreSQL 17 + pgvector 1.0.0, loopback only)
+scripts/db/                  preflight, start, migrate (rag-db.sh), compose smoke test
+scripts/ci/                  CI gates and their self-tests
 
-  synthetic-data/
-    documents/
-    evaluation/
-    scripts/
+database-migrations/         the only schema owner (Flyway db/rag-migrations, command-line jar)
 
-  document-streaming-ingestion-service/
-    init.sql
-    docker-compose.yaml
-    .env.example
-    knowledgebase/
-    src/main/java/com/learning/rag/
-      route/DocumentIngestionRoute.java
-      processor/StreamingDocumentProcessor.java
-      service/StreamingChunkingService.java
-      service/StreamingIngestionService.java
-      service/EmbeddingService.java
-      entity/Document.java
-      entity/DocumentChunk.java
+document-streaming-ingestion-service/
+  src/main/java/com/learning/rag/
+    route/DocumentIngestionRoute.java          Camel file route
+    ingestion/IngestionPipeline.java           two-pass, staged, atomic publication
+    ingestion/IngestionInstanceLock.java       single-instance ownership
+    processor/DocumentSafetyInspector.java     size, decompression and content-type limits
+    processor/StreamingDocumentProcessor.java  PDF, DOCX, XLSX, TXT, Markdown extraction
+    service/StreamingChunkingService.java
 
-  demorag/
-    src/main/java/com/rag/learning/demorag/
-      controller/RagController.java
-      controller/DebugController.java
-      service/RagService.java
-      service/EnhancedRagService.java
-      service/EmbeddingService.java
-    src/main/resources/rag/system-prompt-template.st
+demorag/                     RAG API
+  src/main/java/com/rag/learning/demorag/
+    controller/RagController.java              /api/rag/v1
+    config/ApiKeyFilter.java                   API keys, rate limit, daily budget
+    service/RagPipeline.java                   embed, retrieve, assemble, generate
+    service/ChunkRetrievalService.java         two-stage cosine retrieval
+    service/ProviderGateway.java               provider gate, circuit breaker, budget
 
-  chat-ui/
-    src/app/app.ts
-    src/app/app.html
-    src/app/services/chat.ts
+chat-ui/                     Angular 20 chat client
+synthetic-data/              synthetic corpus and evaluation sets
+docs/                        requirements, architecture, database, API and milestone records
 ```
 
 ## Key Design Choices
@@ -129,21 +119,23 @@ Chunking improves retrieval precision because the vector search can match the mo
 
 ### 3. pgvector for Retrieval
 
-The system stores embeddings in PostgreSQL using pgvector:
+Embeddings are stored in PostgreSQL 17 with pgvector 1.0.0, at full precision:
 
 ```sql
 embedding vector(3072)
 ```
 
-The current schema uses an HNSW index:
+The schema belongs to the `database-migrations` module (Flyway, `db/rag-migrations`). The approximate index is an
+HNSW index over a half-precision cast, because a 3072-dimension `vector` exceeds the HNSW limit:
 
 ```sql
-CREATE INDEX IF NOT EXISTS document_chunks_embedding_idx
-ON document_chunks USING hnsw (embedding vector_ip_ops)
-WITH (m = 16, ef_construction = 64);
+CREATE INDEX ... ON document_chunks
+USING hnsw ((embedding::halfvec(3072)) halfvec_cosine_ops);
 ```
 
-The query service uses the pgvector `<#>` operator for negative inner product distance, matching the configured retrieval strategy.
+Retrieval uses **cosine distance** (`<=>`) in two stages: stage 1 takes candidates from the half-precision index,
+and stage 2 reranks them exactly on the full-precision column. When the index is missing or not valid, the service
+uses the exact path. See [ADR-0001](docs/architecture/decisions/ADR-0001-central-migrations-and-two-stage-retrieval.md).
 
 ### 4. Enhanced Retrieval With Adjacent Chunks
 
@@ -173,249 +165,171 @@ This is important for reducing hallucination and making out-of-scope behavior te
 
 ## Prerequisites
 
-- Java 21 (exactly; the build enforces `[21,22)`)
-- Maven 3.9+ (or the included root Maven wrapper, `mvnw` / `mvnw.cmd`)
-- Node.js and npm for the Angular UI
-- Docker and Docker Compose
-- Google Gemini API key
+- Java 21 exactly. The build enforces `[21,22)`.
+- The included Maven wrapper (`mvnw` / `mvnw.cmd`), or Maven 3.9+.
+- Node.js 22.12+ or 24 LTS, and npm, for the Angular UI.
+- Docker with Compose v2.
+- A Bash shell to run `scripts/`. On Windows, use Git Bash.
+- A Google Gemini API key. You need it only when you enable cloud provider calls (see Configuration).
 
 ## Configuration
 
-Do not commit real credentials. Use environment variables or a local `.env` file.
+Do not commit real credentials. Use environment variables, or a local `.env` file. `.env` is git-ignored;
+start from the root `.env.example`.
 
-The ingestion service includes an example file:
+| Variable | Used by | Notes |
+|---|---|---|
+| `RAG_DB_ADMIN_PASSWORD`, `RAG_MIGRATOR_PASSWORD`, `RAG_INGEST_PASSWORD`, `RAG_READER_PASSWORD` | compose, migrations | Required. Use four distinct values. Compose refuses to start without them. |
+| `RAG_DB_PORT` | compose, services | Optional. The default is `55432`. Compose binds it to `127.0.0.1` only. |
+| `DB_PASSWORD` | services | The ingestion service uses the `RAG_INGEST_PASSWORD` value. The RAG API uses the `RAG_READER_PASSWORD` value. |
+| `RAG_SECURITY_API_KEYS` | RAG API | One or more comma-separated client keys, each at least 24 characters. Required unless you run the `dev` profile. |
+| `GOOGLE_API_KEY` | both services | The Gemini key. It is used only when cloud provider calls are enabled. |
 
-```text
-document-streaming-ingestion-service/.env.example
-```
-
-Example values:
-
-```bash
-GOOGLE_API_KEY=your-gemini-api-key
-DB_USERNAME=rag_user
-DB_PASSWORD=   # required, no default: choose a local password
-```
-
-`DB_PASSWORD` has no default in the application configuration or in Docker Compose. The services and
-`docker compose` refuse to start without it. Compose publishes PostgreSQL on `127.0.0.1` only.
-
-Important configuration values:
-
-```properties
-embedding.dimension=3072
-embedding.gemini.api-url=https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent
-spring.ai.vectorstore.pgvector.distance-type=NEGATIVE_INNER_PRODUCT
-spring.ai.vectorstore.pgvector.dimensions=3072
-```
+**Secure defaults (M1.4).**
+- Both services listen on `127.0.0.1` only.
+- The RAG API requires an `X-API-Key` header on `/api/**` and on `/actuator/**`. Health probes are exempt.
+  - Each key has a request rate limit (60 per minute) and a daily question budget (500 per day). Exceeding either returns `429` with a `Retry-After` header.
+- Cloud provider calls are **disabled** in both services (`rag.provider.cloud-enabled=false`, `rag.ingestion.provider.cloud-enabled=false`). While they are disabled, the RAG API answers questions with `503 PROVIDER_DISABLED`, and ingested files fail with `PROVIDER_DISABLED`, which you can retry later.
+  - To enable cloud calls, set the property to `true`, for example `RAG_PROVIDER_CLOUD_ENABLED=true`. The service then writes an `AUDIT cloud-provider-usage ENABLED` log entry at startup. A daily provider call budget also applies (`rag.provider.daily-call-budget`).
+- The `dev` profile (`SPRING_PROFILES_ACTIVE=dev`) turns API keys off. It is accepted only on a loopback listener.
+- Logs record counts, codes and timings. They never record questions, document text or answers.
+- Uploaded documents are inspected before parsing. Oversized files, decompression bombs and files whose content does not match their extension are refused with a reason code. The limits are `rag.ingestion.safety.*`.
 
 ## Database Setup
 
-Start PostgreSQL with pgvector from the ingestion service directory:
+The root `compose.yaml` runs the development database. Containers never migrate: the migration is an explicit
+step. Full details, including PowerShell equivalents and recovery, are in [docs/database/README.md](docs/database/README.md).
 
+> The legacy volume `document-streaming-ingestion-service_postgres_data` and the container `pgvector-db` are
+> protected. Nothing in this repository uses them. Do not point `RAG_DB_URL` at them.
+
+With the four `RAG_*_PASSWORD` values set (exported in your shell, or in `.env`), run from the repository root:
+
+<!-- readme-smoke: run -->
 ```bash
-cd document-streaming-ingestion-service
-docker compose up -d
-```
-
-The schema is defined in:
-
-```text
-document-streaming-ingestion-service/init.sql
-```
-
-The main tables are:
-
-```sql
-CREATE TABLE IF NOT EXISTS document_master (
-    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-    filename VARCHAR(500) NOT NULL,
-    file_type VARCHAR(10) NOT NULL,
-    total_chunks INTEGER NOT NULL DEFAULT 0,
-    metadata JSONB,
-    ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(filename)
-);
-
-CREATE TABLE IF NOT EXISTS document_chunks (
-    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-    document_id TEXT NOT NULL,
-    chunk_index INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    embedding vector(3072),
-    token_count INTEGER,
-    metadata JSONB,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_document
-        FOREIGN KEY(document_id)
-        REFERENCES document_master(id)
-        ON DELETE CASCADE,
-    UNIQUE(document_id, chunk_index)
-);
+bash scripts/db/up.sh                                        # preflight, start, wait until healthy
+./mvnw -B -pl database-migrations -am package -DskipTests    # builds the migration command line once
+bash scripts/db/rag-db.sh migrate                            # explicit migration
+bash scripts/db/rag-db.sh validate                           # Flyway validation plus catalog conformance
 ```
 
 ## Build and Test
 
-From the repository root:
-
-The root Maven wrapper is the authoritative entry point. It pins Maven 3.9.12 and verifies the
-downloaded distribution against a SHA-256 checksum. Java 21 is the only supported JDK: Maven Enforcer
-(`requireJavaVersion [21,22)`) stops the build in the `validate` phase on any other JDK, including
-direct module builds.
+The root Maven wrapper is the authoritative entry point. It pins Maven 3.9.12 and verifies the downloaded
+distribution against a SHA-256 checksum. Maven Enforcer stops the build in `validate` on any JDK other than 21. It
+also stops the build on dependency versions other than the approved ones, and on duplicate classes.
 
 ```bash
-# Windows
-.\mvnw.cmd -B clean verify
-
-# Linux/macOS (needs `unzip` for the checksum-verified distribution download)
-./mvnw -B clean verify
-
-# System Maven 3.9+
-mvn -B clean verify
+./mvnw -B clean verify          # Windows: .\mvnw.cmd -B clean verify
 ```
 
-Point `JAVA_HOME` at a JDK 21 for the current shell only if your default JDK is different. Tests are
-hermetic: they never load a `.env`, never call a model provider and never start the file poller.
+Tests are hermetic. They never load a `.env`, never call a model provider and never start the file poller. The
+database integration tests run in disposable containers: `bash scripts/ci/run-db-integration-tests.sh`.
 
-Build the Angular UI:
+To build and test the Angular UI:
 
 ```bash
 cd chat-ui
-npm install
+npm ci
 npm run build
+npx ng test --watch=false --browsers=ChromeHeadless
 ```
 
 ## Running the Application
 
-Run the ingestion service:
+Build the services once, then start the RAG API against the migrated database. `DB_PASSWORD` is the reader
+password:
+
+<!-- readme-smoke: run -->
+```bash
+./mvnw -B -pl demorag,document-streaming-ingestion-service -am package -DskipTests
+```
+
+<!-- readme-smoke: background -->
+```bash
+DB_PASSWORD="$RAG_READER_PASSWORD" java -jar demorag/target/demorag-0.0.1-SNAPSHOT.jar
+```
+
+The RAG API listens on `http://127.0.0.1:8081`. Check it:
+
+<!-- readme-smoke: check -->
+```bash
+curl -fsS http://127.0.0.1:8081/actuator/health/readiness                        # {"status":"UP"}
+curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8081/api/rag/v1/ask?query=hello"   # 401: no API key
+curl -s -H "X-API-Key: $RAG_SECURITY_API_KEYS" "http://127.0.0.1:8081/api/rag/v1/ask?query=hello"
+# 503 PROVIDER_DISABLED until cloud provider calls are enabled
+```
+
+Start the ingestion service in a second shell. `DB_PASSWORD` is the ingest password:
 
 ```bash
-cd document-streaming-ingestion-service
-mvn spring-boot:run
+DB_PASSWORD="$RAG_INGEST_PASSWORD" java -jar document-streaming-ingestion-service/target/document-streaming-ingestion-service-0.0.1-SNAPSHOT.jar
 ```
 
-Run the RAG API:
-
-```bash
-cd demorag
-mvn spring-boot:run
-```
-
-The RAG API runs on:
-
-```text
-http://localhost:8081
-```
-
-Run the Angular UI:
+Run the Angular UI on `http://localhost:4200`. Use the `dev` profile for the API, or set `apiKey` in
+`chat-ui/src/environments/environment.ts`. A key placed there is visible to every browser user, so treat it as
+a client identifier, not a secret.
 
 ```bash
 cd chat-ui
 npm start
 ```
 
-The UI runs on:
+Health, readiness and metrics:
 
-```text
-http://localhost:4200
-```
+| Endpoint | Purpose |
+|---|---|
+| `/actuator/health/liveness` | The process is alive. Independent of the database. |
+| `/actuator/health/readiness` | `DOWN` while the database is unreachable. |
+| `/actuator/prometheus` | Request, error and latency metrics: `http_server_requests_*`, and `rag_ingestion_files_total` / `rag_ingestion_duration_*` for ingestion. The RAG API requires an API key here. |
+
+The ingestion service listens on `127.0.0.1:8082`.
 
 ## Ingesting Documents
 
-Place supported documents into the ingestion input folder:
+Place supported documents in the ingestion input folder (`document.input.path`, default `./input` relative to the
+ingestion service's working directory). The Camel route then:
 
-```text
-document-streaming-ingestion-service/input/
-```
+1. Picks up each file once, under the single-instance ingestion lock.
+2. Inspects the file. It refuses oversized files, decompression bombs and mislabelled files with a reason code.
+3. Extracts the text and computes a canonical content hash. If identical content was already ingested, the file is skipped.
+4. Splits the text into chunks, embeds them, and writes them to a staged (`PENDING`) document.
+5. Publishes the document atomically, and moves the file to `archive`.
+6. Moves the file to `failure` if any step fails, with a classified reason code in `ingestion_jobs`. Staged chunks are discarded.
 
-The Camel route will:
-
-1. Detect supported files.
-2. Move them into an in-progress state.
-3. Extract text.
-4. Split text into chunks.
-5. Generate embeddings.
-6. Store metadata and vectors in PostgreSQL.
-7. Move successfully processed files to `archive`.
-8. Move failed files to `failure`.
-
-Supported file types include:
-
-- PDF
-- DOCX
-- XLSX
-- TXT
-- Markdown (.md, .markdown)
+Supported types: PDF, DOCX, XLSX, TXT and Markdown (`.md`, `.markdown`).
 
 ## API Reference
+
+The contract is [docs/api/rag-v1.openapi.yaml](docs/api/rag-v1.openapi.yaml). Every `/api/rag/v1/ask*` request
+needs the `X-API-Key` header, unless the `dev` profile is active. Errors are RFC 7807 problem details with a stable
+`errorCode` and a `correlationId`.
 
 ### Health Check
 
 ```http
-GET http://localhost:8081/api/rag/v1/health
+GET http://127.0.0.1:8081/api/rag/v1/health
 ```
 
-Example response:
-
-```json
-{
-  "status": "UP",
-  "service": "RAG",
-  "chunkedMode": true,
-  "enhancedAvailable": true
-}
-```
-
-### Basic RAG Query
-
-```http
-GET http://localhost:8081/api/rag/v1/ask?query=What%20is%20Apache%20Spark?
-```
-
-Example with curl:
+### Ask (basic or enhanced)
 
 ```bash
-curl -G "http://localhost:8081/api/rag/v1/ask" \
-  --data-urlencode "query=What are the main components of Apache Spark?"
+curl -G "http://127.0.0.1:8081/api/rag/v1/ask" -H "X-API-Key: $RAG_SECURITY_API_KEYS" \
+  --data-urlencode "query=What is the settlement cut-off time?"
+curl -G "http://127.0.0.1:8081/api/rag/v1/ask-enhanced" -H "X-API-Key: $RAG_SECURITY_API_KEYS" \
+  --data-urlencode "query=Summarise the credit risk controls"
 ```
-
-### Enhanced RAG Query
 
 ```http
-GET http://localhost:8081/api/rag/v1/ask-enhanced?query=How%20does%20Kafka%20work?
-```
-
-Example with curl:
-
-```bash
-curl -G "http://localhost:8081/api/rag/v1/ask-enhanced" \
-  --data-urlencode "query=Explain Kafka Streams and its key features"
-```
-
-### POST Query
-
-```http
-POST http://localhost:8081/api/rag/v1/ask
+POST http://127.0.0.1:8081/api/rag/v1/ask
 Content-Type: application/json
+X-API-Key: <key>
+
+{ "query": "What is the settlement cut-off time?", "enhanced": true }
 ```
 
-```json
-{
-  "query": "How can Kafka and Spark be used together?",
-  "enhanced": "true"
-}
-```
-
-Example response:
-
-```json
-{
-  "query": "How can Kafka and Spark be used together?",
-  "response": "Based on the provided documents...",
-  "processingTimeMs": 3124,
-  "service": "enhanced"
-}
-```
+The response carries `status`: `ANSWERED`, or `NO_EVIDENCE` when no relevant document was found. `NO_EVIDENCE` is
+a deterministic abstention, not an error. The response also carries `strategyId`, `correlationId` and `sources`.
 
 ## Sample Questions
 
@@ -434,8 +348,8 @@ Good test categories include:
 Example:
 
 ```text
-Question: What are the main components of Apache Spark and what does each component do?
-Expected source: ApacheSparkCheatSheet.pdf
+Question: Which team owns the payment gateway, and where do I ask for support?
+Expected source: synthetic-data/documents/app-a-payment-gateway.md
 ```
 
 Out-of-scope example:
@@ -528,7 +442,7 @@ Make sure these values are aligned:
 - `embedding.dimension=3072`
 - `spring.ai.vectorstore.pgvector.dimensions=3072`
 - `document_chunks.embedding vector(3072)`
-- `DocumentChunk` entity column definition
+- the `SchemaContract` and the `database-migrations` baseline (both are checked at startup)
 
 ### Slow Similarity Search
 
@@ -544,7 +458,7 @@ Confirm query plans:
 EXPLAIN ANALYZE
 SELECT *
 FROM document_chunks
-ORDER BY embedding <#> '[...]'::vector
+ORDER BY (embedding::halfvec(3072)) <=> '[...]'::halfvec(3072)
 LIMIT 5;
 ```
 
@@ -553,7 +467,7 @@ LIMIT 5;
 Confirm the RAG API is running:
 
 ```text
-http://localhost:8081/api/rag/v1/health
+http://127.0.0.1:8081/api/rag/v1/health
 ```
 
 Confirm the Angular environment points to:
