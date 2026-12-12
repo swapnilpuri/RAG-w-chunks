@@ -296,10 +296,21 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # Pre-existing optional step, isolated from the validation jobs. REV-B2A-06 / DR-DEPGRAPH-01: only the
-      # pin changes, from v2.0.0 (root aggregator only; failed on the multi-module reactor) to v6.0.1, which
-      # supports multi-module projects. Permissions, condition and continue-on-error are unchanged.
+      # REV-B2A-06 (post-merge correction): verify the root Maven Wrapper the action will run. It must be
+      # executable and pin Maven 3.9.12 (SHA-256 checked by the wrapper). No system Maven is used.
+      - name: Verify the root Maven Wrapper (REV-B2A-06)
+        run: |
+          bash scripts/ci/verify-maven-wrapper.sh --self-test
+          bash scripts/ci/verify-maven-wrapper.sh "$GITHUB_WORKSPACE"
+
+      # Pre-existing optional step, isolated from the validation jobs. REV-B2A-06 / DR-DEPGRAPH-01: the pin
+      # moved from v2.0.0 (root aggregator only; failed on the multi-module reactor) to v6.0.1, which
+      # supports multi-module projects. Post-merge correction: v6.0.1 builds the wrapper path as
+      # path.join(directory, "mvnw"). With directory "." that is the bare name "mvnw", which @actions/exec
+      # looks up on PATH only ("Unable to locate executable file: mvnw"). The absolute workspace path (the
+      # action's own default) makes it a rooted path to the verified wrapper. Permissions, condition and
+      # continue-on-error are unchanged.
       - name: Update dependency graph
         uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
         with:
-          directory: .
+          directory: ${{ github.workspace }}
