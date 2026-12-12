@@ -99,7 +99,7 @@
       "Enforcer rejects unsupported JDK (JDK 25)": "150514619374 success"
     },
     "dependency_submission": "job 150514590316 success; wrapper self-test 21/21; Maven 3.9.12 (approved SHA-256); Java 21; absolute-path mvnw; snapshot for 7d3b6e0 refs/heads/main created at 2026-12-12T05:42:23.401Z; no HTTP status printed or claimed",
-    "dependabot": "enabled by the owner; owner-confirmed, not independently verified",
+    "dependabot": "enabled by the owner; verified enabled 2026-12-12 (alerts API answers); fixture alert GHSA-xxph-c9ww-hj94 on scripts/ci/enforcer-fixtures/guava-jre/pom.xml is a deliberate negative fixture (owner dismissal pending)",
     "record": "docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md section 7; docs/milestones/M2/ANGULAR_REMEDIATION.md section 9"
   },
   "dr_tar_01": {

@@ -156,4 +156,4 @@ Recorded from the owner's Wave 2 DR-NG-MIG instruction and the escalation resolu
 - AC-M1.1-07 (OPEN_NOT_AUTHORIZED), aggregate AC-M1, and every other partial criterion.
 - **DR-M2-ELIG**: general M2 is not eligible. Reconcile it after the remediation PR is accepted, merged and post-merge verified.
 - **G1-REG**: the register status updates are carried forward. The JSON registers are unchanged.
-- Dependabot alert enablement: owner-confirmed, not independently verified.
+- Dependabot alerts: verified enabled on 2026-12-12 (the alert API answers). Owner action: dismiss the alert on the deliberate negative fixture `scripts/ci/enforcer-fixtures/guava-jre/pom.xml` (GHSA-xxph-c9ww-hj94), or exclude the fixture from Dependabot.

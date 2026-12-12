@@ -158,6 +158,6 @@ The owner accepted this evidence.
 - **G1: CONDITIONALLY_CLOSED.**
 - **M1.4: CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED.**
 
-The owner enabled Dependency Graph and Dependabot alerts. The successful submission shows that Dependency Graph works. Dependabot enablement is owner-confirmed and was not independently verified.
+The owner enabled Dependency Graph and Dependabot alerts. The successful submission shows that Dependency Graph works. Dependabot alerts were verified enabled on 2026-12-12: the alert API answers.
 
 **Still open:** AC-M1.4-03 (bounded Angular remediation, `docs/milestones/M2/ANGULAR_REMEDIATION.md`), AC-M1.1-07, aggregate AC-M1, DR-M2-ELIG and G1-REG. The disposition of DR-REV-A-02 is in DECISION_REGISTER §G.

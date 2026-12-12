@@ -198,7 +198,7 @@ The facts below were re-checked against the GitHub API before they were recorded
 | Final G1 workflow | [Run 48936343796, attempt 2](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48936343796/attempts/2): push to `main` at `7d3b6e0`, conclusion success |
 | Required jobs | Hygiene **150514591865** success. Build and test **150514591032** success. JDK 25 Enforcer negative **150514619374** success. |
 | Dependency submission | [Job 150514590316](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48936343796/job/150514590316) success. Wrapper self-test 21/21. Maven 3.9.12 from the wrapper's own distribution (approved SHA-256), Java 21. Absolute-path `…/mvnw -B com.github.ferstl:depgraph-maven-plugin:4.0.3:graph`, BUILD SUCCESS for all 4 modules. Snapshot for sha `7d3b6e0…` and `refs/heads/main`. Notice: "Snapshot successfully created at 2026-12-12T05:42:23.401Z". **No HTTP status is printed in the log, and none is claimed.** |
-| Dependency Graph / Dependabot | The owner enabled both. The successful submission shows that Dependency Graph is operating. Dependabot alert enablement is **owner-confirmed**; it was not independently verified here. |
+| Dependency Graph / Dependabot | The owner enabled both. The successful submission shows that Dependency Graph is operating. **Dependabot alerts: verified enabled on 2026-12-12**: the open-alerts API answers, and GitHub reported alerts on `main` when this branch was pushed. |
 
 The stale "G1 open" and "REV-B2A-06 open" statements are reconciled in `docs/execution/EXECUTION_STATE.json`, `docs/execution/DECISION_REGISTER.md` §G, `docs/execution/plans/DECISION_GATES_REMAINING.md`, `docs/milestones/M1.4/README.md` and `docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md` §7. The historical text is kept.
 
@@ -225,6 +225,10 @@ The stale "G1 open" and "REV-B2A-06 open" statements are reconciled in `docs/exe
 - zone.js 0.16.4 has been published since the targets were approved. 0.16.3 has no advisory and was kept, as approved.
 - Karma is deprecated upstream, and Angular 22 offers an optional Vitest migration. Replacing the test runner is out of scope and was not done.
 - Until this PR is merged, `main` still runs Angular 20 with DR-TAR-01 ACTIVE (expiry 2027-03-11).
+- **Dependabot on `main` (observation, 2026-12-12):** 24 open alerts.
+  - 23 are on `chat-ui/package-lock.json` of `main`: the 22 DR-TAR-01 `tar` IDs (17 High shown plus the Medium GHSA-p96f-8xj2-g85p) and the `css-what`, `glob` and `minimatch` moderates. They resolve when this branch is merged; the final lockfile has no `tar`, `css-what` or vulnerable `minimatch`.
+  - One High is on `scripts/ci/enforcer-fixtures/guava-jre/pom.xml` (`com.google.guava:guava`, GHSA-xxph-c9ww-hj94). That pom is a **deliberate negative fixture**: the enforcer self-test must reject the Guava JRE path (HD-08b). It is never built, deployed or part of the reactor.
+  - This finding predates this PR and is outside its scope; the fixture is unchanged. Dismissing the alert as a test fixture (or adding a Dependabot exclusion) is an owner action.
 
 ## 12. Protected resources and restrictions
 
