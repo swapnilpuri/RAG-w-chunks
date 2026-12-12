@@ -1,5 +1,5 @@
 {
-  "comment": "Bounded npm advisory exceptions. Only owner-approved entries belong here; every other High or Critical advisory fails the build. Checked by scripts/ci/check-npm-audit.py.",
+  "comment": "Bounded npm advisory exceptions. Only owner-approved entries belong here; every other High or Critical advisory fails the build. Every active entry must equal its owner-approved record pinned in scripts/ci/check-npm-audit.py (APPROVED), so this file alone cannot broaden an exception. When an exception is no longer needed (the gate reports RETIREMENT_READY), move it to \"retired\" with retired_on and the evidence; a retired entry never waives anything.",
   "exceptions": [
     {
       "id": "DR-TAR-01",
@@ -8,9 +8,13 @@
       "version": "7.5.24",
       "expires": "2027-03-11",
       "expires_when_package_major_at_least": {"package": "@angular/cli", "major": 22},
+      "dev_only": true,
       "dependents": {
-        "node_modules/tar": ["node_modules/pacote@21.5.1", "node_modules/node-gyp@12.4.0"],
-        "node_modules/node-gyp": ["node_modules/@npmcli/run-script@10.0.4"]
+        "node_modules/tar": ["node_modules/node-gyp@12.4.0", "node_modules/pacote@21.5.1"],
+        "node_modules/node-gyp": ["node_modules/@npmcli/run-script@10.0.4"],
+        "node_modules/@npmcli/run-script": ["node_modules/pacote@21.5.1"],
+        "node_modules/pacote": ["node_modules/@angular/cli@20.3.43"],
+        "node_modules/@angular/cli": ["(root)#devDependencies"]
       },
       "advisories": [
         "GHSA-25mm-r35j-6hgm", "GHSA-343g-5v7x-x325", "GHSA-3wwj-8j6r-q339", "GHSA-4pf9-5fpx-xmr6",
@@ -21,5 +25,6 @@
         "GHSA-wpwg-r92p-fjjh", "GHSA-xm6h-2993-3ch9"
       ]
     }
-  ]
+  ],
+  "retired": []
 }

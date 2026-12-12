@@ -168,15 +168,19 @@ jobs:
         run: npm ci --ignore-scripts --no-fund --no-audit
 
       # High and Critical fail. The only exception is the owner-approved DR-TAR-01 (22 listed advisories on
-      # tar 7.5.24 via pacote 21.5.1 and @npmcli/run-script 10.0.4 / node-gyp 12.4.0; expires at Angular 22
-      # or 2027-03-11). `npm audit` exits non-zero whenever anything is found, so the gate decides; it
-      # rejects a missing or malformed report.
+      # tar 7.5.24, development-only, complete ancestry @angular/cli 20.3.43 -> pacote 21.5.1 [-> @npmcli/run-script
+      # 10.0.4 -> node-gyp 12.4.0] -> tar; expires at Angular CLI 22 or 2027-03-11). The exceptions file must equal
+      # the approved record pinned in the script. `npm audit` exits non-zero whenever anything is found, so the
+      # gate decides; it rejects a missing or malformed report. The lifecycle status (ACTIVE, EXPIRED, ENDED,
+      # NOT_APPLICABLE, RETIREMENT_READY, RETIRED) is printed as retirement evidence (REV-G1-03).
       - name: npm advisory gate (High or Critical fails; bounded DR-TAR-01 exception; seeded cases must fail)
         run: |
           set -euo pipefail
           python3 scripts/ci/check-npm-audit.py --self-test
           (cd chat-ui && npm audit --json > "$RUNNER_TEMP/npm-audit.json") || true
-          python3 scripts/ci/check-npm-audit.py "$RUNNER_TEMP/npm-audit.json" chat-ui/package-lock.json
+          python3 scripts/ci/check-npm-audit.py "$RUNNER_TEMP/npm-audit.json" chat-ui/package-lock.json \
+            --status-json "$RUNNER_TEMP/npm-gate-status.json"
+          cat "$RUNNER_TEMP/npm-gate-status.json"
 
       - name: Frontend production build
         working-directory: chat-ui
