@@ -88,7 +88,7 @@ class AccessScopeResolverTest {
 
     @Test
     void apiKeySubjectsAreFingerprintsOnly() {
-        assertThat(Subjects.ofApiKey("key-0a1b2c3d")).isEqualTo("apikey:key-0a1b2c3d");
+        assertThat(Subjects.ofApiKey("key-0000000a")).isEqualTo("apikey:key-0000000a");
         assertThatThrownBy(() -> Subjects.ofApiKey("sk-live-secret")).isInstanceOf(IllegalArgumentException.class);
         assertThat(Subjects.of(null)).isEqualTo(Subjects.ANONYMOUS);
     }
