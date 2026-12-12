@@ -64,3 +64,18 @@ The transitive packages (vite, esbuild, rollup, piscina, tar 7.5.24) come from t
 - Any Angular 21 or 22 version (M2 migration; exact targets need separate approval).
 - Any `tar` override (see TAR_REMEDIATION_ASSESSMENT.md).
 - Any change to Boot, Spring AI, Camel or the Java range.
+
+## D. Angular migration targets (DR-NG-MIG, approved and implemented 2026-12-12)
+
+This supersedes section B for `chat-ui` on the remediation branch. Section B stays as the HD-08b record of the Angular 20 baseline.
+
+| Package | Angular 21 transitional checkpoint (D1; non-releasable) | Final |
+|---|---|---|
+| @angular/common, compiler, core, forms, platform-browser, router | 21.2.27 | **22.3.3** |
+| @angular/compiler-cli | 21.2.27 | **22.3.3** |
+| @angular/cli, @angular/build | 21.2.33 | **22.3.1** |
+| typescript / zone.js / rxjs | 5.9.3 / 0.15.1 / 7.8.2 | **6.0.3 / 0.16.3 / 7.8.2** |
+| istanbul-lib-instrument (dev, D2) | – | **6.0.3** |
+| Node (CI) / `engines.node` | 24.24.0 / unchanged | **24.24.0 / `^22.22.3 \|\| ^24.15.0`** |
+
+Final graph: no `tar`, `pacote` or `node-gyp`; `npm audit` reports 0 High and 0 Critical; DR-TAR-01 is retired. Evidence: `docs/milestones/M2/ANGULAR_REMEDIATION.md`.

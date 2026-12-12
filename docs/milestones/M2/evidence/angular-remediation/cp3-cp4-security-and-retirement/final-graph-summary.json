@@ -1,0 +1,97 @@
+{
+  "tar": {},
+  "pacote": {},
+  "node-gyp": {},
+  "@npmcli/run-script": {},
+  "minipass": {},
+  "cacache": {},
+  "istanbul-lib-instrument": {
+    "node_modules/istanbul-lib-instrument": {
+      "version": "6.0.3",
+      "dev": true
+    },
+    "node_modules/karma-coverage/node_modules/istanbul-lib-instrument": {
+      "version": "5.2.1",
+      "dev": true
+    }
+  },
+  "zone.js": {
+    "node_modules/zone.js": {
+      "version": "0.16.3",
+      "dev": false
+    }
+  },
+  "typescript": {
+    "node_modules/typescript": {
+      "version": "6.0.3",
+      "dev": true
+    }
+  },
+  "@angular/cli": {
+    "node_modules/@angular/cli": {
+      "version": "22.3.1",
+      "dev": true
+    }
+  },
+  "@angular/build": {
+    "node_modules/@angular/build": {
+      "version": "22.3.1",
+      "dev": true
+    }
+  },
+  "@angular/core": {
+    "node_modules/@angular/core": {
+      "version": "22.3.3",
+      "dev": false
+    }
+  },
+  "@angular/router": {
+    "node_modules/@angular/router": {
+      "version": "22.3.3",
+      "dev": false
+    }
+  },
+  "_summary": {
+    "lockfileVersion": 3,
+    "packages": 603,
+    "dev_only": 592,
+    "production_or_shared": 11,
+    "root_dependencies": {
+      "@angular/common": "22.3.3",
+      "@angular/compiler": "22.3.3",
+      "@angular/core": "22.3.3",
+      "@angular/forms": "22.3.3",
+      "@angular/platform-browser": "22.3.3",
+      "@angular/router": "22.3.3",
+      "rxjs": "7.8.2",
+      "tslib": "^2.3.0",
+      "zone.js": "0.16.3"
+    },
+    "root_devDependencies": {
+      "@angular/build": "22.3.1",
+      "@angular/cli": "22.3.1",
+      "@angular/compiler-cli": "22.3.3",
+      "@types/jasmine": "~5.1.0",
+      "axe-core": "4.14.1",
+      "istanbul-lib-instrument": "6.0.3",
+      "jasmine-core": "~5.9.0",
+      "karma": "~6.4.0",
+      "karma-chrome-launcher": "~3.2.0",
+      "karma-coverage": "~2.2.0",
+      "karma-jasmine": "~5.1.0",
+      "karma-jasmine-html-reporter": "~2.1.0",
+      "typescript": "6.0.3"
+    },
+    "engines": {
+      "node": "^22.22.3 || ^24.15.0"
+    }
+  },
+  "_audit_metadata": {
+    "info": 0,
+    "low": 0,
+    "moderate": 6,
+    "high": 0,
+    "critical": 0,
+    "total": 6
+  }
+}
