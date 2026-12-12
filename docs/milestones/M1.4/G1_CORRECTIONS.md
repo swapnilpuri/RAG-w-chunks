@@ -135,7 +135,7 @@ Changed: `scripts/ci/check-npm-audit.py`, `scripts/ci/npm-audit-exceptions.json`
 
 **Affected:** HD-11a (daily call budget), the FR-MDL-013 provider budget control as implemented, and the SEC-001 cost-guard intent. AC-M1.4-02 itself is not affected.
 
-**Owner decision required (DR-BUDGET-01).** Choose one:
+**Owner decision required (DR-BUDGET-01).** *Decided 2026-12-11 (post-merge): option (a), interim single-instance budgets, with durable and distributed budgets allocated to M3.1. See §9.* Choose one:
 - (a) Accept process-local budgets for the interim boundary. Carry forward "one demorag instance" as a deployment constraint for Compose and any Helm chart. Allocate durable and distributed budgets to M3.1 (FR-MDL-014 budgets) or M18 (NFR-SCL, production hardening).
 - (b) Require durable counters now, as a bounded follow-up with an approved migration.
 - (c) Something else.
@@ -152,7 +152,7 @@ This record does not waive the requirement.
 | `docs/execution/EXECUTION_STATE.json` | "Wave 2 (M2) starts only after G1 acceptance and merge" | Wave 2 also needs the owner's M2 dependency-eligibility decision with AC-M1.4-03, AC-M1.1-07 and AC-M1 OPEN. No M2 dependency exception is authorized. |
 | `docs/execution/MASTER_EXECUTION_PROMPT.md` line 20 | "AC-M1.4-03 passes at G1 only if the owner approves DR-TAR-01" | **Not edited** (the owner's persisted prompt). It is superseded by the activation authorization §7 and the v0.5.1 overlay ("risk exception approval does not satisfy this acceptance criterion"); recorded here. |
 
-**DR-NG-RESEQ (proposed, PENDING OWNER APPROVAL, not started).**
+**DR-NG-RESEQ (proposed, PENDING OWNER APPROVAL, not started).** *Approved 2026-12-11, subject to approval of the exact DR-NG-MIG targets; still not started. See §9.*
 - **Proposal.** A bounded Angular remediation package, run before any other M2 work. Its only aim is to remove the `tar` path by moving `@angular/cli`/`@angular/build` to a major version without `tar` (22.x), and so close AC-M1.4-03 by verified remediation.
 - **Steps.** The exact 20 → 21 → 22 targets, Node and TypeScript versions need DR-NG-MIG approval first. After a verified remediation, DR-TAR-01 would move to `retired` (§3.2).
 - **Not done.** No target was chosen and no dependency was changed. Under authorization §7, the agent does not resequence the Angular migration on its own.
@@ -242,7 +242,7 @@ Unchanged in this correction.
 - **Maven.** Unchanged: Enforcer exact targets and duplicate classes (3 seeded fixtures), OSV gate (288 coordinates, 0 advisories; self-test and seeded `commons-compress:1.20`).
 - **npm.** §3.
 
-### 6.7 Proposed remaining-work allocations (PENDING OWNER APPROVAL; dispositions unchanged)
+### 6.7 Proposed remaining-work allocations (APPROVED 2026-12-11, see §9; dispositions unchanged)
 
 | Gap | Proposed allocation | Basis in the register |
 |---|---|---|
@@ -271,7 +271,7 @@ Both files are in `document-streaming-ingestion-service/knowledgebase/`. They we
 
 **What this shows.** The evidence is consistent with programmatic generation by the repository owner using python-docx and openpyxl, with content of the same synthetic kind as the other AppA–AppG knowledgebase files. It does not establish authorship, source material or redistribution rights.
 
-**Owner decision (DR-KB-PROV), unchanged from README §8.5.** Confirm provenance and rights, or untrack the files as under HD-03 (no history rewrite).
+**Owner decision (DR-KB-PROV), unchanged from README §8.5.** Confirm provenance and rights, or untrack the files as under HD-03 (no history rewrite). *Decided 2026-12-11: the owner confirmed synthetic provenance and redistribution rights for both files. See §9.*
 
 ## 7. Verification
 
@@ -291,3 +291,7 @@ Both files are in `document-streaming-ingestion-service/knowledgebase/`. They we
 - Not accessed: the legacy database, the container `pgvector-db` and the volume `document-streaming-ingestion-service_postgres_data`. Only disposable, labelled Docker resources were used.
 - No external AI-provider call, paid call, model training or inference, or deployment.
 - **Wave 2 has not started.** There is no M2 change on the branch, no Angular target change and no new dependency. `chat-ui/package.json` and `package-lock.json` are unchanged from the reviewed head.
+
+## 9. Owner decisions after the merge (2026-12-11)
+
+PR #16 was merged by the owner as `4190899` (accepted head `a6fcc37`). The owner's decisions on §4, §5, §6.7 and §6.8, the wireframe dispositions and the servlet-filter deviation are recorded in [POST_MERGE_REV-B2A-06.md](POST_MERGE_REV-B2A-06.md) §5 and in `docs/execution/DECISION_REGISTER.md` §F. AC-M1.4-03, AC-M1.1-07, AC-M1 and the partial criteria remain OPEN. G1 is not declared closed.

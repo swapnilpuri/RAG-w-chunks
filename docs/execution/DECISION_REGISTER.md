@@ -102,9 +102,33 @@ Recorded from the owner's final focused activation instruction. **Planning and t
 - DR-DEPGRAPH-01, DR-REV-A-02 and G1-REG (before or at G1). DR-TAR-01: approved 2026-12-11 (bounded; see section A).
 - Pending after the G1 review (2026-12-11, docs/milestones/M1.4/G1_CORRECTIONS.md):
   - **DR-M2-ELIG**: whether M2 work may depend on M1 while AC-M1.4-03, AC-M1.1-07 and AC-M1 are OPEN. Not granted; DR-TAR-01 does not decide it.
-  - **DR-NG-RESEQ** (proposed, PENDING OWNER APPROVAL): a bounded Angular-remediation package before other M2 work, to remove `tar` and close AC-M1.4-03 by verified remediation. It needs DR-NG-MIG targets. Not started.
-  - **DR-BUDGET-01**: process-local daily budgets (restart, multiple instances).
-  - **DR-KB-PROV**: provenance and rights of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`.
+  - **DR-NG-RESEQ** (*historical; APPROVED 2026-12-11 subject to DR-NG-MIG, see §F*) (proposed, PENDING OWNER APPROVAL): a bounded Angular-remediation package before other M2 work, to remove `tar` and close AC-M1.4-03 by verified remediation. It needs DR-NG-MIG targets. Not started.
+  - **DR-BUDGET-01**: process-local daily budgets (restart, multiple instances). *Decided 2026-12-11, see §F.*
+  - **DR-KB-PROV**: provenance and rights of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`. *Confirmed 2026-12-11, see §F.*
 - DR-NG-MIG (M2).
 - Implementation authorization itself (ACTIVATION_AUTHORIZATION_SCOPE.md).
 - The milestone gates in section C of DECISION_GATES_REMAINING.md.
+
+## F. Owner decisions recorded 2026-12-11 after the PR #16 merge (G1 post-merge)
+
+Recorded from the owner's post-merge REV-B2A-06 instruction. PR #16 was merged manually by the owner as `41908998f99262598c7932af45bf845d191c2887` (tree `874a8f7`, accepted head `a6fcc37`). Post-merge CI run 48924124188: the 3 required checks passed. The full record and evidence are in `docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md` §5. **G1 is not declared closed.**
+
+### F.1 Approved or accepted (do not ask again)
+
+| ID | Disposition |
+|---|---|
+| M1.4 | **Conditionally accepted** at its reviewed exact head `a6fcc37ea5dbce11b3b0af2019a799e11d44d387` |
+| DR-NG-RESEQ | **Approved**: bounded Angular remediation before other M2 work, **subject to approval of the exact migration targets (DR-NG-MIG)**. Not started; no target chosen. |
+| DR-BUDGET-01 | **Interim single-instance budgets accepted** (process-local, one demorag instance as a deployment constraint). Durable and distributed budgets are **allocated to M3.1**. |
+| G1 remaining-work allocations | **All approved** as listed in G1_CORRECTIONS.md §6.7. Criteria stay OPEN or PARTIAL until evidenced. The AC-FR-KB-004 row offers two alternatives; the choice between them is not recorded. |
+| DR-KB-PROV | **Confirmed**: synthetic provenance and redistribution rights of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`. They stay tracked. |
+| Wireframe dispositions | **Approved**: the six reassessed dispositions (WF-006/007/008/011/019/022) and the eight navigation sections of the v1.0 prototype |
+| M1.4 deviation 3.1 | **Accepted**: the interim servlet-filter security architecture (`ApiKeyFilter`) until M3.2 OIDC |
+| Obligations | **Preserved**: Dependabot alert enablement (owner action) and dependency submission (REV-B2A-06) |
+
+### F.2 Still open
+
+- AC-M1.4-03 (DR-TAR-01 does not satisfy it), AC-M1.1-07, aggregate AC-M1 and every other partial criterion
+- REV-B2A-06: the correction is proposed in the post-merge corrective PR. It closes only on a successful snapshot submission on `main`.
+- DR-M2-ELIG, DR-NG-MIG, DR-REV-A-02 and G1-REG
+- G1 closure

@@ -112,6 +112,7 @@ The exact-head CI run IDs are recorded in the PR handoff.
 REV-B2A-06:
 - The optional dependency-graph job's action pin changed from `571e99a…` (v2.0.0) to `a64327a7329c9939cf675e458452febe1894a70c` (v6.0.1, the tag verified to resolve to this SHA). Permissions, condition and `continue-on-error` are unchanged.
 - The job runs only on `main`, so verification happens after the merge, at G1.
+- *Post-merge (2026-12-11):* run 48924124188 failed before Maven started (`Unable to locate executable file: mvnw`; `directory: .` gives the action a bare `mvnw` that is looked up on PATH only). REV-B2A-06 stays OPEN. Correction and evidence: [POST_MERGE_REV-B2A-06.md](POST_MERGE_REV-B2A-06.md).
 - Dependabot alerts were not changed. They were recorded as disabled on 2026-12-11; enabling them is an owner action.
 
 ## 7. Protected resources and provider use
@@ -122,6 +123,8 @@ REV-B2A-06:
 - OSV.dev and the npm registry received only public package coordinates.
 
 ## 8. Decisions required at G1
+
+> **Owner decisions recorded 2026-12-11 (post-merge):** item 2 accepted; item 3 allocations approved; item 4 preserved as an owner obligation; item 5 confirmed; item 6 approved (with the eight navigation sections); item 7 option (a), with durable and distributed budgets allocated to M3.1; item 8: DR-NG-RESEQ approved subject to DR-NG-MIG targets, while DR-M2-ELIG stays pending. M1.4 is conditionally accepted at `a6fcc37`. AC-M1.4-03, AC-M1.1-07 and AC-M1 remain OPEN. G1 is not declared closed. See [POST_MERGE_REV-B2A-06.md](POST_MERGE_REV-B2A-06.md) §5.
 
 1. **AC-M1.4-03 and DR-TAR-01.** The npm toolchain `tar` cannot be remediated on Angular 20. Choose one:
    - **(a)** accept G1 with AC-M1.4-03 **OPEN**, like AC-M1.1-07, under DR-TAR-01. *(Corrected per REV-G1-05: this option previously added "and let M2 proceed". DR-TAR-01 does not permit M2. M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07 and AC-M1 OPEN is a separate owner decision, DR-M2-ELIG, and no M2 dependency exception is authorized.)*
