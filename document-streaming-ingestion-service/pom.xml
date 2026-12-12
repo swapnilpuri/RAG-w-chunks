@@ -178,6 +178,12 @@
             <groupId>me.paulschwarz</groupId>
             <artifactId>springboot4-dotenv</artifactId>
         </dependency>
+        <dependency>
+            <!-- M2 (ADR-0003, ARCH-003): the single embedding client and shared rules. -->
+            <groupId>com.rag.learning</groupId>
+            <artifactId>rag-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- M1.1-B: shared schema contract and startup schema verification (no Flyway: it is an optional
              dependency of database-migrations and banned from this module's runtime classpath). -->
         <dependency>
