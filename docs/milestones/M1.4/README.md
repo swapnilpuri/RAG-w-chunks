@@ -5,7 +5,7 @@
 | Authorization | Owner's consolidated implementation authorization of 2026-12-11 ([docs/execution/authorization](../../execution/authorization/)). Wave 1 = M1.4 and **stops at G1**. |
 | Baseline | `main` @ `8ddadb7bc42163166c459b9ffc645628c6647f5c` (PR #15 merge; tree `655e0bf7…`) |
 | Branch / PR | `feature/full-project-autonomous-delivery`, draft PR #16 |
-| Status | **G1 review corrections applied (REV-G1-01..05), ready for focused independent reverification** ([G1_CORRECTIONS.md](G1_CORRECTIONS.md)). G1 is not declared, the PR is not merged, register statuses are unchanged, and Wave 2 has not started. |
+| Status | **2026-12-12: M1.4 CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED; G1 CONDITIONALLY_CLOSED; REV-B2A-06 CLOSED** (PR #16 merged as `4190899`, PR #17 as `7d3b6e0`; run 48936343796 attempt 2; [POST_MERGE_REV-B2A-06.md](POST_MERGE_REV-B2A-06.md) §7). Register statuses are unchanged (G1-REG carried forward). AC-M1.4-03 is addressed by the bounded Angular remediation ([../M2/ANGULAR_REMEDIATION.md](../M2/ANGULAR_REMEDIATION.md)) and stays OPEN until that PR is accepted, merged and post-merge verified. *Historical (before the merge):* G1 review corrections applied (REV-G1-01..05), ready for focused independent reverification ([G1_CORRECTIONS.md](G1_CORRECTIONS.md)). |
 
 ## 1. Activation verification (before any change)
 

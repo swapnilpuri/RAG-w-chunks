@@ -5,7 +5,7 @@
 | Baseline | `main` @ `41908998f99262598c7932af45bf845d191c2887` (tree `874a8f7c20baad5f5c7244e199ced6a097cd08f6`), the owner's manual merge of PR #16. Accepted implementation head `a6fcc37ea5dbce11b3b0af2019a799e11d44d387`. |
 | Post-merge CI | [run 48924124188](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48924124188): the 3 required checks passed. Ruleset 9185384 is active (strict, 0 bypass actors). The optional job "Dependency graph submission (main only, optional)" [failed](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48924124188/job/150473109579). |
 | Scope | Wrapper executable discovery in the dependency-submission job, and the owner decisions in §5. No production code, dependency target, permission, condition, ruleset or branch-protection change. |
-| Status | **REV-B2A-06 OPEN.** The correction is ready for review. The finding closes only after a run on `main` submits a snapshot (§4.3). **G1 is not declared closed.** |
+| Status | **2026-12-12: REV-B2A-06 CLOSED and G1 CONDITIONALLY_CLOSED (§7).** *Historical:* **REV-B2A-06 OPEN.** The correction is ready for review. The finding closes only after a run on `main` submits a snapshot (§4.3). **G1 is not declared closed.** |
 
 ## 1. Failure (raw log of job 150473109579)
 
@@ -132,3 +132,32 @@ The JSON registers (findings, milestones, acceptance criteria) are unchanged.
 - No paid or AI-provider call was made.
 - Nothing was submitted to the GitHub dependency-submission API from outside CI.
 - No repository setting, ruleset or permission was changed.
+
+## 7. Closure (2026-12-12)
+
+PR #17 was merged manually by the owner as `7d3b6e0c4375887d1d080f85701ae231d5bceedf` (tree `0528ff3e91a6dff92669803923a272a9c095dad7`, identical to the accepted head `d00bf81910deb10576ed775882232e2697147a9b`). The previous independent review verified the post-merge run, and the owner recorded the outcome. The facts below were re-checked against the GitHub API and the raw job log on 2026-12-12.
+
+| Item | Result |
+|---|---|
+| Run | [48936343796, attempt 2](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48936343796/attempts/2): push to `main` at `7d3b6e0`, success |
+| Required jobs | Hygiene 150514591865, Build and test 150514591032, JDK 25 Enforcer negative 150514619374: all success |
+| Dependency submission | [Job 150514590316](https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48936343796/job/150514590316): success. "Verify the root Maven Wrapper": self-test 21/21, Maven 3.9.12 from the wrapper's own distribution with the approved SHA-256, Java 21. The action ran `/home/runner/work/RAG-w-chunks/RAG-w-chunks/mvnw` by absolute path; depgraph BUILD SUCCESS for all 4 modules. The snapshot has sha `7d3b6e0…` and ref `refs/heads/main`, with the notice "Snapshot successfully created at 2026-12-12T05:42:23.401Z". |
+
+**Against the §4.3 closure conditions:**
+
+- The verification step passed.
+- The workspace `mvnw` ran.
+- The job succeeded.
+- The action reported that the snapshot was created successfully. The numeric HTTP status (§4.3 anticipated 201) is **not printed** in the log, and it is not claimed here.
+
+The owner accepted this evidence.
+
+**Decisions:**
+
+- **REV-B2A-06: CLOSED.**
+- **G1: CONDITIONALLY_CLOSED.**
+- **M1.4: CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED.**
+
+The owner enabled Dependency Graph and Dependabot alerts. The successful submission shows that Dependency Graph works. Dependabot alerts were verified enabled on 2026-12-12: the alert API answers.
+
+**Still open:** AC-M1.4-03 (bounded Angular remediation, `docs/milestones/M2/ANGULAR_REMEDIATION.md`), AC-M1.1-07, aggregate AC-M1, DR-M2-ELIG and G1-REG. The disposition of DR-REV-A-02 is in DECISION_REGISTER §G.

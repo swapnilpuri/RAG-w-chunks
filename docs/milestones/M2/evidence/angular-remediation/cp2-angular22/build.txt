@@ -1,0 +1,13 @@
+❯ Building...
+✔ Building...
+Initial chunk files   | Names         |  Raw size | Estimated transfer size
+main-22ECDMWV.js      | main          | 298.77 kB |                79.75 kB
+polyfills-LVNOU2XZ.js | polyfills     |  35.88 kB |                11.64 kB
+styles-LZ6IPE4F.css   | styles        | 275 bytes |               275 bytes
+
+                      | Initial total | 334.92 kB |                91.67 kB
+
+Application bundle generation complete. [1.963 seconds] - 2026-12-12T06:25:36.750Z
+
+Output location: <SCRATCH>\w2\chat-ui\dist\chat-ui
+

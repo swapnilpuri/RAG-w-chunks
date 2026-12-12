@@ -6,13 +6,13 @@ Persistent execution control for the AdvancedRAGStudio autonomous delivery progr
 |---|---|
 | [MASTER_EXECUTION_PROMPT.md](MASTER_EXECUTION_PROMPT.md) | Governing execution prompt (approved governance) |
 | [EXECUTION_MANIFEST.json](EXECUTION_MANIFEST.json) | Work packages, waves and gates |
-| [EXECUTION_STATE.json](EXECUTION_STATE.json) | **Current** state (Wave 1 / M1.4, awaiting G1) |
+| [EXECUTION_STATE.json](EXECUTION_STATE.json) | **Current** state (G1 conditionally closed; Wave 2 bounded Angular remediation in review) |
 | [EXECUTION_STATE_v0.5_ACTIVATION.json](EXECUTION_STATE_v0.5_ACTIVATION.json) | State at activation, kept unchanged for history |
 | [DECISION_REGISTER.md](DECISION_REGISTER.md) | Owner decisions (HD-*, DR-*) |
 | [plans/](plans/) | Consolidated plans: M1.4 verification, dependency targets (HD-08b), tar remediation (DR-TAR-01), remaining gates, traceability, wireframe verification |
 | [authorization/](authorization/) | Activation scope and review, and the owner's 2026-12-11 authorization text |
 
-Milestone evidence lives under `docs/milestones/` (Wave 1: [docs/milestones/M1.4/README.md](../milestones/M1.4/README.md)).
+Milestone evidence lives under `docs/milestones/` (Wave 1: [docs/milestones/M1.4/README.md](../milestones/M1.4/README.md); Wave 2 bounded Angular remediation: [docs/milestones/M2/ANGULAR_REMEDIATION.md](../milestones/M2/ANGULAR_REMEDIATION.md)).
 
 ## Provenance
 
@@ -37,3 +37,5 @@ Copied from the owner-supplied activation package. Only line endings and byte-or
 | `authorization/AUTHORIZATION_2026-12-11_FULL_PROJECT_ACTIVATION.md` | `(owner message, 2026-12-11)` | `b5f9f710fc96ad9d558e227b742abc25067041a69ba3922cb3d7697e4da81c59` | `b5f9f710fc96ad9d558e227b742abc25067041a69ba3922cb3d7697e4da81c59` | byte-identical |
 
 The source hash is computed over the file as received, and the committed hash over the file as committed (LF). Reproduce with `sha256sum` on a checkout with `core.autocrlf=false`.
+
+After the copy, `DECISION_REGISTER.md` and `plans/DECISION_GATES_REMAINING.md` were extended with later owner decisions (sections F and G; inline annotations), and `plans/DEPENDENCY_TARGET_MATRIX.md` gained section D. The hashes above describe the files as copied; `git log` gives the later history.

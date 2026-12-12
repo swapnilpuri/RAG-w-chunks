@@ -1,0 +1,40 @@
+{
+  "checks": [],
+  "axe": {
+    "empty conversation": [],
+    "populated conversation": []
+  },
+  "apiRequests": [
+    {
+      "method": "POST",
+      "url": "/api/rag/v1/ask",
+      "apiKeyHeader": false,
+      "body": "{\"query\":\"When does settlement run?\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/api/rag/v1/ask",
+      "apiKeyHeader": false,
+      "body": "{\"query\":\"Tell me about an unknown topic\"}"
+    },
+    {
+      "method": "POST",
+      "url": "/api/rag/v1/ask",
+      "apiKeyHeader": false,
+      "body": "{\"query\":\"Trigger the rate limit please\"}"
+    }
+  ],
+  "browserRequests": [
+    "http://127.0.0.1:4200/",
+    "http://127.0.0.1:4200/polyfills-LVNOU2XZ.js",
+    "http://127.0.0.1:4200/main-22ECDMWV.js",
+    "http://127.0.0.1:4200/styles-LZ6IPE4F.css",
+    "http://127.0.0.1:4200/favicon.ico",
+    "http://localhost:8081/api/rag/v1/ask",
+    "http://localhost:8081/api/rag/v1/ask",
+    "http://localhost:8081/api/rag/v1/ask",
+    "http://localhost:8081/api/rag/v1/ask"
+  ],
+  "exceptions": [],
+  "failures": []
+}

@@ -1,0 +1,9 @@
+Hygiene job checks, run on the scratch git clone at the final branch content (Git Bash, Windows):
+BOM self-test rc=0
+check-no-bom: checked=482 allow-listed=0 violations=0
+dataset self-test rc=0
+dataset validation rc=0
+check-config-hardening: violations=0
+0
+(workflow secrets references above: must be 0)
+53 records, 60 references checked, 0 problem(s)

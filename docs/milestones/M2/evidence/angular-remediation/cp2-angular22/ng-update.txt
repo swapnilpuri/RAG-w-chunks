@@ -1,0 +1,79 @@
+The installed Angular CLI version is outdated.
+Installing a temporary Angular CLI versioned 22 to perform the update.
+Using package manager: npm
+Collecting installed dependencies...
+Found 21 dependencies.
+Fetching dependency metadata from registry...
+Updating package.json with dependency @angular/common to version 22.3.3...
+Updating package.json with dependency @angular/compiler to version 22.3.3...
+Updating package.json with dependency @angular/core to version 22.3.3...
+Updating package.json with dependency @angular/forms to version 22.3.3...
+Updating package.json with dependency @angular/platform-browser to version 22.3.3...
+Updating package.json with dependency @angular/router to version 22.3.3...
+Updating package.json with dependency @angular/build to version 22.3.1...
+Updating package.json with dependency @angular/cli to version 22.3.1...
+Updating package.json with dependency @angular/compiler-cli to version 22.3.3...
+Updating package.json with dependency typescript to version 6.0.3...
+❯ Cleaning node modules directory
+✔ Cleaning node modules directory
+❯ Installing packages
+✔ Installing packages
+** Executing migrations of package '@angular/core' **
+
+❯ Adds the required third argument to canMatch callsites.
+  Migration completed (No changes made).
+
+❯ Adds `ChangeDetectionStrategy.Eager` to all components.
+UPDATE src/app/app.ts (3172 bytes)
+  Migration completed (1 file modified).
+
+❯ Adds 'withXhr' to 'provideHttpClient' function calls when the 'HttpXhrBackend' is used.
+  For more information see: https://angular.dev/api/common/http/withXhr
+UPDATE src/app/app.config.ts (501 bytes)
+UPDATE src/app/app.spec.ts (4767 bytes)
+  Migration completed (2 files modified).
+
+❯ Adds withNoIncrementalHydration() opt out to provideClientHydration() when incremental hydration is not enabled to retain pre-v22 behavior-.
+  Migration completed (No changes made).
+
+❯ Migrate broken duplicate outputs.
+  Migration completed (No changes made).
+
+❯ Wraps optional chaining expressions in $safeNavigationMigration().
+  Migration completed (No changes made).
+
+❯ Disables the 'nullishCoalescingNotNullable & optionalChainNotNullable extended diagnostics.
+UPDATE tsconfig.app.json (624 bytes)
+UPDATE tsconfig.spec.json (603 bytes)
+  Migration completed (2 files modified).
+
+❯ Adds 'strictTemplates: false' in tsconfig.json when not set.
+  Migration completed (No changes made).
+
+** Executing migrations of package '@angular/cli' **
+
+❯ Add 'istanbul-lib-instrument' to 'devDependencies' if Karma unit testing is used.
+UPDATE package.json (1239 bytes)
+- Installing packages (npm)...
+✔ Packages installed successfully.
+  Migration completed (1 file modified).
+
+❯ Add 'trustProxyHeaders' configuration to 'AngularNodeAppEngine' or 'AngularAppEngine'.
+  For more information see: https://angular.dev/best-practices/security#configuring-trusted-proxy-headers
+  Migration completed (No changes made).
+
+❯ Update the angular workspace configuration.
+  Migration completed (No changes made).
+
+** Optional migrations of package '@angular/cli' **
+
+This package has 3 optional migrations that can be executed.
+❯ Migrate projects using legacy Karma unit-test builder to the new unit-test builder with Vitest.
+  ng update @angular/cli --name migrate-karma-to-vitest
+
+❯ Migrate application projects to the new build system.
+  ng update @angular/cli --name use-application-builder
+
+❯ Migrate library projects from 'ng-packagr' to the new '@angular/build:library' builder.
+  ng update @angular/cli --name use-library-builder
+

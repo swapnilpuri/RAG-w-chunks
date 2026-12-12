@@ -1,0 +1,4 @@
+REPORTED GHSA-c6wh-w8c3-cv3g (moderate) on glob <=14.0.5
+STATUS   DR-TAR-01: RETIREMENT_READY (DR-TAR-01 ended: @angular/cli 22.3.1 reached major 22; none of the 22 listed advisories is reported; tar copies in the lockfile: {})
+RETIRE   DR-TAR-01 is no longer needed: move it to "retired" in npm-audit-exceptions.json with retired_on and this evidence
+npm advisory gate: 0 violation(s), 0 waived, 1 moderate or lower reported

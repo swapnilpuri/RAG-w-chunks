@@ -132,3 +132,28 @@ Recorded from the owner's post-merge REV-B2A-06 instruction. PR #16 was merged m
 - REV-B2A-06: the correction is proposed in the post-merge corrective PR. It closes only on a successful snapshot submission on `main`.
 - DR-M2-ELIG, DR-NG-MIG, DR-REV-A-02 and G1-REG
 - G1 closure
+
+## G. Owner decisions recorded 2026-12-12 (G1 closure and the bounded Angular remediation)
+
+Recorded from the owner's Wave 2 DR-NG-MIG instruction and the escalation resolution of 2026-12-12. Evidence: `docs/milestones/M2/ANGULAR_REMEDIATION.md` (§9 G1 closure, §2–§6 remediation) and `docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md` §7. Sections E and F are kept as historical records; where they say "open" for an item below, this section supersedes them.
+
+### G.1 Decided
+
+| ID | Disposition |
+|---|---|
+| REV-B2A-06 | **CLOSED**. Run 48936343796 attempt 2 on `main` @ `7d3b6e0`; dependency-submission job 150514590316 succeeded and created the snapshot (2026-12-12T05:42:23.401Z; no HTTP status is printed or claimed). |
+| G1 | **CONDITIONALLY_CLOSED**. M1.4 CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED. PR #16: head `a6fcc37`, merge `4190899`, tree `874a8f7`. PR #17: head `d00bf81`, merge `7d3b6e0`, tree `0528ff3`. Required jobs 150514591865, 150514591032 and 150514619374 succeeded. |
+| DR-NG-MIG | **Approved**: final Angular framework and compiler-cli 22.3.3, CLI and build 22.3.1, TypeScript 6.0.3, zone.js 0.16.3, RxJS 7.8.2, Node 24.24.0. **D1**: intermediate framework and compiler-cli 21.2.27, CLI and build 21.2.33, as a **non-releasable transitional checkpoint** (local only; never a remote head). Its gate failure must be exactly the 21 known `tar` High advisories of the DR-TAR-01 inventory. This is not a security acceptance and not a new exception. **Status: IMPLEMENTED** on `feature/m2-angular-dependency-remediation`, awaiting independent review. |
+| D2 | `istanbul-lib-instrument` **6.0.3** (exact), a direct development-only dependency for the existing Karma coverage integration |
+| D3 | `engines.node` `^22.22.3 \|\| ^24.15.0`. CI Node pin 24.24.0. Keep the behaviour-preserving schematic edits (`withXhr()`, `ChangeDetectionStrategy.Eager`). Drop the schematic's diagnostic suppression. |
+| DR-NG-RESEQ | Executed as the bounded package above, before any other M2 work |
+| DR-TAR-01 | **RETIRED 2026-12-12** on the remediation branch (no `tar` in the Angular 22 graph; RETIREMENT_READY verified first). The retirement is pinned in `check-npm-audit.py`. It stays ACTIVE on `main` until that PR is merged. It was never broadened or extended. |
+| DR-REV-A-02 | The owner's Wave 2 instruction (§11) names the DebugController runtime exclusion (explicit development profile and localhost boundary) as approved architecture to preserve. It is preserved. REV-A-02 is not closed by this record. |
+
+### G.2 Still open
+
+- **AC-M1.4-03**: the remediation evidence exists on the branch. The criterion stays OPEN until independent review, owner acceptance, manual merge and successful post-merge verification.
+- AC-M1.1-07 (OPEN_NOT_AUTHORIZED), aggregate AC-M1, and every other partial criterion.
+- **DR-M2-ELIG**: general M2 is not eligible. Reconcile it after the remediation PR is accepted, merged and post-merge verified.
+- **G1-REG**: the register status updates are carried forward. The JSON registers are unchanged.
+- Dependabot alerts: verified enabled on 2026-12-12 (the alert API answers). Owner action: dismiss the alert on the deliberate negative fixture `scripts/ci/enforcer-fixtures/guava-jre/pom.xml` (GHSA-xxph-c9ww-hj94), or exclude the fixture from Dependabot.

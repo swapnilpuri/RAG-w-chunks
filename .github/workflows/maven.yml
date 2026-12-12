@@ -159,7 +159,7 @@ jobs:
       - name: Set up Node.js 24 LTS (chat-ui)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24.13.1"
+          node-version: "24.24.0"
           cache: npm
           cache-dependency-path: chat-ui/package-lock.json
 
@@ -167,13 +167,13 @@ jobs:
         working-directory: chat-ui
         run: npm ci --ignore-scripts --no-fund --no-audit
 
-      # High and Critical fail. The only exception is the owner-approved DR-TAR-01 (22 listed advisories on
-      # tar 7.5.24, development-only, complete ancestry @angular/cli 20.3.43 -> pacote 21.5.1 [-> @npmcli/run-script
-      # 10.0.4 -> node-gyp 12.4.0] -> tar; expires at Angular CLI 22 or 2027-03-11). The exceptions file must equal
-      # the approved record pinned in the script. `npm audit` exits non-zero whenever anything is found, so the
-      # gate decides; it rejects a missing or malformed report. The lifecycle status (ACTIVE, EXPIRED, ENDED,
-      # NOT_APPLICABLE, RETIREMENT_READY, RETIRED) is printed as retirement evidence (REV-G1-03).
-      - name: npm advisory gate (High or Critical fails; bounded DR-TAR-01 exception; seeded cases must fail)
+      # High and Critical fail, with no active exception. DR-TAR-01 (22 advisories on tar 7.5.24 in the Angular
+      # CLI 20.3.43 toolchain) was RETIRED on 2026-12-12 at the verified Angular 22 remediation (no tar in the
+      # lockfile); the retirement is pinned in the script, so the exceptions file alone cannot re-activate it, and a
+      # retired record never waives anything. `npm audit` exits non-zero whenever anything is found, so the gate
+      # decides; it rejects a missing or malformed report. The lifecycle status (ACTIVE, EXPIRED, ENDED,
+      # NOT_APPLICABLE, RETIREMENT_READY, RETIRED) is printed as evidence (REV-G1-03).
+      - name: npm advisory gate (High or Critical fails; DR-TAR-01 retired; seeded cases must fail)
         run: |
           set -euo pipefail
           python3 scripts/ci/check-npm-audit.py --self-test
