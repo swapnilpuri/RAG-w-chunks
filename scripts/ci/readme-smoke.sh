@@ -105,6 +105,13 @@ code=$(status -H "X-API-Key: $RAG_SECURITY_API_KEYS" "$API/api/rag/v1/ask?query=
 [ "$code" = 503 ] && grep -q '"errorCode":"PROVIDER_DISABLED"' "$WORK/body" \
   && pass "valid key: 503 PROVIDER_DISABLED (cloud calls off by default)" || fail "valid key: expected 503 PROVIDER_DISABLED, got $code $(cat "$WORK/body")"
 [ "$(status "$API/actuator/prometheus")" = 401 ] && pass "metrics need the key" || fail "metrics without key"
+# REV-G1-01 on the packaged jar: alternative path forms that Tomcat and Spring MVC route to protected endpoints
+# (sent as is, without client-side normalization) still need the key.
+for alt in "/%61ctuator/prometheus" "/actuator;x=1/prometheus" "/%61pi/rag/v1/ask?query=readme-smoke-question-marker" \
+           "/api;x=1/rag/v1/ask?query=readme-smoke-question-marker"; do
+  code=$(status --path-as-is "$API$alt")
+  [ "$code" = 401 ] && pass "no key, alternative path $alt: 401" || fail "no key, alternative path $alt: expected 401, got $code"
+done
 [ "$(status -H "X-API-Key: $RAG_SECURITY_API_KEYS" "$API/actuator/prometheus")" = 200 ] \
   && grep -q '^http_server_requests_seconds_count{.*status="401"' "$WORK/body" \
   && grep -q '^http_server_requests_seconds_bucket' "$WORK/body" \

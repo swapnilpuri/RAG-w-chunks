@@ -216,10 +216,14 @@ public class ProviderGateway implements DisposableBean {
     }
 
     /** A failure raised by the provider call itself; the caller classifies its cause. */
-    /** Admits one provider call against the UTC-day budget or refuses it (M1.4, provider budget control). */
+    /**
+     * Admits one provider call against the UTC-day budget or refuses it (M1.4, provider budget control). The
+     * budget day only moves forward: a clock that steps back across 00:00 UTC keeps counting in the latest day
+     * (REV-G1-04). The counter is process-local; see docs/milestones/M1.4/README.md §9 for its limits.
+     */
     private synchronized void chargeDailyBudget(String what) {
         java.time.LocalDate today = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC);
-        if (!today.equals(budgetDay)) {
+        if (budgetDay == null || today.isAfter(budgetDay)) {
             budgetDay = today;
             callsToday = 0;
         }

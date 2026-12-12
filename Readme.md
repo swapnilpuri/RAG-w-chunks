@@ -187,8 +187,11 @@ start from the root `.env.example`.
 
 **Secure defaults (M1.4).**
 - Both services listen on `127.0.0.1` only.
-- The RAG API requires an `X-API-Key` header on `/api/**` and on `/actuator/**`. Health probes are exempt.
+- The RAG API requires an `X-API-Key` header on `/api/**` and on `/actuator/**`. Only the exact health probes are exempt: `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` and `/api/rag/v1/health`. CORS preflights from a browser are answered without a key.
+  - A request path with percent-encoding, `;` parameters, `.` or `..` segments, `//` or a backslash always needs a key, whatever it resolves to, and counts as a question call.
+  - The actuator must be served on the main port: a separate `management.server.port` is refused at startup.
   - Each key has a request rate limit (60 per minute) and a daily question budget (500 per day). Exceeding either returns `429` with a `Retry-After` header.
+  - The rate limit and both daily budgets are counted in memory by each running instance. They restart from zero when the service restarts, and each instance counts separately, so run a single instance (see `docs/milestones/M1.4/G1_CORRECTIONS.md` §4).
 - Cloud provider calls are **disabled** in both services (`rag.provider.cloud-enabled=false`, `rag.ingestion.provider.cloud-enabled=false`). While they are disabled, the RAG API answers questions with `503 PROVIDER_DISABLED`, and ingested files fail with `PROVIDER_DISABLED`, which you can retry later.
   - To enable cloud calls, set the property to `true`, for example `RAG_PROVIDER_CLOUD_ENABLED=true`. The service then writes an `AUDIT cloud-provider-usage ENABLED` log entry at startup. A daily provider call budget also applies (`rag.provider.daily-call-budget`).
 - The `dev` profile (`SPRING_PROFILES_ACTIVE=dev`) turns API keys off. It is accepted only on a loopback listener.

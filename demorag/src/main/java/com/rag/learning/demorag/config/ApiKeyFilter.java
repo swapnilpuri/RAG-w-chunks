@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -22,6 +23,7 @@ import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
@@ -29,10 +31,20 @@ import java.util.function.BiConsumer;
  * API-key authentication, per-key rate limit and per-key daily call budget (M1.4, SEC-001, HD-11a,
  * AC-M1.4-02). Registered after {@link CorrelationIdFilter}, so every refusal carries the correlation id.
  *
- * <p>Protected: {@code /api/**} and {@code /actuator/**}, except the health probes ({@code /actuator/health}
- * and below) and {@code /api/rag/v1/health}, which reveal nothing. CORS preflight requests (OPTIONS with
- * {@code Access-Control-Request-Method}) pass, because browsers never send credentials on a preflight; the
- * request that follows is checked.
+ * <p>Protected: {@code /api/**} and the actuator base path and below ({@code /actuator/**} by default), both
+ * under the DispatcherServlet path, except the exact health probes ({@code /actuator/health},
+ * {@code /actuator/health/liveness}, {@code /actuator/health/readiness}) and {@code /api/rag/v1/health}, which
+ * reveal nothing. CORS preflight requests, by Spring's own definition (OPTIONS with {@code Origin} and
+ * {@code Access-Control-Request-Method}), pass, because browsers never send credentials on a preflight and Spring
+ * answers a preflight without invoking a handler; the request that follows is checked.
+ *
+ * <p>Path classification fails closed (REV-G1-01). The container and Spring MVC route on a decoded path without
+ * path parameters, while {@link HttpServletRequest#getRequestURI()} is the raw request target, so a raw-prefix
+ * check alone could be bypassed ({@code /%61pi/...}, {@code /api;x=1/...}, {@code /actuator;x=1/prometheus}).
+ * An exemption is therefore granted only when the raw context path and raw path are already in canonical form:
+ * no percent-encoding, path parameter, backslash, control or non-ASCII character, empty segment or dot segment.
+ * Such a target means the same thing to the container, to Spring MVC and to this filter. Every other target
+ * is authenticated and counted against the question budget, whatever it would be routed to.
  *
  * <p>Keys: the presented {@code X-API-Key} is hashed with SHA-256 and compared with every configured key's
  * hash using {@link MessageDigest#isEqual} (constant time), without an early exit, so neither the match nor
@@ -55,8 +67,24 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     private final BiConsumer<String, String> rejectionListener;
     private final Map<String, Window> minuteWindows = new ConcurrentHashMap<>();
     private final Map<String, Window> dayWindows = new ConcurrentHashMap<>();
+    /** {@code /api} under the DispatcherServlet path. */
+    private final String apiRoot;
+    /** The actuator base path under the DispatcherServlet path; empty when the actuator is at the root. */
+    private final String actuatorRoot;
+    private final Set<String> probes;
+    private final String questionPrefix;
 
+    /** With the default DispatcherServlet path ({@code /}) and actuator base path ({@code /actuator}). */
     public ApiKeyFilter(ApiSecurityProperties properties, Clock clock, BiConsumer<String, String> rejectionListener) {
+        this(properties, clock, rejectionListener, "/", "/actuator");
+    }
+
+    /**
+     * @param dispatcherServletPath {@code spring.mvc.servlet.path} ({@code /} by default)
+     * @param actuatorBasePath      {@code management.endpoints.web.base-path} ({@code /actuator} by default)
+     */
+    public ApiKeyFilter(ApiSecurityProperties properties, Clock clock, BiConsumer<String, String> rejectionListener,
+                        String dispatcherServletPath, String actuatorBasePath) {
         this.enabled = properties.isEnabled();
         this.keyHashes = properties.getApiKeys().stream().map(String::trim).filter(k -> !k.isEmpty())
                 .map(ApiKeyFilter::sha256).toList();
@@ -64,17 +92,74 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         this.dailyCallBudget = properties.getDailyCallBudget();
         this.clock = clock;
         this.rejectionListener = rejectionListener;
+        String servlet = trimSlashes(dispatcherServletPath);
+        this.apiRoot = servlet + "/api";
+        this.actuatorRoot = servlet + trimSlashes(actuatorBasePath);
+        this.probes = Set.of(actuatorRoot + "/health", actuatorRoot + "/health/liveness",
+                actuatorRoot + "/health/readiness", servlet + "/api/rag/v1/health");
+        this.questionPrefix = servlet + "/api/rag/v1/ask";
+    }
+
+    /** {@code /} or blank to empty; otherwise a leading slash and no trailing slash. */
+    static String trimSlashes(String path) {
+        String p = path == null ? "" : path.trim();
+        while (p.endsWith("/")) {
+            p = p.substring(0, p.length() - 1);
+        }
+        return p.isEmpty() || p.startsWith("/") ? p : "/" + p;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        boolean protectedPath = path.startsWith("/api/") || path.equals("/actuator") || path.startsWith("/actuator/");
-        boolean probe = path.equals("/actuator/health") || path.startsWith("/actuator/health/")
-                || path.equals("/api/rag/v1/health");
-        boolean preflight = "OPTIONS".equals(request.getMethod())
-                && request.getHeader(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD) != null;
-        return !protectedPath || probe || preflight;
+        String path = canonicalPath(request);
+        if (path == null) {
+            return false;
+        }
+        if (CorsUtils.isPreFlightRequest(request)) {
+            return true;
+        }
+        boolean protectedPath = path.equals(apiRoot) || path.startsWith(apiRoot + "/")
+                || path.equals(actuatorRoot) || path.startsWith(actuatorRoot + "/");
+        return !protectedPath || probes.contains(path);
+    }
+
+    /**
+     * The request target within the context when the raw context path and path are both in canonical form,
+     * otherwise null (REV-G1-01). Null is always treated as protected and as a question call.
+     */
+    static String canonicalPath(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String context = request.getContextPath() == null ? "" : request.getContextPath();
+        if (uri == null || !uri.startsWith(context) || !(context.isEmpty() || isCanonical(context))) {
+            return null;
+        }
+        String path = uri.substring(context.length());
+        return isCanonical(path) ? path : null;
+    }
+
+    /**
+     * A raw path is canonical when it starts with {@code /} and has no percent-encoding, path parameter
+     * ({@code ;}), backslash, control, space or non-ASCII character, no empty segment other than a trailing slash
+     * and no {@code .} or {@code ..} segment.
+     */
+    static boolean isCanonical(String path) {
+        if (path.isEmpty() || path.charAt(0) != '/') {
+            return false;
+        }
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '%' || c == ';' || c == '\\' || c <= 0x20 || c >= 0x7f) {
+                return false;
+            }
+        }
+        String[] segments = path.substring(1).split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            String segment = segments[i];
+            if (segment.equals(".") || segment.equals("..") || (segment.isEmpty() && i < segments.length - 1)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -120,10 +205,13 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         return match ? fingerprint(hash) : null;
     }
 
-    /** The question endpoints, which can reach a model provider. */
-    private static boolean countsAgainstBudget(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return path.startsWith("/api/rag/v1/ask");
+    /**
+     * The question endpoints, which can reach a model provider. A non-canonical target counts too (fail closed,
+     * REV-G1-01/REV-G1-04): {@code /api/rag/v1/%61sk} is routed to the question endpoint by Spring MVC.
+     */
+    private boolean countsAgainstBudget(HttpServletRequest request) {
+        String path = canonicalPath(request);
+        return path == null || path.startsWith(questionPrefix);
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response, RagErrorCode code, Long retryAfter,
@@ -167,13 +255,17 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         return "key-" + HexFormat.of().formatHex(hash, 0, 4);
     }
 
-    /** A fixed window counter: at most {@code limit} acquisitions per window id. */
-    private static final class Window {
+    /**
+     * A fixed window counter: at most {@code limit} acquisitions per window id. The window only moves forward: a
+     * clock that steps back (for example across 00:00 UTC) keeps counting in the latest window instead of
+     * opening a fresh one (REV-G1-04).
+     */
+    static final class Window {
         private long id = Long.MIN_VALUE;
         private int count;
 
         synchronized boolean tryAcquire(long windowId, int limit) {
-            if (windowId != id) {
+            if (windowId > id) {
                 id = windowId;
                 count = 0;
             }

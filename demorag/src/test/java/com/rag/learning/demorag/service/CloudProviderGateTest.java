@@ -103,4 +103,64 @@ class CloudProviderGateTest {
             gateway.destroy();
         }
     }
+
+    /** REV-G1-04: a clock stepping back across 00:00 UTC does not open a fresh provider budget. */
+    @Test
+    void aClockSteppingBackDoesNotResetTheProviderBudget() throws Exception {
+        now.set(Instant.parse("2026-12-12T00:00:01Z"));
+        ProviderProperties p = new ProviderProperties();
+        p.setCloudEnabled(true);
+        p.setDailyCallBudget(1);
+        ProviderGateway gateway = new ProviderGateway(p, clock);
+        AtomicInteger attempts = new AtomicInteger();
+        try {
+            gateway.call("generation", Duration.ofSeconds(5), attempts::incrementAndGet);
+            now.set(Instant.parse("2026-12-11T23:59:59Z"));
+            assertThatThrownBy(() -> gateway.call("generation", Duration.ofSeconds(5), attempts::incrementAndGet))
+                    .isInstanceOfSatisfying(RagPipelineException.class,
+                            e -> assertThat(e.code()).isEqualTo(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED));
+            assertThat(attempts.get()).isEqualTo(1);
+        } finally {
+            gateway.destroy();
+        }
+    }
+
+    /** REV-G1-04: concurrent callers never get more provider calls than the budget admits. */
+    @Test
+    void concurrentProviderCallsNeverExceedTheBudget() throws Exception {
+        ProviderProperties p = new ProviderProperties();
+        p.setCloudEnabled(true);
+        p.setDailyCallBudget(40);
+        p.setMaxConcurrentCalls(1000);
+        now.set(Instant.parse("2026-12-11T12:00:00Z"));
+        ProviderGateway gateway = new ProviderGateway(p, clock);
+        AtomicInteger attempts = new AtomicInteger();
+        AtomicInteger exhausted = new AtomicInteger();
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(16)) {
+            java.util.List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+            for (int t = 0; t < 16; t++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    for (int i = 0; i < 10; i++) {
+                        try {
+                            gateway.call("generation", Duration.ofSeconds(5), attempts::incrementAndGet);
+                        } catch (RagPipelineException e) {
+                            assertThat(e.code()).isEqualTo(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED);
+                            exhausted.incrementAndGet();
+                        }
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (var f : futures) {
+                f.get();
+            }
+        } finally {
+            gateway.destroy();
+        }
+        assertThat(attempts.get()).isEqualTo(40);
+        assertThat(exhausted.get()).isEqualTo(160 - 40);
+    }
 }

@@ -79,6 +79,35 @@ class SecurityConfigurationTest {
         }
     }
 
+    /** REV-G1-01: a separate management server would serve the actuator without the API-key filter. */
+    @Test
+    void aSeparateManagementServerIsRefused() throws Exception {
+        for (String[] allowed : new String[][] {{null, "8081"}, {" ", "8081"}, {"-1", "8081"}, {"8081", "8081"},
+                {"8080", null}}) {
+            assertThatCode(() -> SecurityConfigProbe.requireSharedManagementServer(allowed[0], allowed[1]))
+                    .as(String.join("/", String.valueOf(allowed[0]), String.valueOf(allowed[1])))
+                    .doesNotThrowAnyException();
+        }
+        for (String[] refused : new String[][] {{"9090", "8081"}, {"0", "0"}, {"0", "8081"}, {"8081", null}}) {
+            assertThatThrownBy(() -> SecurityConfigProbe.requireSharedManagementServer(refused[0], refused[1]))
+                    .as(refused[0] + "/" + refused[1]).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("management.server.port");
+        }
+        assertThat(packaged("application.properties")).doesNotContainKey("management.server.port");
+    }
+
+    /** REV-G1-01: the canonical-form test behind every exemption. */
+    @Test
+    void canonicalFormIsStrict() {
+        for (String canonical : new String[] {"/", "/api/rag/v1/health", "/actuator/health/liveness", "/a/b/"}) {
+            assertThat(SecurityConfigProbe.isCanonical(canonical)).as(canonical).isTrue();
+        }
+        for (String other : new String[] {"", "api", "//api", "/a//b", "/./a", "/a/.", "/a/..", "/a/../b", "/%61pi",
+                "/a;b", "/a\\b", "/a b", "/a\tb", "/caf\u00e9", "/a\u007f"}) {
+            assertThat(SecurityConfigProbe.isCanonical(other)).as(other).isFalse();
+        }
+    }
+
     @Test
     void keysAreReadFromTheEnvironmentAsOneCommaSeparatedValue() {
         Properties env = new Properties();

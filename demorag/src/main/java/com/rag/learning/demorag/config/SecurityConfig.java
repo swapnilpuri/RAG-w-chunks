@@ -22,7 +22,8 @@ import java.time.Clock;
  *   <li>security enabled without an API key, or with a key shorter than
  *       {@value ApiSecurityProperties#MIN_KEY_LENGTH} characters;</li>
  *   <li>security disabled while the HTTP listener is not bound to a loopback address (checked when the web
- *       server has started, so it applies to the real listener).</li>
+ *       server has started, so it applies to the real listener);</li>
+ *   <li>a separate management server port, whose actuator endpoints the filter would not cover (REV-G1-01).</li>
  * </ul>
  */
 @Configuration
@@ -31,8 +32,11 @@ public class SecurityConfig {
 
     @Bean
     public FilterRegistrationBean<ApiKeyFilter> apiKeyFilter(ApiSecurityProperties properties,
-                                                             ObjectProvider<MeterRegistry> meterRegistry) {
+                                                             ObjectProvider<MeterRegistry> meterRegistry,
+                                                             Environment environment) {
         validate(properties);
+        requireSharedManagementServer(environment.getProperty("management.server.port"),
+                environment.getProperty("server.port"));
         if (properties.isEnabled()) {
             log.info("API key protection enabled: {} key(s), {} requests/minute and {} question calls/day per key",
                     properties.getApiKeys().size(), properties.getRateLimit().getRequestsPerMinute(),
@@ -46,7 +50,8 @@ public class SecurityConfig {
                 Counter.builder("rag.security.rejections").description("API requests refused by the API-key filter")
                         .tag("code", code).register(registry).increment();
             }
-        });
+        }, environment.getProperty("spring.mvc.servlet.path", "/"),
+                environment.getProperty("management.endpoints.web.base-path", "/actuator"));
         FilterRegistrationBean<ApiKeyFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
         registration.addUrlPatterns("/*");
@@ -68,6 +73,24 @@ public class SecurityConfig {
             throw new IllegalStateException("Every rag.security.api-keys entry must have at least "
                     + ApiSecurityProperties.MIN_KEY_LENGTH + " characters.");
         }
+    }
+
+    /**
+     * The actuator must be served by the main web server (REV-G1-01). A separate management port runs the
+     * actuator in a child context whose server does not carry this filter, so its endpoints would be unprotected.
+     * Allowed: unset, the same port as {@code server.port}, or {@code -1} (actuator not served over HTTP).
+     */
+    static void requireSharedManagementServer(String managementPort, String serverPort) {
+        if (managementPort == null || managementPort.isBlank()) {
+            return;
+        }
+        String management = managementPort.trim();
+        String server = serverPort == null || serverPort.isBlank() ? "8080" : serverPort.trim();
+        if (management.equals("-1") || (management.equals(server) && !management.equals("0"))) {
+            return;
+        }
+        throw new IllegalStateException("management.server.port=" + management + " would serve the actuator on a "
+                + "separate server without the API-key filter. Leave it unset, set it to server.port, or set -1.");
     }
 
     /** With security disabled, the started HTTP listener must be bound to a loopback address. */
