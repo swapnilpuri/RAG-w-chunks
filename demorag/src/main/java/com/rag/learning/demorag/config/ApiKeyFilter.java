@@ -189,6 +189,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                 return;
             }
         }
+        // ADR-0007: the authenticated subject for authorization, scope and audit (the fingerprint, never the key).
+        request.setAttribute(com.rag.learning.demorag.access.Subjects.ATTRIBUTE,
+                ANONYMOUS.equals(client) ? com.rag.learning.demorag.access.Subjects.ANONYMOUS
+                        : com.rag.learning.demorag.access.Subjects.ofApiKey(client));
         chain.doFilter(request, response);
     }
 

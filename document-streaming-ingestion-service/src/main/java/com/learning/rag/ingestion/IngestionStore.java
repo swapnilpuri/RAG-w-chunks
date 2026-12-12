@@ -17,7 +17,13 @@ import java.util.Optional;
 public interface IngestionStore {
 
     /** A chunk ready to be written: text, validated vector and estimated tokens. */
-    record ChunkRow(int index, String content, float[] embedding, int tokenCount, String metadataJson) {
+    record ChunkRow(int index, String content, float[] embedding, int tokenCount, String metadataJson,
+                    Long sourceStart, Long sourceEnd) {
+
+        /** A row without a recorded source span (citations then report the span as unavailable). */
+        public ChunkRow(int index, String content, float[] embedding, int tokenCount, String metadataJson) {
+            this(index, content, embedding, tokenCount, metadataJson, null, null);
+        }
     }
 
     /** An existing document with a given content hash. */

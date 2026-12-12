@@ -120,7 +120,8 @@ class RetrievalConsistencyIT {
         try (PreparedStatement doc = c.prepareStatement(
                 "INSERT INTO document_master (id, filename, file_type, total_chunks) VALUES (?, ?, 'md', ?)");
              PreparedStatement chunk = c.prepareStatement(
-                     "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding) VALUES (?, ?, ?, ?, ?)")) {
+                     "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, embedding_profile_key) VALUES (?, ?, ?, ?, ?, "
+                     + "(SELECT content_key FROM rag_config_version WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned'))")) {
             doc.setString(1, docId);
             doc.setString(2, docId + ".md");
             doc.setInt(3, vectors.size());
@@ -327,7 +328,8 @@ class RetrievalConsistencyIT {
                         + "VALUES ('small-null', 'small', 10, 'no embedding', NULL)");
             }
             try (PreparedStatement ps = ingest.prepareStatement("INSERT INTO document_chunks (id, document_id, chunk_index, "
-                    + "content, embedding) VALUES ('small-zero', 'small', 11, 'zero vector', ?)")) {
+                    + "content, embedding, embedding_profile_key) VALUES ('small-zero', 'small', 11, 'zero vector', ?, "
+                    + "(SELECT content_key FROM rag_config_version WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned'))")) {
                 ps.setObject(1, SyntheticCorpus.pg("vector", new float[DIM]));
                 ps.executeUpdate();
             }

@@ -21,7 +21,7 @@ import java.net.URI;
  * kept for existing clients ({@code message} equals {@code detail}). Exception messages, provider payloads
  * and stack traces only go to the log, with the correlation id.
  */
-@RestControllerAdvice(assignableTypes = RagController.class)
+@RestControllerAdvice(assignableTypes = {RagController.class, TraceController.class})
 @Slf4j
 public class RagExceptionHandler {
 
@@ -31,13 +31,30 @@ public class RagExceptionHandler {
     public ResponseEntity<ProblemDetail> pipeline(RagPipelineException e, HttpServletRequest request) {
         if (e.code() == RagErrorCode.INVALID_REQUEST) {
             log.info("Rejected request: {}", e.getMessage());
+        } else if (e.code() == RagErrorCode.NOT_FOUND || e.code() == RagErrorCode.FORBIDDEN
+                || e.code() == RagErrorCode.BUDGET_EXCEEDED) {
+            log.info("Refused request: {}", e.code());
         } else {
             // AC-FR-OBS-012: provider and driver messages can echo the query or evidence, so the default log
             // carries the code and the cause classes only; the full stack is available at DEBUG.
             log.error("RAG request failed: {} (causes: {})", e.code(), causeClasses(e));
             log.debug("RAG request failure detail", e);
         }
-        return problem(e.code(), e.getMessage(), request);
+        ResponseEntity<ProblemDetail> response = problem(e.code(), e.getMessage(), request);
+        if (e.code() == RagErrorCode.BUDGET_EXCEEDED) {
+            // FR-MDL-014: the durable budgets reset at 00:00 UTC.
+            return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders())
+                    .header(org.springframework.http.HttpHeaders.RETRY_AFTER, Long.toString(secondsUntilUtcMidnight()))
+                    .body(response.getBody());
+        }
+        return response;
+    }
+
+    static long secondsUntilUtcMidnight() {
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Instant midnight = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        return Math.max(1, java.time.Duration.between(now, midnight).toSeconds());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

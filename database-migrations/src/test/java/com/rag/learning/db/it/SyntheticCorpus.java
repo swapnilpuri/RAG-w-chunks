@@ -55,14 +55,24 @@ public final class SyntheticCorpus {
      */
     public static void insert(Connection c, String prefix, int documents, int chunksPerDocument, int dimensions, long seed)
             throws SQLException {
+        // From V4 on, a stored embedding must name its embedding profile; synthetic rows use the profile
+        // that V4 gives every embedding stored before it, so they look exactly like pre-V4 rows.
+        boolean profiled = hasProfileColumn(c);
+        String profileColumn = profiled ? ", embedding_profile_key" : "";
+        String profileValue = profiled
+                ? ", CASE WHEN CAST(? AS boolean) THEN (SELECT content_key FROM rag_config_version "
+                        + "WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned') END"
+                : "";
         boolean autoCommit = c.getAutoCommit();
         c.setAutoCommit(false);
         try (PreparedStatement doc = c.prepareStatement(
                 "INSERT INTO document_master (id, filename, file_type, total_chunks, metadata, ingested_at) "
                         + "VALUES (?, ?, ?, ?, CAST(? AS jsonb), TIMESTAMP '2026-01-02 03:04:05' + make_interval(secs => ?))");
              PreparedStatement chunk = c.prepareStatement(
-                     "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, token_count, metadata, created_at) "
-                             + "VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), TIMESTAMP '2026-01-02 03:04:05.123456' + make_interval(secs => ?))")) {
+                     "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, token_count, metadata, created_at"
+                             + profileColumn + ") "
+                             + "VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), TIMESTAMP '2026-01-02 03:04:05.123456' + make_interval(secs => ?)"
+                             + profileValue + ")")) {
             int n = 0;
             for (int d = 0; d < documents; d++) {
                 String docId = prefix + "-doc-" + d;
@@ -90,6 +100,9 @@ public final class SyntheticCorpus {
                     }
                     chunk.setString(7, n % 3 == 0 ? null : "{\"chunk\":" + i + ",\"tags\":[\"a\",\"b\"]}");
                     chunk.setInt(8, n);
+                    if (profiled) {
+                        chunk.setBoolean(9, n % 7 != 6);
+                    }
                     chunk.addBatch();
                 }
             }
@@ -101,6 +114,14 @@ public final class SyntheticCorpus {
             throw e;
         } finally {
             c.setAutoCommit(autoCommit);
+        }
+    }
+
+    private static boolean hasProfileColumn(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT EXISTS (SELECT 1 FROM pg_attribute "
+                + "WHERE attrelid = to_regclass('public.document_chunks') AND attname = 'embedding_profile_key' AND NOT attisdropped)");
+             java.sql.ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getBoolean(1);
         }
     }
 }

@@ -22,11 +22,16 @@ public class EmbeddingService {
         this.client = new GeminiEmbeddingClient(settings(config));
     }
 
-    static EmbeddingClientSettings settings(EmbeddingConfig config) {
+    public static EmbeddingClientSettings settings(EmbeddingConfig config) {
         EmbeddingConfig.GeminiConfig gemini = config.getGemini();
         return new EmbeddingClientSettings(config.getDimension(), config.getMaxInputLength(), config.getBatchSize(),
                 gemini.getApiKey(), gemini.getApiUrl(), gemini.getConnectTimeout(), gemini.getReadTimeout(),
                 gemini.getWriteTimeout(), gemini.getMaxRetries(), gemini.getRetryDelayMs());
+    }
+
+    /** The embedding profile of the generated vectors (see {@link GeminiEmbeddingClient#profile()}). */
+    public com.rag.learning.core.registry.ContentAddressedId profile() {
+        return client.profile();
     }
 
     /** One embedding (see {@link GeminiEmbeddingClient#generateEmbedding(String)}). */

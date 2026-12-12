@@ -27,7 +27,16 @@ public enum RagErrorCode {
     /** M1.4 (FR-MDL-013): cloud model provider calls are not enabled by configuration. */
     PROVIDER_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Model provider calls are disabled by configuration."),
     /** M1.4 (provider budget control): the service-wide daily provider call budget is exhausted. */
-    PROVIDER_BUDGET_EXHAUSTED(HttpStatus.SERVICE_UNAVAILABLE, "The daily model provider call budget is exhausted.");
+    PROVIDER_BUDGET_EXHAUSTED(HttpStatus.SERVICE_UNAVAILABLE, "The daily model provider call budget is exhausted."),
+    /**
+     * M3.1/M3.2: the resource does not exist or the principal may not see it; the two cases are deliberately
+     * indistinguishable (THREAT_MODEL T-10).
+     */
+    NOT_FOUND(HttpStatus.NOT_FOUND, "The resource was not found."),
+    /** M3.2 (ADR-0007): the principal lacks the role this operation requires. */
+    FORBIDDEN(HttpStatus.FORBIDDEN, "The operation is not permitted for this principal."),
+    /** M3.1 (ADR-0009, FR-MDL-014): a durable usage budget would be exceeded; refused before the provider call. */
+    BUDGET_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "The usage budget is exhausted.");
 
     private final HttpStatus status;
     private final String title;

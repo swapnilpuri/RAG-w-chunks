@@ -162,6 +162,52 @@ public final class SchemaConformanceChecker {
             new ObjectSpec("ingestion_job_filename_idx",
                     "CREATE INDEX ingestion_job_filename_idx ON public.ingestion_job USING btree (filename)"));
 
+    // ------------------------------------------------------------------ V4 and V5 (M2/M3, ADR-0005..0009)
+    // V4 adds provenance and source-span columns to document_chunks; V5 adds the knowledge-base column to
+    // both V1 tables. The platform tables of V4 and V5 are specified in PlatformSchema.
+
+    static final String KB_DEFAULT = "'kb-default'::character varying";
+
+    /** Columns V5 adds to document_master (after the V3 columns). */
+    static final Map<String, ColumnSpec> V5_DOCUMENT_COLUMNS = ordered(
+            "kb_id", new ColumnSpec("character varying(64)", true, KB_DEFAULT));
+
+    /** Columns V4 and V5 add to document_chunks, in catalog order. */
+    static final Map<String, ColumnSpec> V4_V5_CHUNK_COLUMNS = ordered(
+            "embedding_profile_key", new ColumnSpec("bigint", false, null),
+            "source_start", new ColumnSpec("bigint", false, null),
+            "source_end", new ColumnSpec("bigint", false, null),
+            "kb_id", new ColumnSpec("character varying(64)", true, KB_DEFAULT));
+
+    static final List<ObjectSpec> V5_DOCUMENT_EXTRA_CONSTRAINTS = List.of(
+            new ObjectSpec("document_master_kb_fkey", "FOREIGN KEY (kb_id) REFERENCES knowledge_base(id)"),
+            new ObjectSpec("document_master_id_kb_key", "UNIQUE (id, kb_id)"));
+
+    static final List<ObjectSpec> V4_V5_CHUNK_EXTRA_CONSTRAINTS = List.of(
+            new ObjectSpec("document_chunks_embedding_profile_fkey",
+                    "FOREIGN KEY (embedding_profile_key) REFERENCES rag_config_version(content_key)"),
+            new ObjectSpec("document_chunks_embedding_profile_check",
+                    "CHECK (((embedding IS NULL) OR (embedding_profile_key IS NOT NULL)))"),
+            new ObjectSpec("document_chunks_source_span_check",
+                    "CHECK ((((source_start IS NULL) = (source_end IS NULL)) AND ((source_start IS NULL) OR ((source_start >= 0) AND (source_end > source_start)))))"),
+            new ObjectSpec("document_chunks_document_kb_fkey",
+                    "FOREIGN KEY (document_id, kb_id) REFERENCES document_master(id, kb_id) ON UPDATE CASCADE ON DELETE CASCADE"));
+
+    static final List<ObjectSpec> V5_DOCUMENT_EXTRA_CONSTRAINT_INDEXES = List.of(
+            new ObjectSpec("document_master_id_kb_key",
+                    "CREATE UNIQUE INDEX document_master_id_kb_key ON public.document_master USING btree (id, kb_id)"));
+
+    static final List<ObjectSpec> V5_DOCUMENT_EXTRA_SECONDARY_INDEXES = List.of(
+            new ObjectSpec("document_master_kb_idx",
+                    "CREATE INDEX document_master_kb_idx ON public.document_master USING btree (kb_id)"));
+
+    static final List<ObjectSpec> V5_CHUNK_EXTRA_SECONDARY_INDEXES = List.of(
+            new ObjectSpec("document_chunks_kb_idx",
+                    "CREATE INDEX document_chunks_kb_idx ON public.document_chunks USING btree (kb_id)"));
+
+    /** The trace-retention function of V4: SECURITY DEFINER, executable by the query service only. */
+    static final String PURGE_FUNCTION = "rag_purge_traces(interval)";
+
     private final Connection connection;
     private final ConformanceMode mode;
     private final List<ConformanceIssue> issues = new ArrayList<>();
@@ -195,7 +241,7 @@ public final class SchemaConformanceChecker {
         // tables, constraints and indexes verified and reported.
         boolean tablesPresent = present.containsAll(List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE));
         for (String table : applicationTables()) {
-            if (table.equals(SchemaContract.JOB_TABLE) ? present.contains(table) : tablesPresent) {
+            if (isV1Table(table) ? tablesPresent : present.contains(table)) {
                 checkColumns(table);
                 checkConstraints(table);
                 checkIndexes(table);
@@ -212,6 +258,9 @@ public final class SchemaConformanceChecker {
         } else if (historyPresent) {
             issue(Code.HISTORY_PRESENT, SchemaContract.HISTORY_TABLE,
                     "absent (adoption applies only to databases without migration history)", "present");
+        }
+        if (mode == ConformanceMode.FULL) {
+            checkPurgeFunction();
         }
         if (supportedServer) {
             checkRolesAndPrivileges(tablesPresent);
@@ -435,20 +484,41 @@ public final class SchemaConformanceChecker {
 
     // ------------------------------------------------------------------ expected structure per mode
 
-    /** The application tables: V1's two tables, plus the V3 job table for a fully migrated database. */
+    /**
+     * The application tables: V1's two tables, plus, for a fully migrated database, the V3 job table and
+     * the V4/V5 platform tables.
+     */
     private List<String> applicationTables() {
-        return mode == ConformanceMode.FULL
-                ? List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE)
-                : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE);
+        if (mode != ConformanceMode.FULL) {
+            return List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE);
+        }
+        List<String> tables = new ArrayList<>(List.of(
+                SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE));
+        tables.addAll(PlatformSchema.TABLES);
+        return tables;
+    }
+
+    private static boolean isV1Table(String table) {
+        return table.equals(SchemaContract.DOCUMENT_TABLE) || table.equals(SchemaContract.CHUNK_TABLE);
+    }
+
+    private static <T> List<T> concat(List<T> first, List<T> second) {
+        List<T> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
     }
 
     private Map<String, ColumnSpec> expectedColumns(String table) {
         if (table.equals(SchemaContract.JOB_TABLE)) {
             return JOB_COLUMNS;
         }
-        if (mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)) {
+        if (PlatformSchema.COLUMNS.containsKey(table)) {
+            return PlatformSchema.COLUMNS.get(table);
+        }
+        if (mode == ConformanceMode.FULL) {
             Map<String, ColumnSpec> columns = new LinkedHashMap<>(COLUMNS.get(table));
-            columns.putAll(V3_DOCUMENT_COLUMNS);
+            columns.putAll(table.equals(SchemaContract.DOCUMENT_TABLE) ? V3_DOCUMENT_COLUMNS : Map.of());
+            columns.putAll(table.equals(SchemaContract.DOCUMENT_TABLE) ? V5_DOCUMENT_COLUMNS : V4_V5_CHUNK_COLUMNS);
             return columns;
         }
         return COLUMNS.get(table);
@@ -458,24 +528,72 @@ public final class SchemaConformanceChecker {
         if (table.equals(SchemaContract.JOB_TABLE)) {
             return JOB_CONSTRAINTS;
         }
-        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
-                ? V3_DOCUMENT_CONSTRAINTS : CONSTRAINTS.get(table);
+        if (PlatformSchema.CONSTRAINTS.containsKey(table)) {
+            return PlatformSchema.CONSTRAINTS.get(table);
+        }
+        if (mode != ConformanceMode.FULL) {
+            return CONSTRAINTS.get(table);
+        }
+        return table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? concat(V3_DOCUMENT_CONSTRAINTS, V5_DOCUMENT_EXTRA_CONSTRAINTS)
+                : concat(CONSTRAINTS.get(table), V4_V5_CHUNK_EXTRA_CONSTRAINTS);
     }
 
     private List<ObjectSpec> expectedConstraintIndexes(String table) {
         if (table.equals(SchemaContract.JOB_TABLE)) {
             return JOB_CONSTRAINT_INDEXES;
         }
-        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
-                ? V3_DOCUMENT_CONSTRAINT_INDEXES : CONSTRAINT_INDEXES.get(table);
+        if (PlatformSchema.CONSTRAINT_INDEXES.containsKey(table)) {
+            return PlatformSchema.CONSTRAINT_INDEXES.get(table);
+        }
+        if (mode != ConformanceMode.FULL) {
+            return CONSTRAINT_INDEXES.get(table);
+        }
+        return table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? concat(V3_DOCUMENT_CONSTRAINT_INDEXES, V5_DOCUMENT_EXTRA_CONSTRAINT_INDEXES)
+                : CONSTRAINT_INDEXES.get(table);
     }
 
     private List<ObjectSpec> expectedSecondaryIndexes(String table) {
         if (table.equals(SchemaContract.JOB_TABLE)) {
             return JOB_SECONDARY_INDEXES;
         }
-        return mode == ConformanceMode.FULL && table.equals(SchemaContract.DOCUMENT_TABLE)
-                ? V3_DOCUMENT_SECONDARY_INDEXES : SECONDARY_INDEXES.get(table);
+        if (PlatformSchema.SECONDARY_INDEXES.containsKey(table)) {
+            return PlatformSchema.SECONDARY_INDEXES.get(table);
+        }
+        if (mode != ConformanceMode.FULL) {
+            return SECONDARY_INDEXES.get(table);
+        }
+        return table.equals(SchemaContract.DOCUMENT_TABLE)
+                ? concat(V3_DOCUMENT_SECONDARY_INDEXES, V5_DOCUMENT_EXTRA_SECONDARY_INDEXES)
+                : concat(SECONDARY_INDEXES.get(table), V5_CHUNK_EXTRA_SECONDARY_INDEXES);
+    }
+
+    // ------------------------------------------------------------------ functions
+
+    /** The V4 purge function: present, SECURITY DEFINER, owned by the schema owner, no PUBLIC EXECUTE. */
+    private void checkPurgeFunction() throws SQLException {
+        String object = "function " + PURGE_FUNCTION;
+        if (!exists("SELECT to_regprocedure('public." + PURGE_FUNCTION + "') IS NOT NULL")) {
+            issue(Code.FUNCTION_MISSING, object, "present (V4)", "absent");
+            return;
+        }
+        String oid = "to_regprocedure('public." + PURGE_FUNCTION + "')";
+        if (!exists("SELECT prosecdef FROM pg_proc WHERE oid = " + oid)) {
+            issue(Code.FUNCTION_MISMATCH, object, "SECURITY DEFINER", "SECURITY INVOKER");
+        }
+        String config = singleOrNull("SELECT array_to_string(proconfig, ',') FROM pg_proc WHERE oid = " + oid);
+        if (!"search_path=pg_catalog, public".equals(config)) {
+            issue(Code.FUNCTION_MISMATCH, object, "SET search_path = pg_catalog, public", String.valueOf(config));
+        }
+        String owner = single("SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = " + oid);
+        if (!SchemaContract.ROLE_SCHEMA_OWNER.equals(owner)) {
+            issue(Code.OWNERSHIP_MISMATCH, object, SchemaContract.ROLE_SCHEMA_OWNER, owner);
+        }
+        if (exists("SELECT proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0) "
+                + "FROM pg_proc WHERE oid = " + oid)) {
+            issue(Code.PUBLIC_PRIVILEGE_PRESENT, object, "no PUBLIC EXECUTE", "PUBLIC EXECUTE granted");
+        }
     }
 
     // ------------------------------------------------------------------ history
@@ -654,7 +772,10 @@ public final class SchemaConformanceChecker {
                 if (!relationExists(table)) {
                     continue;
                 }
-                Set<String> wanted = table.equals(SchemaContract.JOB_TABLE) ? JOB_PRIVILEGES.get(role) : expected.get(role);
+                Set<String> wanted = table.equals(SchemaContract.JOB_TABLE) ? JOB_PRIVILEGES.get(role)
+                        : PlatformSchema.PRIVILEGES.containsKey(table)
+                        ? PlatformSchema.PRIVILEGES.get(table).getOrDefault(role, Set.of())
+                        : expected.get(role);
                 for (String privilege : all) {
                     boolean has = exists("SELECT has_table_privilege('" + role + "', 'public." + table + "', '" + privilege + "')");
                     boolean want = wanted.contains(privilege);
@@ -668,6 +789,15 @@ public final class SchemaConformanceChecker {
                 if (exists("SELECT has_table_privilege('" + role + "', 'public." + SchemaContract.HISTORY_TABLE + "', '" + privilege + "')")) {
                     found.add(new ConformanceIssue(Code.EXCESS_PRIVILEGE, "role " + role + " on " + SchemaContract.HISTORY_TABLE,
                             "no access (services read only " + SchemaContract.STATUS_VIEW + ")", privilege));
+                }
+            }
+            if (exists("SELECT to_regprocedure('public." + PURGE_FUNCTION + "') IS NOT NULL")) {
+                boolean has = exists("SELECT has_function_privilege('" + role + "', 'public." + PURGE_FUNCTION + "', 'EXECUTE')");
+                boolean want = role.equals(SchemaContract.ROLE_READER);
+                if (has != want) {
+                    found.add(new ConformanceIssue(want ? Code.PRIVILEGE_MISSING : Code.EXCESS_PRIVILEGE,
+                            "role " + role + " on " + PURGE_FUNCTION, (want ? "" : "no ") + "EXECUTE",
+                            has ? "granted" : "not granted"));
                 }
             }
             if (relationExists(SchemaContract.STATUS_VIEW)

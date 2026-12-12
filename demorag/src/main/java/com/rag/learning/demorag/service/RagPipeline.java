@@ -2,6 +2,7 @@ package com.rag.learning.demorag.service;
 
 import com.rag.learning.db.contract.EmbeddingValidationException;
 import com.rag.learning.db.contract.EmbeddingVectors;
+import com.rag.learning.demorag.access.AccessScopeResolver;
 import com.rag.learning.demorag.api.RagErrorCode;
 import com.rag.learning.demorag.api.RagPipelineException;
 import com.rag.learning.demorag.api.RagStatus;
@@ -18,7 +19,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.CannotCreateTransactionException;
 import reactor.core.publisher.Flux;
 
+import com.rag.learning.demorag.trace.TraceRecorder;
+import com.rag.learning.demorag.usage.BudgetGuard;
+import org.slf4j.MDC;
+import org.springframework.ai.chat.metadata.Usage;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -71,10 +79,13 @@ public class RagPipeline {
     private final ProviderProperties providerProperties;
     private final PromptAssembler promptAssembler;
     private final ProviderGateway gateway;
+    private final AccessScopeResolver scopeResolver;
+    private final BudgetGuard usageBudget;
 
     public RagPipeline(ChatModel chatModel, EmbeddingService embeddingService, ChunkRetrievalService retrieval,
                        RetrievalProperties retrievalProperties, ProviderProperties providerProperties,
-                       PromptAssembler promptAssembler, ProviderGateway gateway) {
+                       PromptAssembler promptAssembler, ProviderGateway gateway, AccessScopeResolver scopeResolver,
+                       BudgetGuard usageBudget) {
         this.chatModel = chatModel;
         this.embeddingService = embeddingService;
         this.retrieval = retrieval;
@@ -82,16 +93,39 @@ public class RagPipeline {
         this.providerProperties = providerProperties;
         this.promptAssembler = promptAssembler;
         this.gateway = gateway;
+        this.scopeResolver = scopeResolver;
+        this.usageBudget = usageBudget;
     }
 
+    /** A question of the anonymous principal over the open knowledge bases (development and tests). */
     public RagAnswer run(String query, Strategy strategy) {
+        return run(RagQuery.anonymous(query), strategy);
+    }
+
+    /**
+     * Answers within the access scope of the query's subject (ADR-0007): the scope is resolved before any
+     * provider call and every retrieval statement filters on it, so content outside it never reaches ranking,
+     * the context, citations or the prompt.
+     */
+    public RagAnswer run(RagQuery request, Strategy strategy) {
+        String query = request.query();
         if (query == null || query.isBlank()) {
             throw new RagPipelineException(RagErrorCode.INVALID_REQUEST, "The query must not be blank.");
         }
-        float[] queryVector = embedQuery(query);
+        // The provider gate and the query embedding come first, as before M3.2; the scope is resolved right
+        // before retrieval, and every retrieval statement filters on it.
+        TraceRecorder trace = request.recorder();
+        long t = System.nanoTime();
+        float[] queryVector = embedQuery(query, request.subject());
+        trace.step("embed", t, Map.of("dimensions", queryVector.length));
+        t = System.nanoTime();
+        RetrievalScope scope = resolveScope(request);
+        trace.step("scope", t, Map.of("knowledgeBaseIds", scope.knowledgeBaseIds()));
         int window = strategy == Strategy.ENHANCED && retrievalProperties.isFetchAdjacentChunks()
                 ? retrievalProperties.getAdjacentChunkCount() : 0;
-        ChunkRetrievalService.Evidence evidence = retrieve(queryVector, window);
+        t = System.nanoTime();
+        ChunkRetrievalService.Evidence evidence = retrieve(queryVector, window, scope);
+        trace.step("retrieve", t, retrievalDetail(evidence, window));
         log.info("Retrieval ({}): path={}, fallbackReason={}, {} match(es), {} adjacent", strategy.id(),
                 evidence.outcome().path(), evidence.outcome().fallbackReason(), evidence.matched().size(),
                 evidence.adjacent().size());
@@ -99,20 +133,44 @@ public class RagPipeline {
             return new RagAnswer(RagStatus.NO_EVIDENCE, NO_EVIDENCE_RESPONSE, strategy.id(), List.of(),
                     evidence.outcome().path(), evidence.outcome().fallbackReason());
         }
+        t = System.nanoTime();
         PromptAssembler.Assembly assembly = promptAssembler.assemble(query, evidence.matched(), evidence.adjacent());
         ContextBuilder.Context context = assembly.context();
         PromptAssembler.Budget budget = assembly.budget();
+        Map<String, Object> contextDetail = new LinkedHashMap<>();
+        contextDetail.put("items", context.items().stream().map(i -> i.chunk().getId()).toList());
+        contextDetail.put("estimatedTokens", context.estimatedTokens());
+        contextDetail.put("omittedMatches", context.omittedMatches());
+        contextDetail.put("omittedAdjacent", context.omittedAdjacent());
+        contextDetail.put("truncated", context.truncated());
+        contextDetail.put("inputTokens", budget.inputTokens());
+        contextDetail.put("answerTokens", budget.answerTokens());
+        trace.step("context", t, contextDetail);
         log.info("Context ({}): {} item(s), ~{} tokens, {} match(es) and {} adjacent omitted by the budget{}; "
                         + "prompt ~{} input + {} answer of {} estimated tokens", strategy.id(), context.items().size(),
                 context.estimatedTokens(), context.omittedMatches(), context.omittedAdjacent(),
                 context.truncated() ? ", best match truncated" : "", budget.inputTokens(), budget.answerTokens(),
                 budget.maxPromptTokens());
-        String response = generate(assembly.prompt());
+        t = System.nanoTime();
+        String response = generate(assembly.prompt(), request.subject(), budget.inputTokens(), budget.answerTokens());
+        trace.step("generate", t, Map.of("answerLength", response.length()));
         return new RagAnswer(RagStatus.ANSWERED, response, strategy.id(), context.items(),
                 evidence.outcome().path(), evidence.outcome().fallbackReason());
     }
 
-    private float[] embedQuery(String query) {
+    /**
+     * The durable budgets (ADR-0009) apply to calls the gateway may send to the cloud provider: with cloud calls
+     * disabled (the default) nothing is reserved and the gateway refuses the call. A reservation is kept when the
+     * gateway refuses or the call fails afterwards (the provider may have charged it).
+     */
+    private boolean budgeted() {
+        return usageBudget != null && providerProperties.isCloudEnabled();
+    }
+
+    private float[] embedQuery(String query, String subject) {
+        if (budgeted()) {
+            usageBudget.reserveEmbedding(subject, MDC.get("traceId"), BudgetGuard.estimateTokens(query));
+        }
         float[] vector;
         try {
             vector = gateway.call("query embedding", providerProperties.getQueryEmbeddingTimeout(),
@@ -129,10 +187,39 @@ public class RagPipeline {
         return vector;
     }
 
-    private ChunkRetrievalService.Evidence retrieve(float[] queryVector, int window) {
+    /** Ids, similarities and decisions only; never chunk content (ADR-0006 §3). */
+    private static Map<String, Object> retrievalDetail(ChunkRetrievalService.Evidence evidence, int window) {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("path", String.valueOf(evidence.outcome().path()));
+        detail.put("fallbackReason", evidence.outcome().fallbackReason());
+        detail.put("candidates", evidence.outcome().rankedCandidates().size());
+        List<Map<String, Object>> matched = new java.util.ArrayList<>();
+        for (ChunkResult c : evidence.matched()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("chunkId", c.getId());
+            m.put("similarity", c.getDistance() == null ? null : c.getSimilarity());
+            matched.add(m);
+        }
+        detail.put("matched", matched);
+        detail.put("adjacentWindow", window);
+        detail.put("adjacent", evidence.adjacent().stream().map(ChunkResult::getId).toList());
+        return detail;
+    }
+
+    private RetrievalScope resolveScope(RagQuery request) {
+        try {
+            return scopeResolver.resolve(request.subject(), request.knowledgeBaseIds());
+        } catch (CannotCreateTransactionException | DataAccessResourceFailureException | TransientDataAccessException e) {
+            throw new RagPipelineException(RagErrorCode.DATABASE_UNAVAILABLE, "The database is unavailable.", e);
+        } catch (DataAccessException e) {
+            throw new RagPipelineException(RagErrorCode.RETRIEVAL_FAILURE, "Retrieval failed.", e);
+        }
+    }
+
+    private ChunkRetrievalService.Evidence retrieve(float[] queryVector, int window, RetrievalScope scope) {
         try {
             return retrieval.retrieveEvidence(queryVector, retrievalProperties.getTopK(),
-                    retrievalProperties.getSimilarityThreshold(), window);
+                    retrievalProperties.getSimilarityThreshold(), window, scope);
         } catch (CannotCreateTransactionException | DataAccessResourceFailureException | TransientDataAccessException e) {
             // DataAccessResourceFailureException includes CannotGetJdbcConnectionException.
             throw new RagPipelineException(RagErrorCode.DATABASE_UNAVAILABLE, "The database is unavailable.", e);
@@ -147,16 +234,31 @@ public class RagPipeline {
         }
     }
 
-    private String generate(Prompt prompt) {
+    private String generate(Prompt prompt, String subject, int estimatedInputTokens, int estimatedOutputTokens) {
+        BudgetGuard.Reservation reservation = budgeted()
+                ? usageBudget.reserveGeneration(subject, MDC.get("traceId"), estimatedInputTokens, estimatedOutputTokens)
+                : null;
+        AtomicReference<Usage> usage = new AtomicReference<>();
         String text;
         try {
             text = gateway.call("generation", providerProperties.getGenerationTimeout(), () -> Objects.requireNonNull(
                     Flux.from(chatModel.stream(prompt))
+                            .doOnNext(r -> {
+                                Usage u = r == null || r.getMetadata() == null ? null : r.getMetadata().getUsage();
+                                if (u != null && u.getPromptTokens() != null && u.getCompletionTokens() != null
+                                        && (u.getPromptTokens() > 0 || u.getCompletionTokens() > 0)) {
+                                    usage.set(u); // streaming providers report the cumulative usage last
+                                }
+                            })
                             .map(RagPipeline::text)
                             .reduce("", String::concat)
                             .block(), "the model returned no response"));
         } catch (ProviderGateway.ProviderFailure e) {
             throw new RagPipelineException(RagErrorCode.PROVIDER_UNAVAILABLE, "The model provider failed.", e.getCause());
+        }
+        if (reservation != null) {
+            Usage u = usage.get();
+            usageBudget.settle(reservation, u == null ? null : u.getPromptTokens(), u == null ? null : u.getCompletionTokens());
         }
         return text;
     }

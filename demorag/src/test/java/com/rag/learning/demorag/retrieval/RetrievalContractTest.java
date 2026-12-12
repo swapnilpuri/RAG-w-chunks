@@ -29,7 +29,9 @@ class RetrievalContractTest {
     @Test
     void stageOneUsesTheCosineHalfvecIndexExpressionAndStageTwoTheFullPrecisionColumn() throws Exception {
         assertThat(sql("ANN_CANDIDATES_SQL"))
-                .contains("(dc.embedding::halfvec(3072)) <=> ?::halfvec(3072)").contains("LIMIT ?");
+                .contains("(x.embedding::halfvec(3072)) <=> ?::halfvec(3072)").contains("LIMIT ?")
+                // M3.2 (ADR-0007): the scope predicate wraps the unchanged index-ordered scan (SA-M3-06).
+                .contains("dc.kb_id = ANY (?::varchar[])").contains("a.subject = ?");
         assertThat(sql("ANN_SETTINGS_SQL"))
                 .contains("set_config('hnsw.ef_search', ?, true)").contains("set_config('plan_cache_mode', 'force_custom_plan', true)");
         assertThat(sql("RERANK_SQL")).contains("dc.embedding <=> ?::vector").contains("ANY (?)")

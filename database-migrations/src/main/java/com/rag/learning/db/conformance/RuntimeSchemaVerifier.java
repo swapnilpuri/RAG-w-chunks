@@ -30,11 +30,16 @@ public final class RuntimeSchemaVerifier {
 
     /** The access a service requires. */
     public enum Access {
-        /** Retrieval: SELECT only; any write privilege is rejected (least privilege). */
+        /**
+         * Retrieval: SELECT only on the document tables, no access to ingestion jobs; on the V4/V5 platform
+         * tables exactly the privileges of {@code rag_reader} in the platform contract (append-only traces,
+         * usage and audit; grant management). Any other privilege is rejected (least privilege).
+         */
         READ_ONLY,
         /**
          * Ingestion: SELECT, INSERT, UPDATE, DELETE on the two application tables and SELECT, INSERT, UPDATE
-         * (no DELETE) on the V3 ingestion job table.
+         * (no DELETE) on the V3 ingestion job table; on the V4/V5 platform tables exactly the privileges of
+         * {@code rag_ingest} in the platform contract (registering configurations, reading knowledge bases).
          */
         READ_WRITE
     }
@@ -110,7 +115,10 @@ public final class RuntimeSchemaVerifier {
                     superuser ? "superuser" : "member of the schema owner or migrator role"));
             return role;
         }
-        for (String table : List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE)) {
+        List<String> tables = new ArrayList<>(List.of(SchemaContract.DOCUMENT_TABLE, SchemaContract.CHUNK_TABLE, SchemaContract.JOB_TABLE));
+        tables.addAll(PlatformSchema.TABLES);
+        String contractRole = access == Access.READ_WRITE ? SchemaContract.ROLE_INGEST : SchemaContract.ROLE_READER;
+        for (String table : tables) {
             try (PreparedStatement ps = connection.prepareStatement("SELECT to_regclass(?) IS NOT NULL")) {
                 ps.setString(1, "public." + table);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -131,7 +139,9 @@ public final class RuntimeSchemaVerifier {
                         has = rs.getBoolean(1);
                     }
                 }
-                boolean want = table.equals(SchemaContract.JOB_TABLE)
+                boolean want = PlatformSchema.PRIVILEGES.containsKey(table)
+                        ? PlatformSchema.PRIVILEGES.get(table).getOrDefault(contractRole, java.util.Set.of()).contains(privilege)
+                        : table.equals(SchemaContract.JOB_TABLE)
                         // V3 job records: ingestion reads, inserts and updates them (no DELETE: audit trail);
                         // retrieval has no access at all.
                         ? access == Access.READ_WRITE && !privilege.equals("TRUNCATE") && !privilege.equals("DELETE")

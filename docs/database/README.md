@@ -93,8 +93,11 @@ database-migrations/
       V2__halfvec_hnsw_cosine_index.sql    CREATE INDEX CONCURRENTLY … hnsw ((embedding::halfvec(3072)) halfvec_cosine_ops)
       V2__halfvec_hnsw_cosine_index.sql.conf   executeInTransaction=false
       V3__ingestion_identity_and_jobs.sql  content_hash + PENDING/READY status, ingestion_job, UNIQUE(filename) dropped (HD-05, ADR-0002)
+      V4__registry_provenance_traces_usage.sql   rag_config_version, chunk provenance and spans, rag_trace(_step), rag_usage_ledger, rag_purge_traces (ADR-0005/0006/0009)
+      V5__knowledge_base_scope_and_access.sql    knowledge_base, kb_id on documents and chunks, kb_grant, document_acl, rag_principal_role, audit_event (ADR-0007)
     rag-manual/                            operator-only SQL, never run automatically
-      rollback-ann-index.sql, recreate-ann-index.sql, rollback-v3.sql (RECOVERY_RUNBOOK §6)
+      rollback-ann-index.sql, recreate-ann-index.sql, rollback-v3.sql (RECOVERY_RUNBOOK §6),
+      rollback-v5.sql, rollback-v4.sql (RECOVERY_RUNBOOK §6.1; V5 first)
   src/main/java/com/rag/learning/db/
     cli/        RagDbCli (info, validate, conformance, checksum, verify-restore, migrate, adopt, recover-v2),
                 RagFlyway (fixed configuration), TargetGuard (refuses unsafe targets)

@@ -157,3 +157,42 @@ Recorded from the owner's Wave 2 DR-NG-MIG instruction and the escalation resolu
 - **DR-M2-ELIG**: general M2 is not eligible. Reconcile it after the remediation PR is accepted, merged and post-merge verified.
 - **G1-REG**: the register status updates are carried forward. The JSON registers are unchanged.
 - Dependabot alerts: verified enabled on 2026-12-12 (the alert API answers). Owner action: dismiss the alert on the deliberate negative fixture `scripts/ci/enforcer-fixtures/guava-jre/pom.xml` (GHSA-xxph-c9ww-hj94), or exclude the fixture from Dependabot.
+
+## H. Owner decisions recorded 2026-12-12 (PR #18 post-merge release and authorization toward G2)
+
+Recorded from the owner's instruction "Release Conditional Authorization and Proceed to G2" of 2026-12-12. Sections E–G are kept as historical records. Where they say "open" or "not eligible" for an item below, this section supersedes them.
+
+### H.1 PR #18 post-merge integrity (verified 2026-12-12, read-only)
+
+| Fact | Value |
+|---|---|
+| `main` | `3f6de09f4fbc7b7f542f13e442859271929e3a50` (squash merge of PR #18; parent `7d3b6e0c4375887d1d080f85701ae231d5bceedf`) |
+| Accepted head | `ad9eb310e94c68d1a84aaaea675e56c29de1f061` |
+| Tree | `6b1a5585b54e9cb4d29b2377d7b35ddc0a4e2e72`, identical on the accepted head and on `main` |
+| Post-merge workflow | Run 49002881229 ("Java CI with Maven", push, head `3f6de09`): **success** |
+| Ruleset 9185384 (`mainprotect`) | Enforcement **active**; strict required status checks (Hygiene, Build and test JDK 21, Enforcer JDK 25); deletion, non-fast-forward and pull-request rules; **0 bypass actors** |
+
+### H.2 Decided
+
+| ID | Disposition |
+|---|---|
+| Bounded Angular remediation (DR-NG-RESEQ package) | **CLOSED**: merged as PR #18 and post-merge verified (H.1) |
+| AC-M1.4-03 | **SATISFIED** by verified remediation: 0 High/Critical npm advisories with no exception, Maven 0, on `main` @ `3f6de09` |
+| DR-TAR-01 | **RETIRED** on `main` (it was never broadened or extended) |
+| DR-NG-MIG | **CLOSED** (approved targets implemented and merged) |
+| DR-NG-RESEQ | **CLOSED** |
+| REV-B2A-06 | **CLOSED** (unchanged from §G.1) |
+| DR-M2-ELIG | **APPROVED_CONDITION_SATISFIED**: the remediation was accepted, merged and post-merge verified |
+| General M2 | **AUTHORIZED_TO_PROCEED**, with M3.1 and M3.2 toward G2, in one consolidated G2 draft PR. Mandatory approvals stay mandatory: detailed architecture approval (AC-M2-01), DR-BL-0, HD-14, HD-11b and exact dependency targets |
+
+### H.3 Preserved (not changed by this record)
+
+- AC-M1.1-07: **OPEN_NOT_AUTHORIZED** (no protected legacy database access).
+- Aggregate AC-M1: **OPEN**.
+- G1: **CONDITIONALLY_CLOSED**.
+- G1-REG and every carry-forward obligation (register status updates, the Dependabot fixture owner action, REV-A-02, the section C external verifications).
+- Constraints: no protected legacy database access, no paid or external provider calls, no model training, no production deployment, no automatic merge.
+
+### H.4 Opened for G2
+
+Evidence-dependent decisions consolidated in `docs/milestones/G2/G2_DECISION_PACKAGE.md`. Each blocks only the work that depends on it.

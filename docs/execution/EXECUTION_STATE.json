@@ -1,16 +1,16 @@
 {
   "schema": "advancedragstudio.execution_state/1.0",
   "recorded_at": "2026-12-12",
-  "phase": "WAVE_2_BOUNDED_ANGULAR_REMEDIATION_IMPLEMENTED_AWAITING_INDEPENDENT_REVIEW",
+  "phase": "WAVE_2_M2_M3_TOWARD_G2_IN_PROGRESS",
   "implementation_authorized": true,
   "authorization": "docs/execution/authorization/AUTHORIZATION_2026-12-11_FULL_PROJECT_ACTIVATION.md",
-  "bounded_package_authorization": "DR-NG-MIG bounded Angular dependency remediation (owner, 2026-12-12) with the escalation resolution D1/D2/D3 (owner, 2026-12-12). General M2 is NOT authorized.",
+  "bounded_package_authorization": "CLOSED: bounded Angular remediation merged as PR #18 and post-merge verified (DECISION_REGISTER §H).",
   "previous_state": "docs/execution/EXECUTION_STATE_v0.5_ACTIVATION.json",
-  "baseline_main": "7d3b6e0c4375887d1d080f85701ae231d5bceedf",
-  "baseline_tree": "0528ff3e91a6dff92669803923a272a9c095dad7",
-  "branch": "feature/m2-angular-dependency-remediation",
-  "draft_pr": "The consolidated draft PR from branch feature/m2-angular-dependency-remediation; the exact-head CI evidence is in the PR body and docs/milestones/M2/ANGULAR_REMEDIATION.md section 7.3.",
-  "record": "docs/milestones/M2/ANGULAR_REMEDIATION.md",
+  "baseline_main": "3f6de09f4fbc7b7f542f13e442859271929e3a50",
+  "baseline_tree": "6b1a5585b54e9cb4d29b2377d7b35ddc0a4e2e72",
+  "branch": "feature/g2-m2-m3-measurable-identity",
+  "draft_pr": "The consolidated G2 draft PR from branch feature/g2-m2-m3-measurable-identity (one PR; no separate docs-only PR).",
+  "record": "docs/milestones/G2/G2_HANDOFF.md",
   "checkpoints": [
     {
       "id": "CP-0",
@@ -57,7 +57,7 @@
       "wave": 2,
       "scope": "M2-M3.2",
       "gate": "G2",
-      "status": "BOUNDED_ANGULAR_REMEDIATION_IN_REVIEW; GENERAL_M2_NOT_STARTED_NOT_ELIGIBLE (DR-M2-ELIG)"
+      "status": "BOUNDED_REMEDIATION_MERGED_PR18; M2-M3.2_IN_PROGRESS_TOWARD_G2"
     },
     {
       "wave": 3,
@@ -103,7 +103,7 @@
     "record": "docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md section 7; docs/milestones/M2/ANGULAR_REMEDIATION.md section 9"
   },
   "dr_tar_01": {
-    "state": "RETIRED on this branch (2026-12-12); ACTIVE on main until this PR is merged",
+    "state": "RETIRED on main (PR #18, verified 2026-12-12)",
     "waived_ids": 22,
     "retired_on": "2026-12-12",
     "retirement_evidence": "docs/milestones/M2/ANGULAR_REMEDIATION.md section 6",
@@ -112,16 +112,12 @@
     "never_broadened_or_extended": true
   },
   "open_items": [
-    "AC-M1.4-03 OPEN: remediation evidence exists on this branch (0 High/Critical npm, no exception; Maven 0); closes only after independent review, owner acceptance, manual merge and successful post-merge verification.",
     "AC-M1.1-07 OPEN_NOT_AUTHORIZED.",
     "AC-M1 OPEN (aggregate).",
-    "AC-FR-QRY-016, AC-FR-CHAT-014, AC-FR-QRY-014: partial evidence; gap remains.",
-    "DR-M2-ELIG: general M2 NOT eligible; reconcile only after this package is accepted, merged and post-merge verified.",
-    "G1-REG OPEN (carried forward): JSON register statuses unchanged; needs a separate authorized register update.",
-    "DR-REV-A-02: DebugController runtime exclusion preserved as approved architecture (owner Wave 2 instruction section 11); REV-A-02 not closed.",
-    "DR-BUDGET-01: interim single-instance budgets; durable and distributed budgets in M3.1."
+    "G1 CONDITIONALLY_CLOSED; G1-REG and carry-forward obligations preserved.",
+    "G2 decision package: docs/milestones/G2/G2_DECISION_PACKAGE.md (AC-M2-01, AC-M2-03, DR-BL-0, DR-G2-HD11B, DR-G2-HD14, DR-G2-QA, FR-CHAT-012)."
   ],
-  "next_eligible_package": "None until the owner accepts and manually merges the bounded Angular remediation PR and post-merge verification succeeds; then AC-M1.4-03 and DR-M2-ELIG are reconciled. General M2, M3.1 and M3.2 are not started.",
+  "next_eligible_package": "Consolidated G2 independent review of the draft PR; then owner decisions in the G2 decision package.",
   "recovery": "Re-read docs/execution/MASTER_EXECUTION_PROMPT.md, this file, docs/milestones/M2/ANGULAR_REMEDIATION.md and the draft PR body. Do not merge, force-push protected branches or touch protected resources (pgvector-db, document-streaming-ingestion-service_postgres_data).",
   "constraints_in_force": [
     "no paid or external AI-provider calls",
@@ -225,5 +221,80 @@
     "d2": "istanbul-lib-instrument 6.0.3 exact, development-only",
     "d3": "engines ^22.22.3 || ^24.15.0; CI Node 24.24.0; behaviour-preserving schematic edits; no diagnostic suppression",
     "dr_ng_mig_status": "IMPLEMENTED; awaiting independent review"
+  },
+  "wave_2_bounded_remediation_historical": {
+    "bounded_package_authorization": "DR-NG-MIG bounded Angular dependency remediation (owner, 2026-12-12) with the escalation resolution D1/D2/D3 (owner, 2026-12-12). General M2 is NOT authorized.",
+    "baseline_main": "7d3b6e0c4375887d1d080f85701ae231d5bceedf",
+    "baseline_tree": "0528ff3e91a6dff92669803923a272a9c095dad7",
+    "branch": "feature/m2-angular-dependency-remediation",
+    "draft_pr": "The consolidated draft PR from branch feature/m2-angular-dependency-remediation; the exact-head CI evidence is in the PR body and docs/milestones/M2/ANGULAR_REMEDIATION.md section 7.3.",
+    "record": "docs/milestones/M2/ANGULAR_REMEDIATION.md",
+    "checkpoints": [
+      {
+        "id": "CP-0",
+        "status": "VERIFIED",
+        "note": "baseline 7d3b6e0 / tree 0528ff3, no divergence; escalation D1/D2 resolved by the owner 2026-12-12"
+      },
+      {
+        "id": "CP-1",
+        "commit": "a8beef9",
+        "status": "TRANSITIONAL_CONDITIONS_VERIFIED_NON_RELEASABLE",
+        "note": "Angular 21.2.27 / CLI and build 21.2.33; gate FAIL with exactly the 21 High tar advisories of the DR-TAR-01 inventory, 0 Critical; never a remote branch head"
+      },
+      {
+        "id": "CP-2",
+        "commit": "e319fa9",
+        "status": "VERIFIED",
+        "note": "Angular 22.3.3 / CLI and build 22.3.1, TypeScript 6.0.3, zone.js 0.16.3, istanbul-lib-instrument 6.0.3, Node 24.24.0"
+      },
+      {
+        "id": "CP-3",
+        "status": "VERIFIED",
+        "note": "no tar, pacote, node-gyp or @npmcli/run-script; npm audit 0 High, 0 Critical"
+      },
+      {
+        "id": "CP-4",
+        "commit": "460c8d3",
+        "status": "DR-TAR-01_RETIRED",
+        "note": "retired 2026-12-12; pinned retirement; gate self-test 48/48 (40 historical unchanged)"
+      },
+      {
+        "id": "CP-5",
+        "status": "VERIFIED",
+        "note": "full regression; see the record section 7"
+      }
+    ],
+    "open_items": [
+      "AC-M1.4-03 OPEN: remediation evidence exists on this branch (0 High/Critical npm, no exception; Maven 0); closes only after independent review, owner acceptance, manual merge and successful post-merge verification.",
+      "AC-M1.1-07 OPEN_NOT_AUTHORIZED.",
+      "AC-M1 OPEN (aggregate).",
+      "AC-FR-QRY-016, AC-FR-CHAT-014, AC-FR-QRY-014: partial evidence; gap remains.",
+      "DR-M2-ELIG: general M2 NOT eligible; reconcile only after this package is accepted, merged and post-merge verified.",
+      "G1-REG OPEN (carried forward): JSON register statuses unchanged; needs a separate authorized register update.",
+      "DR-REV-A-02: DebugController runtime exclusion preserved as approved architecture (owner Wave 2 instruction section 11); REV-A-02 not closed.",
+      "DR-BUDGET-01: interim single-instance budgets; durable and distributed budgets in M3.1."
+    ],
+    "next_eligible_package": "None until the owner accepts and manually merges the bounded Angular remediation PR and post-merge verification succeeds; then AC-M1.4-03 and DR-M2-ELIG are reconciled. General M2, M3.1 and M3.2 are not started."
+  },
+  "m2_authorization": "General M2 AUTHORIZED_TO_PROCEED with M3.1 and M3.2 toward G2 (owner, 2026-12-12; DECISION_REGISTER §H.2). Mandatory approvals preserved: AC-M2-01 detailed architecture, DR-BL-0, HD-14, HD-11b, exact dependency targets.",
+  "pr_18_post_merge": {
+    "main": "3f6de09f4fbc7b7f542f13e442859271929e3a50",
+    "accepted_head": "ad9eb310e94c68d1a84aaaea675e56c29de1f061",
+    "tree": "6b1a5585b54e9cb4d29b2377d7b35ddc0a4e2e72",
+    "parent": "7d3b6e0c4375887d1d080f85701ae231d5bceedf",
+    "workflow_run": "49002881229 success",
+    "ruleset": "9185384 mainprotect active, strict, 0 bypass actors",
+    "verified": "2026-12-12"
+  },
+  "owner_decisions_2026_12_12_g2": {
+    "record": "docs/execution/DECISION_REGISTER.md §H",
+    "bounded_angular_remediation": "CLOSED",
+    "AC-M1.4-03": "SATISFIED",
+    "DR-TAR-01": "RETIRED",
+    "DR-NG-MIG": "CLOSED",
+    "DR-NG-RESEQ": "CLOSED",
+    "REV-B2A-06": "CLOSED",
+    "DR-M2-ELIG": "APPROVED_CONDITION_SATISFIED",
+    "general_m2": "AUTHORIZED_TO_PROCEED"
   }
 }

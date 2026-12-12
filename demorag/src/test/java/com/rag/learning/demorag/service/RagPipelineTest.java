@@ -101,7 +101,18 @@ class RagPipelineTest {
         PromptAssembler assembler = new PromptAssembler(new ContextBuilder(maxContextTokens), PromptRendererTest.production(),
                 maxPromptTokens, answerTokens);
         return new RagPipeline(chat, embedding, retrieval, retrievalProperties, providerProperties, assembler,
-                new ProviderGateway(providerProperties, clock));
+                new ProviderGateway(providerProperties, clock), new com.rag.learning.demorag.access.AccessScopeResolver(
+                        new com.rag.learning.demorag.access.AccessDirectory() {
+                            @Override
+                            public List<String> readableKnowledgeBases(String subject) {
+                                return List.of("kb-default");
+                            }
+
+                            @Override
+                            public java.util.Set<com.rag.learning.demorag.access.Role> assignedRoles(String subject) {
+                                return java.util.Set.of();
+                            }
+                        }), null); // no durable budget here: PriceTableTest and UsageBudgetIT cover it (SA-M3-13)
     }
 
     static float[] unit(int axis) {
@@ -117,7 +128,7 @@ class RagPipelineTest {
     void evidence(List<ChunkResult> matched, List<ChunkResult> adjacent) {
         doReturn(new ChunkRetrievalService.Evidence(new ChunkRetrievalService.RetrievalOutcome(matched,
                 ChunkRetrievalService.SearchPath.ANN_EXACT_RERANK, null), matched, adjacent))
-                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt());
+                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt(), any(RetrievalScope.class));
     }
 
     RagErrorCode code(Supplier<?> call) {
@@ -146,7 +157,7 @@ class RagPipelineTest {
         assertThat(prompt.getValue().getInstructions().get(0).getText())
                 .contains("[1] Source: payments.md (chunk 4, match 1)").doesNotContain("When is settlement?");
         assertThat(prompt.getValue().getInstructions().get(1).getText()).isEqualTo("When is settlement?");
-        verify(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), org.mockito.ArgumentMatchers.eq(1));
+        verify(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), org.mockito.ArgumentMatchers.eq(1), any(RetrievalScope.class));
     }
 
     @Test
@@ -158,7 +169,7 @@ class RagPipelineTest {
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chat, times(2)).stream(prompts.capture());
         assertThat(prompts.getAllValues().get(0).getContents()).isEqualTo(prompts.getAllValues().get(1).getContents());
-        verify(retrieval, times(2)).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), org.mockito.ArgumentMatchers.eq(0));
+        verify(retrieval, times(2)).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), org.mockito.ArgumentMatchers.eq(0), any(RetrievalScope.class));
     }
 
     @Test
@@ -204,7 +215,7 @@ class RagPipelineTest {
                 new Object[] {new ChunkRetrievalService.RetrievalConsistencyException("stage mismatch"), RagErrorCode.RETRIEVAL_FAILURE},
                 new Object[] {new IllegalArgumentException("window"), RagErrorCode.INVALID_CONFIGURATION});
         for (Object[] failure : retrievalFailures) {
-            doThrow((RuntimeException) failure[0]).when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt());
+            doThrow((RuntimeException) failure[0]).when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt(), any(RetrievalScope.class));
             assertThat(code(() -> pipeline.run("q", RagPipeline.Strategy.ENHANCED))).as(failure[0].toString()).isEqualTo(failure[1]);
         }
         verifyNoInteractions(chat);

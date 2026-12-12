@@ -29,6 +29,11 @@ public class EmbeddingService {
                 gemini.getWriteTimeout(), gemini.getMaxRetries(), gemini.getRetryDelayMs());
     }
 
+    /** The embedding profile of the generated vectors (see {@link GeminiEmbeddingClient#profile()}). */
+    public com.rag.learning.core.registry.ContentAddressedId profile() {
+        return client.profile();
+    }
+
     /** One embedding (see {@link GeminiEmbeddingClient#generateEmbedding(String)}). */
     public float[] generateEmbedding(String text) throws IOException {
         return client.generateEmbedding(text);

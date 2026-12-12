@@ -42,7 +42,9 @@
    - `/api/rag/v1/ask*`, the new `strategy` request field, the streaming endpoint, the retrieval playground and the baseline runner all call `StrategyExecutor.execute(strategyId, query, scope)`.
    - The same config id therefore runs through the API and through the runner (FR-RET-020).
 6. **Chunk provenance.**
-   - `document_chunks` gains `embedding_profile_id` (FR-EMB-004, with a foreign key to the registry), `source_start` and `source_end` (FR-CHK-014).
+   - `document_chunks` gains `embedding_profile_key` (FR-EMB-004, with a foreign key to the registry), `source_start` and `source_end` (FR-CHK-014).
+   - The key is the registry row's `content_key`: the same 64-bit hash prefix as the id, stored as a `BIGINT` and checked against the body, so it is as content-addressed and database-independent as the id. It costs 8 bytes per chunk instead of about 47 for the text id.
+   - Why not the text id: the wider heap changed the stage-1 plan. pgvector's HNSW cost estimate compares the index pages it expects to read with the table's heap pages. On the benchmark corpus, the text id grew the heap from 163 to 243 pages and the `(candidates 10, ef_search 10)` setting lost its index scan; with the key the heap is about 192 pages and all three index settings keep it (`RetrievalBenchmarkIT`). APIs and traces still show the text id, resolved through the unique key.
    - Pre-existing rows keep NULL offsets. Pre-existing embeddings are labelled with the registered profile `legacy-unversioned` (model and task type unrecorded).
    - This is a provenance label, not a content backfill: no chunk text or vector changes, so ADR-0002's "no backfill" rule for content hashes is unaffected.
    - A reprocess (M6.1) fills the offsets. Citations of such rows carry `spanStatus = UNAVAILABLE` and are counted separately. They are never presented as resolved.

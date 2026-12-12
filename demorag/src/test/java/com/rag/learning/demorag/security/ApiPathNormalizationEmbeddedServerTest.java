@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.security;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.api.RagStatus;
 import com.rag.learning.demorag.service.EnhancedRagService;
 import com.rag.learning.demorag.service.RagAnswer;
@@ -112,7 +113,7 @@ class ApiPathNormalizationEmbeddedServerTest {
 
         @BeforeEach
         void answer() {
-            when(ragService.answer(anyString())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
+            when(ragService.answer(RagQueryMatchers.anyQuery())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
                     List.of(), null, null));
             clearInvocations(ragService);
         }
@@ -265,7 +266,7 @@ class ApiPathNormalizationEmbeddedServerTest {
 
         @BeforeEach
         void answer() {
-            when(ragService.answer(anyString())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
+            when(ragService.answer(RagQueryMatchers.anyQuery())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
                     List.of(), null, null));
             clearInvocations(ragService);
         }
@@ -316,7 +317,7 @@ class ApiPathNormalizationEmbeddedServerTest {
         /** REV-G1-04: an alternative form of the question endpoint is charged like the canonical one. */
         @Test
         void alternativeFormsOfTheQuestionEndpointAreChargedToTheBudget() throws IOException {
-            when(ragService.answer(anyString())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
+            when(ragService.answer(RagQueryMatchers.anyQuery())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
                     List.of(), null, null));
             assertThat(status(request(port, "GET", "/api/rag/v1/%61sk?query=q", "X-API-Key: " + KEY))).isEqualTo(200);
             assertThat(status(request(port, "GET", "/api;x=1/rag/v1/ask?query=q", "X-API-Key: " + KEY)))
@@ -352,7 +353,7 @@ class ApiPathNormalizationEmbeddedServerTest {
 
         @Test
         void theProtectedPrefixesFollowTheDispatcherServletPath() throws IOException {
-            when(ragService.answer(anyString())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
+            when(ragService.answer(RagQueryMatchers.anyQuery())).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1",
                     List.of(), null, null));
             for (String target : List.of("/svc/api/rag/v1/ask?query=q", "/svc/actuator/prometheus",
                     "/svc/%61pi/rag/v1/ask?query=q", "/svc;x=1/api/rag/v1/ask?query=q")) {

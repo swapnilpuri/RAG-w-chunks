@@ -130,6 +130,11 @@ public class GeminiEmbeddingClient {
                 .build();
     }
 
+    /** The embedding profile of this client's vectors (ADR-0005, FR-EMB-004). */
+    public com.rag.learning.core.registry.ContentAddressedId profile() {
+        return EmbeddingProfiles.gemini(settings);
+    }
+
     /** The request body; the model is part of the URL, not of the body. */
     String requestBody(String text) throws IOException {
         return "{\"content\": {\"parts\": [{\"text\": " + objectMapper.writeValueAsString(text) + "}]}}";

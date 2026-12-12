@@ -123,6 +123,9 @@ class IngestionDatabaseIT {
     private EmbeddingService embeddingService;
 
     @Autowired
+    private com.rag.learning.core.registry.ContentAddressedId ingestionEmbeddingProfile;
+
+    @Autowired
     private Environment env;
 
     @Test
@@ -167,6 +170,27 @@ class IngestionDatabaseIT {
         }
         assertThat(totalChunks).isGreaterThan(1);
         assertThat(stored).hasSize(totalChunks);
+        // Provenance (ADR-0005, FR-EMB-004, FR-CHK-014): every chunk names the registered embedding profile and
+        // carries its exact [start, end) span in the canonical text, in document order.
+        try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT count(*), "
+                     + "count(*) FILTER (WHERE ch.embedding_profile_key = " + ingestionEmbeddingProfile.contentKey() + "), "
+                     + "count(*) FILTER (WHERE ch.source_end - ch.source_start = length(ch.content)), "
+                     + "bool_and(ch.source_start > coalesce(prev_start, -1)), "
+                     + "(SELECT count(*) FROM rag_config_version WHERE id = '" + ingestionEmbeddingProfile.id() + "' "
+                     + "AND body = '" + ingestionEmbeddingProfile.canonicalBody() + "' "
+                     + "AND content_key = " + ingestionEmbeddingProfile.contentKey() + ") "
+                     + "FROM (SELECT x.*, lag(x.source_start) OVER (ORDER BY x.chunk_index) AS prev_start "
+                     + "FROM document_chunks x JOIN document_master dm ON dm.id = x.document_id "
+                     + "WHERE dm.filename = 'synthetic-ingest.md') ch")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getInt(1)).isEqualTo(totalChunks);
+            assertThat(rs.getInt(2)).as("chunks with the profile").isEqualTo(totalChunks);
+            assertThat(rs.getInt(3)).as("chunks whose span length equals their text").isEqualTo(totalChunks);
+            assertThat(rs.getBoolean(4)).as("spans in document order").isTrue();
+            assertThat(rs.getInt(5)).as("profile registered").isEqualTo(1);
+        }
+        assertThat(ingestionEmbeddingProfile.id()).startsWith("embedding:");
         stored.forEach((content, vectorText) -> {
             float[] expected = unitVector(content.hashCode(), 3072);
             String[] parts = vectorText.substring(1, vectorText.length() - 1).split(",");
@@ -411,8 +435,8 @@ class IngestionDatabaseIT {
         try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement()) {
             s.execute("INSERT INTO document_master (id, filename, file_type, total_chunks, metadata, ingested_at, content_hash, status) "
                     + "VALUES ('interrupted-doc', 'interrupted.md', 'md', 0, '{}', LOCALTIMESTAMP, '" + hash + "', 'PENDING')");
-            s.execute("INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, token_count, created_at) "
-                    + "SELECT 'interrupted-chunk', 'interrupted-doc', 0, 'staged text', embedding, 1, LOCALTIMESTAMP "
+            s.execute("INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, embedding_profile_key, token_count, created_at) "
+                    + "SELECT 'interrupted-chunk', 'interrupted-doc', 0, 'staged text', embedding, embedding_profile_key, 1, LOCALTIMESTAMP "
                     + "FROM document_chunks LIMIT 1");
             s.execute("INSERT INTO ingestion_job (id, correlation_id, filename, file_type, content_hash, status) "
                     + "VALUES ('interrupted-job', 'c', 'interrupted.md', 'md', '" + hash + "', 'RUNNING')");

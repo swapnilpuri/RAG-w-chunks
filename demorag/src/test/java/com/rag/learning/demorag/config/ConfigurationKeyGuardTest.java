@@ -123,6 +123,8 @@ class ConfigurationKeyGuardTest {
                 // M1.4 (SEC-001, SEC-010) adds the rag.security.* and rag.cors.* namespaces (superseded assertion
                 // SA-M1.4-01, docs/milestones/M1.4/SUPERSEDED_TEST_ASSERTIONS.md).
                 .containsExactlyInAnyOrder("RAG_DATABASE_", "RAG_RETRIEVAL_", "RAG_PROMPT_", "RAG_PROVIDER_",
-                        "RAG_SECURITY_", "RAG_CORS_");
+                        "RAG_SECURITY_", "RAG_CORS_", "RAG_ACCESS_", "RAG_TRACE_", "RAG_BUDGET_",
+                        "RAG_PRICING_");
+        // M3.2 (ADR-0007) adds rag.access.* (superseded assertion SA-M3-05, docs/milestones/M3/SUPERSEDED_TEST_ASSERTIONS.md).
     }
 }

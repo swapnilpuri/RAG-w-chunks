@@ -16,7 +16,13 @@ public class RagService {
         this.pipeline = pipeline;
     }
 
+    /** A question of the anonymous principal over the open knowledge bases (development and tests). */
     public RagAnswer answer(String query) {
+        return answer(RagQuery.anonymous(query));
+    }
+
+    /** A question within the access scope of its subject (ADR-0007). */
+    public RagAnswer answer(RagQuery query) {
         return pipeline.run(query, RagPipeline.Strategy.BASIC);
     }
 

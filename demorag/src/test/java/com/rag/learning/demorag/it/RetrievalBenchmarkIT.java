@@ -88,10 +88,11 @@ class RetrievalBenchmarkIT {
                     + "SELECT 'bench-doc-' || d, 'bench/synthetic-' || d || '.md', 'md', 100 "
                     + "FROM generate_series(0, " + (POINTS / 100 - 1) + ") d");
             // Correlated subqueries are re-evaluated per row, in generate_series order (no parallelism).
-            s.execute("INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding) "
+            s.execute("INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, embedding_profile_key) "
                     + "SELECT 'bench-' || lpad(p.n::text, 5, '0'), 'bench-doc-' || (p.n / 100), p.n % 100, "
                     + "'synthetic benchmark chunk ' || p.n, "
-                    + "CASE WHEN p.n % 2 = 0 THEN l2_normalize(p.raw::vector) ELSE p.raw::vector END "
+                    + "CASE WHEN p.n % 2 = 0 THEN l2_normalize(p.raw::vector) ELSE p.raw::vector END, "
+                    + "(SELECT content_key FROM rag_config_version WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned') "
                     + "FROM (SELECT g.n, (SELECT array_agg((ce.v[i] + 0.35 * random_normal()) * g.scale ORDER BY i) "
                     + "FROM generate_series(1, " + DIM + ") i) AS raw "
                     + "FROM (SELECT n, 0.5 + 3.0 * random() AS scale FROM generate_series(0, " + (POINTS - 1) + ") n) g "
@@ -265,11 +266,13 @@ class RetrievalBenchmarkIT {
                     + constant("ANN_CANDIDATES_SQL"))) {
                 explain.setObject(1, pg("halfvec", queryText));
                 explain.setInt(2, 40);
+                scope(explain, 3);
                 annPlan = plan(explain);
             }
             try (PreparedStatement explain = c.prepareStatement("EXPLAIN (COSTS OFF) " + constant("EXACT_SQL"))) {
                 explain.setObject(1, pg("vector", queryText));
-                explain.setInt(2, TOP_K);
+                scope(explain, 2);
+                explain.setInt(4, TOP_K);
                 exactPlan = plan(explain);
             }
             c.rollback();
@@ -342,11 +345,18 @@ class RetrievalBenchmarkIT {
             try (PreparedStatement explain = c.prepareStatement("EXPLAIN (COSTS OFF) " + constant("ANN_CANDIDATES_SQL"))) {
                 explain.setObject(1, pg("halfvec", EmbeddingVectors.toPgVectorText(queries.get(0))));
                 explain.setInt(2, candidates);
+                scope(explain, 3);
                 return plan(explain);
             } finally {
                 c.rollback();
             }
         }
+    }
+
+    /** Binds the M3.2 scope (the default knowledge base, anonymous) at {@code first} and {@code first + 1}. */
+    private static void scope(PreparedStatement ps, int first) throws Exception {
+        ps.setArray(first, ps.getConnection().createArrayOf("varchar", new String[] {"kb-default"}));
+        ps.setString(first + 1, "anonymous");
     }
 
     private static PGobject pg(String type, String value) throws Exception {

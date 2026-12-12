@@ -1,5 +1,6 @@
 package com.learning.rag.ingestion;
 
+import com.rag.learning.core.registry.ContentAddressedId;
 import com.rag.learning.db.contract.EmbeddingVectors;
 import com.rag.learning.db.contract.SchemaContract;
 import lombok.extern.slf4j.Slf4j;
@@ -42,13 +43,20 @@ public class JdbcIngestionStore implements IngestionStore {
     private final TransactionTemplate tx;
     /** The single-instance ownership; every write runs on its session. Never null. */
     private final IngestionOwnership ownership;
+    /** The embedding profile recorded with every stored vector (ADR-0005, FR-EMB-004). Never null. */
+    private final ContentAddressedId embeddingProfile;
 
-    public JdbcIngestionStore(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, IngestionOwnership ownership) {
+    public JdbcIngestionStore(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, IngestionOwnership ownership,
+                              ContentAddressedId embeddingProfile) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.ownership = Objects.requireNonNull(ownership,
                 "ingestion ownership is mandatory: ingestion never writes without the single-instance lock (ADR-0002)");
+        this.embeddingProfile = Objects.requireNonNull(embeddingProfile, "embedding profile");
+        if (embeddingProfile.kind() != ContentAddressedId.Kind.EMBEDDING) {
+            throw new IllegalArgumentException("not an embedding profile: " + embeddingProfile);
+        }
     }
 
     /** One owned write transaction; {@code w} is bound to the ownership session's transaction. */
@@ -132,8 +140,15 @@ public class JdbcIngestionStore implements IngestionStore {
             Integer pending = w.query("SELECT 1 FROM document_master WHERE id = ? AND status = '"
                     + SchemaContract.DOCUMENT_STATUS_PENDING + "' FOR SHARE", rs -> rs.next() ? 1 : 0, documentId);
             requireOne(pending == null ? 0 : pending, "document " + documentId + " is no longer PENDING; chunks not written");
+            // The profile is registered (immutable, content-addressed, idempotent) in the same owned transaction.
+            // A different id with the same 64-bit content key (a hash-prefix collision) fails the unique key loudly.
+            w.update("INSERT INTO rag_config_version (id, kind, name, body, body_sha256, content_key) "
+                            + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING", embeddingProfile.id(),
+                    embeddingProfile.kind().name(), embeddingProfile.name(), embeddingProfile.canonicalBody(),
+                    embeddingProfile.bodySha256(), embeddingProfile.contentKey());
             int[][] counts = w.batchUpdate("INSERT INTO document_chunks (id, document_id, chunk_index, content, "
-                        + "embedding, token_count, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), LOCALTIMESTAMP)",
+                        + "embedding, token_count, metadata, created_at, embedding_profile_key, source_start, source_end) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), LOCALTIMESTAMP, ?, ?, ?)",
                 chunks, chunks.size(), (ps, row) -> {
                     ps.setString(1, UUID.randomUUID().toString());
                     ps.setString(2, documentId);
@@ -145,6 +160,14 @@ public class JdbcIngestionStore implements IngestionStore {
                         ps.setNull(7, Types.VARCHAR);
                     } else {
                         ps.setString(7, row.metadataJson());
+                    }
+                    ps.setLong(8, embeddingProfile.contentKey());
+                    if (row.sourceStart() == null || row.sourceEnd() == null) {
+                        ps.setNull(9, Types.BIGINT);
+                        ps.setNull(10, Types.BIGINT);
+                    } else {
+                        ps.setLong(9, row.sourceStart());
+                        ps.setLong(10, row.sourceEnd());
                     }
                 });
             int written = 0;

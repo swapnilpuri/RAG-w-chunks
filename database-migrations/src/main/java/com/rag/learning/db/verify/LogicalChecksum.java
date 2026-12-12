@@ -36,7 +36,8 @@ import java.util.Map;
  * {@code ,name='value'} suffix that cannot be confused with the comma-separated quoted values. A row that
  * an additive migration only extended therefore keeps its checksum (so adoption and recovery can prove
  * that existing data is unchanged across V3), while every non-neutral value, such as a stored hash or a
- * PENDING document, is still covered.
+ * PENDING document, is still covered. V4 and V5 extend the same rule to provenance labels, source
+ * spans and the knowledge-base assignment.
  */
 public final class LogicalChecksum {
 
@@ -44,10 +45,23 @@ public final class LogicalChecksum {
      * Columns added by additive migrations after V1, per table: column name to the SQL predicate that is
      * true when the column holds its neutral value (the value every pre-existing row receives).
      */
+    static final String DEFAULT_KNOWLEDGE_BASE = "kb-default";
+    static final String LEGACY_PROFILE_PREFIX = "embedding:legacy-unversioned:";
+
     static final Map<String, Map<String, String>> ADDITIVE_COLUMNS = Map.of(
             SchemaContract.DOCUMENT_TABLE, Map.of(
                     "content_hash", "%s IS NULL",
-                    "status", "%s::text IS NOT DISTINCT FROM '" + SchemaContract.DOCUMENT_STATUS_READY + "'"));
+                    "status", "%s::text IS NOT DISTINCT FROM '" + SchemaContract.DOCUMENT_STATUS_READY + "'",
+                    // V5: every pre-existing document is assigned to the default knowledge base.
+                    "kb_id", "%s::text IS NOT DISTINCT FROM '" + DEFAULT_KNOWLEDGE_BASE + "'"),
+            SchemaContract.CHUNK_TABLE, Map.of(
+                    // V4: pre-existing embeddings are labelled with the legacy-unversioned profile; rows
+                    // without an embedding stay unlabelled. Source spans of pre-existing chunks are unknown.
+                    "embedding_profile_key", "(%1$s IS NULL OR %1$s IN (SELECT content_key FROM rag_config_version "
+                            + "WHERE kind = 'EMBEDDING' AND starts_with(id, '" + LEGACY_PROFILE_PREFIX + "')))",
+                    "source_start", "%s IS NULL",
+                    "source_end", "%s IS NULL",
+                    "kb_id", "%s::text IS NOT DISTINCT FROM '" + DEFAULT_KNOWLEDGE_BASE + "'"));
 
     public record TableChecksum(String table, long rows, String sha256, long embeddedRows, String vectorSha256) {
     }

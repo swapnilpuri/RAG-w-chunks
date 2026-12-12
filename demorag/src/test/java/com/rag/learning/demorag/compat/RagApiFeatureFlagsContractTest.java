@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.compat;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.service.EnhancedRagService;
 import com.rag.learning.demorag.service.RagPipeline;
 import com.rag.learning.demorag.service.RagService;
@@ -51,7 +52,7 @@ class RagApiFeatureFlagsContractTest {
     @Test
     @SuppressWarnings("unchecked")
     void disabledAdjacencyIsReportedAndTheResponseShapeIsUnchanged() throws Exception {
-        when(enhancedRagService.answer("hello")).thenReturn(RagApiContractTest.answered("enhanced answer",
+        when(enhancedRagService.answer(RagQueryMatchers.query("hello"))).thenReturn(RagApiContractTest.answered("enhanced answer",
                 RagPipeline.Strategy.ENHANCED.id()));
         String json = mvc.perform(get("/api/rag/v1/ask-enhanced").param("query", "hello"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

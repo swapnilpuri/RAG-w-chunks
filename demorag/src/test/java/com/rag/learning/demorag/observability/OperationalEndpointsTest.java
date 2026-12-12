@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.observability;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.api.RagStatus;
 import com.rag.learning.demorag.service.RagAnswer;
 import com.rag.learning.demorag.service.RagService;
@@ -51,7 +52,7 @@ class OperationalEndpointsTest {
 
     @Test
     void requestErrorAndLatencyMetricsAreExported() throws Exception {
-        when(ragService.answer("q")).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
+        when(ragService.answer(RagQueryMatchers.query("q"))).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
                 null, null));
         mvc.perform(get("/api/rag/v1/ask").param("query", "q")).andExpect(status().isOk());
         mvc.perform(get("/api/rag/v1/ask")).andExpect(status().isBadRequest());

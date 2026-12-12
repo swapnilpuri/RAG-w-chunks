@@ -301,8 +301,10 @@ public class IngestionPipeline {
                 throw new StageFailure(IngestionFailureClass.EMBEDDING_INVALID, e.getMessage(), e);
             }
             int tokens = chunker.estimateTokenCount(chunk.text());
+            // FR-CHK-014: the chunk is the exact [start, end) slice of the canonical text, so the span is stored
+            // with it and citations resolve to the original characters.
             rows.add(new IngestionStore.ChunkRow(chunk.index(), chunk.text(), vector, tokens,
-                    json(chunkMetadata(chunk.text().length(), tokens))));
+                    json(chunkMetadata(chunk.text().length(), tokens)), chunk.start(), chunk.end()));
         }
         store.insertChunks(documentId, rows);
     }

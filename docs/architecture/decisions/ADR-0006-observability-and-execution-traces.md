@@ -9,8 +9,8 @@
 ## Decision
 
 1. **Metrics.** Micrometer with the Prometheus registry, both already present since M1.4. New meters:
-   - `rag.query.latency`: timer with p50/p95/p99 and histogram; tags strategy, status, path.
-   - `rag.query.stage.latency`: tag stage.
+   - `rag.query.latency`: timer with a histogram; tags strategy, status. P50/P95/P99 are computed from the buckets (`histogram_quantile`), which aggregate across instances, unlike client-side percentiles.
+   - `rag.query.stage.latency`: histogram; tag stage.
    - `rag.query.errors`: tag errorCode, the error class.
    - `rag.query.requests`: throughput.
    - `rag.query.ttft`: time to first token, streaming only.

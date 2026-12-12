@@ -51,6 +51,22 @@ public record ContentAddressedId(Kind kind, String name, String hash, String can
         return kind.prefix() + ":" + name + ":" + hash;
     }
 
+    /**
+     * The 64-bit hash prefix as a signed long: the registry's {@code content_key}, which chunks reference
+     * (equal to PostgreSQL's {@code ('x' || hash)::bit(64)::bigint}).
+     */
+    public long contentKey() {
+        return contentKey(hash);
+    }
+
+    /** The content key of a 16-hex-digit hash prefix. */
+    public static long contentKey(String hash16) {
+        if (hash16 == null || !hash16.matches("[0-9a-f]{16}")) {
+            throw new IllegalArgumentException("not a 16-digit hash prefix");
+        }
+        return Long.parseUnsignedLong(hash16, 16);
+    }
+
     public static boolean isValid(String id) {
         return id != null && ID.matcher(id).matches();
     }

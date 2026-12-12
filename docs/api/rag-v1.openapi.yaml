@@ -22,6 +22,7 @@ paths:
       summary: Ask with the Basic strategy (matched chunks only)
       parameters:
         - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/KnowledgeBase"
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200": { $ref: "#/components/responses/Answer" }
@@ -46,6 +47,14 @@ paths:
                 enhanced:
                   description: JSON boolean or the string "true"/"false"; default false.
                   oneOf: [ { type: boolean }, { type: string } ]
+                knowledgeBaseIds:
+                  description: >
+                    M3.2 (ADR-0007), additive. Knowledge bases to search; omitted means every knowledge base the
+                    caller may read. Ids the caller may not read are ignored exactly like unknown ids, so the
+                    response never reveals that a knowledge base exists.
+                  type: array
+                  maxItems: 50
+                  items: { type: string }
       responses:
         "200": { $ref: "#/components/responses/Answer" }
         "400": { $ref: "#/components/responses/Problem" }
@@ -58,6 +67,7 @@ paths:
       summary: Ask with the Enhanced strategy (matches first, then adjacent chunks within the token budget)
       parameters:
         - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/KnowledgeBase"
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200": { $ref: "#/components/responses/Answer" }
@@ -66,6 +76,56 @@ paths:
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
         "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/traces:
+    get:
+      summary: The caller's own execution traces, newest first (M3.1, ADR-0006)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - name: before
+          in: query
+          required: false
+          description: Paging cursor (the nextCursor of the previous page); traces started strictly before it.
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: A page of trace summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        traceId: { type: string }
+                        endpoint: { type: string }
+                        status: { type: string }
+                        errorCode: { type: string, nullable: true }
+                        startedAt: { type: string, format: date-time }
+                        durationMs: { type: integer }
+                  nextCursor: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/traces/{traceId}:
+    get:
+      summary: One execution trace with its steps (owner or ADMIN only)
+      description: >
+        Query text and answer are REDACTED (length and SHA-256 only) unless rag.trace.capture=FULL, which is
+        refused outside the loopback dev profile. A trace that does not exist and one the caller may not read
+        are both NOT_FOUND.
+      parameters:
+        - { name: traceId, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{32}$" } }
+      responses:
+        "200":
+          description: The trace
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/rag/v1/health:
     get:
       summary: Liveness and strategy availability (unchanged)
@@ -95,6 +155,14 @@ components:
       required: true
       description: The question; required (the former default "What is RAG?" is retired); 1..4000 characters, not blank.
       schema: { type: string, minLength: 1, maxLength: 4000 }
+    KnowledgeBase:
+      name: kb
+      in: query
+      required: false
+      description: M3.2 (ADR-0007), additive and repeatable; same meaning as knowledgeBaseIds in the POST body.
+      schema: { type: array, maxItems: 50, items: { type: string } }
+      style: form
+      explode: true
     CorrelationId:
       name: X-Correlation-Id
       in: header
@@ -106,6 +174,8 @@ components:
       description: An answer from evidence (status ANSWERED) or a deterministic abstention (status NO_EVIDENCE)
       headers:
         X-Correlation-Id: { schema: { type: string } }
+        X-Trace-Id: { schema: { type: string } }
+        traceparent: { schema: { type: string } }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/RagResponse" }
@@ -143,6 +213,10 @@ components:
         status: { type: string, enum: [ANSWERED, NO_EVIDENCE] }
         strategyId: { type: string, enum: [basic-v1, enhanced-v1] }
         correlationId: { type: string }
+        traceId:
+          type: string
+          nullable: true
+          description: M3.1 (ADR-0006), additive. The W3C trace id of a traced request (also in X-Trace-Id).
         sources:
           type: array
           description: The evidence placed in the prompt, in prompt order (empty for NO_EVIDENCE)
@@ -185,6 +259,11 @@ components:
         WWW-Authenticate), RATE_LIMITED 429 and CALL_BUDGET_EXHAUSTED 429 (per API key, with Retry-After),
         PROVIDER_DISABLED 503 (rag.provider.cloud-enabled=false, the default; nothing is sent to a provider) and
         PROVIDER_BUDGET_EXHAUSTED 503 (the service-wide daily provider call budget).
+        M3 (ADR-0006, ADR-0007): NOT_FOUND 404 (an execution trace that does not exist or that the caller may
+        not read: the two are indistinguishable) and FORBIDDEN 403 (an administrative operation without the
+        required role). BUDGET_EXCEEDED 429 (ADR-0009, with Retry-After until 00:00 UTC): a durable usage budget
+        (per request, per principal and day, or global per day) would be exceeded; refused before the provider call.
       enum: [INVALID_REQUEST, INVALID_CONFIGURATION, EMBEDDING_FAILURE, RETRIEVAL_FAILURE, DATABASE_UNAVAILABLE,
              PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR, UNAUTHORIZED, RATE_LIMITED,
-             CALL_BUDGET_EXHAUSTED, PROVIDER_DISABLED, PROVIDER_BUDGET_EXHAUSTED]
+             CALL_BUDGET_EXHAUSTED, PROVIDER_DISABLED, PROVIDER_BUDGET_EXHAUSTED, NOT_FOUND, FORBIDDEN,
+             BUDGET_EXCEEDED]
