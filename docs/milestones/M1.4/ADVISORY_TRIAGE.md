@@ -36,18 +36,21 @@ All advisory data below was retrieved on 2026-12-11. CI re-queries it on every r
   - CI has no production credentials and runs an isolated build.
 - **Why no fix.** No `tar` version compatible with Angular CLI 20.3.43 exists. The forced 8.x overrides break `pacote` extraction and `node-gyp` header installation (TAR_REMEDIATION_ASSESSMENT.md). An incompatible override is prohibited. Angular CLI 22 has no `tar` dependency.
 - **Enforcement.**
-  - `scripts/ci/npm-audit-exceptions.json` and `scripts/ci/check-npm-audit.py` waive an advisory only if all of these hold:
+  - `scripts/ci/npm-audit-exceptions.json` and `scripts/ci/check-npm-audit.py` waive an advisory only if all of these hold (strengthened by REV-G1-02, without broadening the scope):
+    - the exceptions file equals the owner-approved record pinned in the script (the 22 IDs exactly, version, expiry, ancestry, conditions);
     - its ID is listed;
-    - it is reported on `tar`;
+    - it is reported on `tar`, and the advisory's own package is `tar`;
     - the lockfile has exactly one `tar@7.5.24`;
     - its dependents are exactly `pacote@21.5.1` and `node-gyp@12.4.0`;
-    - `node-gyp` is required only by `@npmcli/run-script@10.0.4`;
+    - `node-gyp` is required only by `@npmcli/run-script@10.0.4`, which is required only by `pacote@21.5.1`, which is required only by `@angular/cli@20.3.43`, which only the root `devDependencies` names;
+    - every package on that ancestry is development-only (`"dev": true`), and none is a root production dependency;
     - the date is no later than **2027-03-11**;
     - `@angular/cli` is below major version 22.
   - Every other High or Critical advisory fails the required check.
   - The gate rejects a missing or malformed report.
   - There is no blanket suppression and no `--audit-level` change.
-  - 11 seeded self-test cases prove each condition.
+  - 40 seeded self-test cases prove each condition (11 before REV-G1-02/03); each check is mutation-tested.
+  - Lifecycle (REV-G1-03): ACTIVE, EXPIRED, ENDED, NOT_APPLICABLE, RETIREMENT_READY or RETIRED. Only ACTIVE waives. A remediated graph passes as RETIREMENT_READY and the entry is then moved to `retired` with evidence. See [G1_CORRECTIONS.md](G1_CORRECTIONS.md) §3.
 - **Expiry.** Verified Angular 22 remediation or 2027-03-11, whichever comes first. The gate enforces both mechanically.
 
 ### 2.2 Moderate (reported, not enforced; `--audit-level=high` per the plan)

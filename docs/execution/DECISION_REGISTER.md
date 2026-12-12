@@ -89,7 +89,7 @@ Recorded from the owner's final focused activation instruction. **Planning and t
 | FR-CHAT-010 | Executed in M4.1; authoritative M4 allocation preserved |
 | **HD-08b** | Exact targets: POI, POI OOXML and POI Scratchpad 5.5.1; remove poi-ooxml-schemas 4.1.2; XMLBeans 5.3.0; Commons Compress 1.28.0; Commons Collections4 4.5.0; PDFBox, FontBox and PDFBox IO 3.0.8; retain OkHttp 4.12.0; remove google-cloud-aiplatform 3.34.0 and the resulting unused Guava JRE path; Guava 33.8.0-android; FailureAccess 1.0.3; Angular framework and compiler-cli 20.3.36; Angular CLI and build 20.3.43; retain TypeScript 5.9.3, zone.js 0.15.1 and RxJS 7.8.2. Approval is subject to engineering verification; no substitution without authorization. See DEPENDENCY_TARGET_MATRIX.md. |
 | Angular baseline | Angular 20 is the transitional M1.4 baseline. A 20 → 21 → 22 migration is planned within M2, before substantial production UI work. Exact migration targets need separate evidence-supported approval (DR-NG-MIG). |
-| tar assessment | Compatibility assessment of patched `tar` 8.x was authorized in scratch only. It was done: no compatible target exists. **No risk exception is approved** (DR-TAR-01 is open). Development-only status alone is not grounds for acceptance. |
+| tar assessment / DR-TAR-01 | **Current (2026-12-11, activation authorization §7 and v0.5.1 overlay):** DR-TAR-01 is approved as a bounded temporary risk acceptance (22 IDs, `tar` 7.5.24, the documented development-only CLI 20.3.43 paths; expires at verified Angular 22 remediation or 2027-03-11, whichever is first). **AC-M1.4-03 remains OPEN**: the approval does not satisfy the criterion, and it does **not** make M2 eligible or authorize any M2 dependency exception. *Historical (v0.5):* compatibility assessment of patched `tar` 8.x was authorized in scratch only. It was done: no compatible target exists. No risk exception was approved then (DR-TAR-01 open). Development-only status alone is not grounds for acceptance. |
 | Dependabot | Alert enablement approved **for owner execution**. Verified still disabled on 2026-12-11. |
 | GitHub configuration | No changes by the agent to workflow permissions, branch protection or settings. REV-B2A-06: propose the smallest correction only (DR-DEPGRAPH-01). |
 | HD-03 | Remove unlicensed third-party content from the tracked tree; no history rewrite |
@@ -99,7 +99,12 @@ Recorded from the owner's final focused activation instruction. **Planning and t
 ### E.2 Open (see DECISION_GATES_REMAINING.md)
 
 - B-WF-PKG: RESOLVED 2026-12-11. Carry-forward: the register `nav_group` and disposition update.
-- DR-TAR-01, DR-DEPGRAPH-01, DR-REV-A-02 and G1-REG (before or at G1).
+- DR-DEPGRAPH-01, DR-REV-A-02 and G1-REG (before or at G1). DR-TAR-01: approved 2026-12-11 (bounded; see section A).
+- Pending after the G1 review (2026-12-11, docs/milestones/M1.4/G1_CORRECTIONS.md):
+  - **DR-M2-ELIG**: whether M2 work may depend on M1 while AC-M1.4-03, AC-M1.1-07 and AC-M1 are OPEN. Not granted; DR-TAR-01 does not decide it.
+  - **DR-NG-RESEQ** (proposed, PENDING OWNER APPROVAL): a bounded Angular-remediation package before other M2 work, to remove `tar` and close AC-M1.4-03 by verified remediation. It needs DR-NG-MIG targets. Not started.
+  - **DR-BUDGET-01**: process-local daily budgets (restart, multiple instances).
+  - **DR-KB-PROV**: provenance and rights of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`.
 - DR-NG-MIG (M2).
 - Implementation authorization itself (ACTIVATION_AUTHORIZATION_SCOPE.md).
 - The milestone gates in section C of DECISION_GATES_REMAINING.md.

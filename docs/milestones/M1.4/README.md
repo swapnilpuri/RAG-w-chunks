@@ -5,7 +5,7 @@
 | Authorization | Owner's consolidated implementation authorization of 2026-12-11 ([docs/execution/authorization](../../execution/authorization/)). Wave 1 = M1.4 and **stops at G1**. |
 | Baseline | `main` @ `8ddadb7bc42163166c459b9ffc645628c6647f5c` (PR #15 merge; tree `655e0bf7…`) |
 | Branch / PR | `feature/full-project-autonomous-delivery`, draft PR #16 |
-| Status | **Implementation complete, pending independent review.** G1 is not declared, the PR is not merged, and register statuses are unchanged. |
+| Status | **G1 review corrections applied (REV-G1-01..05), ready for focused independent reverification** ([G1_CORRECTIONS.md](G1_CORRECTIONS.md)). G1 is not declared, the PR is not merged, register statuses are unchanged, and Wave 2 has not started. |
 
 ## 1. Activation verification (before any change)
 
@@ -22,7 +22,7 @@
 
 | Finding | M1.4 change | Evidence |
 |---|---|---|
-| SEC-001 (HD-11a) | `X-API-Key` filter on `/api/**` and `/actuator/**`:<br>- probes and `/api/rag/v1/health` stay open, as do CORS preflights;<br>- SHA-256 plus constant-time comparison over all keys, with no early exit;<br>- per-key fixed-window rate limit (429 `RATE_LIMITED`, `Retry-After`) and per-key daily question budget (429 `CALL_BUDGET_EXHAUSTED`);<br>- startup refuses no keys, or keys shorter than 24 characters;<br>- disabling is allowed only on a loopback listener (dev profile);<br>- both services bind to `127.0.0.1`. | `ApiKeyFilterTest`, `ApiKeyProtectionTest`, `ApiRateLimitTest`, `SecurityConfigurationTest`, README smoke |
+| SEC-001 (HD-11a) | `X-API-Key` filter on `/api/**` and `/actuator/**`:<br>- probes and `/api/rag/v1/health` stay open, as do CORS preflights;<br>- SHA-256 plus constant-time comparison over all keys, with no early exit;<br>- per-key fixed-window rate limit (429 `RATE_LIMITED`, `Retry-After`) and per-key daily question budget (429 `CALL_BUDGET_EXHAUSTED`);<br>- startup refuses no keys, or keys shorter than 24 characters;<br>- disabling is allowed only on a loopback listener (dev profile);<br>- both services bind to `127.0.0.1`. | `ApiKeyFilterTest`, `ApiKeyProtectionTest`, `ApiRateLimitTest`, `SecurityConfigurationTest`, `ApiPathNormalizationEmbeddedServerTest` (REV-G1-01: fail-closed path classification, exact probes only), README smoke |
 | SEC-003 | Default logs carry no query, evidence, answer or document text:<br>- `RagExceptionHandler` logs the code and cause *classes* at ERROR, and the stack only at DEBUG;<br>- Gemini error bodies are not logged;<br>- JDBC, vector-store and SQL logs are no longer at DEBUG. | `DefaultProfileLogRedactionTest` (mutation-checked), `IngestionLogRedactionTest`, README smoke |
 | SEC-004b (HD-08b) | Exact targets applied and pinned by Enforcer; duplicate classes banned; Maven and npm advisory gates. | [ADVISORY_TRIAGE.md](ADVISORY_TRIAGE.md) |
 | SEC-005 | `DocumentSafetyInspector`, content-based and run before any parser:<br>- size limit;<br>- ZIP/OLE2/PDF signatures against the declared type;<br>- `[Content_Types].xml` main part for DOCX vs XLSX;<br>- streamed inflation limits: expanded size, compression ratio, entry count;<br>- POI `ZipSecureFile` limits;<br>- PDF page limit.<br>New non-retryable reason codes, all in `rag.ingestion.safety.*`: `FILE_TOO_LARGE`, `DECOMPRESSION_LIMIT_EXCEEDED`, `CONTENT_TYPE_MISMATCH` and `DOCUMENT_LIMIT_EXCEEDED`. | `IngestionSafetyLimitsTest` |
@@ -102,7 +102,7 @@ The ruleset and job names are unchanged. Each new gate is a **step of the requir
 | Secret scan (gitleaks v8.30.1 by digest, no network) | A planted GitHub-format token must be detected |
 | Dependency targets and duplicate classes (Enforcer) | 3 seeded fixtures must be rejected by the named rule |
 | Maven advisories (OSV) | Offline decision-logic cases; a live seeded vulnerable coordinate must fail |
-| npm advisories (DR-TAR-01 bounded) | 11 seeded cases (new High, Critical, unlisted ID, wrong package, wrong version, extra path, second copy, expiry date, Angular 22, malformed report) |
+| npm advisories (DR-TAR-01 bounded) | 40 seeded cases after REV-G1-02/03 (pinned approved record, complete ancestry, development-only, expiry, Angular 22, retirement lifecycle); originally 11 |
 | Angular build and tests | Repaired specs; the track-key test was mutation-checked |
 | Chat E2E plus axe | A seeded page with critical violations must fail |
 | README smoke | Assertions on 401, PROVIDER_DISABLED, metrics authentication, log redaction and readiness DOWN |
@@ -124,15 +124,18 @@ REV-B2A-06:
 ## 8. Decisions required at G1
 
 1. **AC-M1.4-03 and DR-TAR-01.** The npm toolchain `tar` cannot be remediated on Angular 20. Choose one:
-   - **(a)** accept G1 with AC-M1.4-03 **OPEN**, like AC-M1.1-07, under DR-TAR-01, and let M2 proceed. The criterion closes with the Angular 22 migration, whose targets need approval in M2.
+   - **(a)** accept G1 with AC-M1.4-03 **OPEN**, like AC-M1.1-07, under DR-TAR-01. *(Corrected per REV-G1-05: this option previously added "and let M2 proceed". DR-TAR-01 does not permit M2. M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07 and AC-M1 OPEN is a separate owner decision, DR-M2-ELIG, and no M2 dependency exception is authorized.)*
    - **(b)** hold G1 until Angular 22 is approved and verified.
+   - The proposed bounded Angular-remediation resequencing (DR-NG-RESEQ) is recorded as **pending owner approval** ([G1_CORRECTIONS.md](G1_CORRECTIONS.md) §5).
 
-   *Recommendation: (a).* The production audit is clean. The exposure is limited to the CLI package-operations path, which CI does not exercise. Expiry is enforced mechanically.
+   *Recommendation for the G1 question only: (a).* The production audit is clean. The exposure is limited to the CLI package-operations path, which CI does not exercise. Expiry is enforced mechanically. This recommendation does not cover M2 eligibility.
 2. **Deviation 3.1 (filter instead of Spring Security).** Accept as the interim boundary until M3.2.
 3. **AC-FR-RET-001/002, MDL-002, KB-004, QRY-014, QRY-016, CHAT-014.** Accept the traced, composite or partial dispositions as recorded, or assign the remaining work to a milestone.
 4. **Dependabot alerts.** Enable them (owner action; repository settings were not changed).
-5. **Third-party files.** Confirm the provenance of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`, which are still tracked.
+5. **Third-party files.** Confirm the provenance of `AppF_CreditRiskAssessment.docx` and `Applications.xlsx`, which are still tracked (DR-KB-PROV; the evidence found is in [G1_CORRECTIONS.md](G1_CORRECTIONS.md) §6.8).
 6. **Wireframe dispositions.** Confirm the six reassessed screens (decision 3.10), or set other values.
+7. **Budgets (DR-BUDGET-01).** Process-local daily budgets: restart and multi-instance limitations ([G1_CORRECTIONS.md](G1_CORRECTIONS.md) §4).
+8. **M2 dependency eligibility (DR-M2-ELIG) and Angular resequencing (DR-NG-RESEQ).** Both pending.
 
 **Recommended disposition:** independent review, then G1 acceptance with limitations. The limitations are AC-M1.4-03 OPEN under DR-TAR-01, AC-M1.1-07 OPEN, AC-M1 not claimed, and the partial items in §4. The PR is not merged.
 

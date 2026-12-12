@@ -12,7 +12,11 @@ These are owner decisions that the activation reconciliation leaves open. None o
 
 | ID | Decision | Options | Recommended |
 |---|---|---|---|
-| **DR-TAR-01** | `tar` High advisories with no compatible fix on Angular 20 | (a) narrowly scoped exception (TAR_REMEDIATION_ASSESSMENT.md §5) / (b) AC-M1.4-03 stays OPEN until the M2 migration / (c) bring Angular 22 forward into M1.4 | (a), with (b) as the fallback |
+| **DR-TAR-01** — **APPROVED 2026-12-11** (bounded; AC-M1.4-03 stays OPEN; does not permit M2) | `tar` High advisories with no compatible fix on Angular 20 | (a) narrowly scoped exception (TAR_REMEDIATION_ASSESSMENT.md §5) / (b) AC-M1.4-03 stays OPEN until the M2 migration / (c) bring Angular 22 forward into M1.4 | (a), with (b) as the fallback |
+| **DR-M2-ELIG** (pending) | M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07, AC-M1 OPEN | grant / withhold until remediation | Owner decision; no M2 dependency exception exists |
+| **DR-NG-RESEQ** (proposed, pending owner approval) | Bounded Angular remediation before other M2 work, to close AC-M1.4-03 by verified remediation | approve with DR-NG-MIG targets / keep within M2 as planned | Not started |
+| **DR-BUDGET-01** (pending) | Process-local daily budgets (restart, multiple instances) | accept with a single-instance constraint, durable later (M3.1/M18) / durable counters now (needs a migration) | See G1_CORRECTIONS.md §4 |
+| **DR-KB-PROV** (pending) | Provenance of `AppF_CreditRiskAssessment.docx`, `Applications.xlsx` | confirm rights / untrack (HD-03 method) | See G1_CORRECTIONS.md §6.8 |
 | **DR-DEPGRAPH-01** | REV-B2A-06: change the action pin to v6.0.1 `a64327a7…` (a workflow file change made in M1.4; no permission or setting change) | approve the pin change / keep it failing | Approve |
 | **DR-REV-A-02** | DebugController: runtime exclusion (current) vs physical removal | accept runtime exclusion / remove the class | Remove the class (smallest change; closes the finding text) |
 | OWNER-ACTION-DEPENDABOT | Enable Dependabot alerts (approved for the owner to execute) | – | Verified still **disabled** on 2026-12-11 |
