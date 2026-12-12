@@ -51,6 +51,12 @@ public class ConfigurationKeyGuard implements InitializingBean {
             // rag.ingestion.instance-lock.enabled is retired (REV-B2B-03-R1): ownership cannot be disabled, and
             // the key now fails startup like any unknown key.
             "rag.ingestion.instance-lock.heartbeat-interval", "rag.ingestion.instance-lock.transaction-timeout",
+            // M1.4 (SEC-005): ingestion safety limits (IngestionSafetyProperties).
+            "rag.ingestion.safety.max-file-size", "rag.ingestion.safety.max-expanded-size",
+            "rag.ingestion.safety.max-compression-ratio", "rag.ingestion.safety.max-archive-entries",
+            "rag.ingestion.safety.max-pdf-pages",
+            // M1.4 (FR-MDL-013): explicit cloud-usage authorization of the embedding client.
+            "rag.ingestion.provider.cloud-enabled",
             "chunking.chunk-size", "chunking.chunk-overlap", "chunking.buffer-size", "chunking.boundary-lookback");
 
     static final Set<String> GUARDED_PREFIXES = Set.of("rag.", "chunking.");

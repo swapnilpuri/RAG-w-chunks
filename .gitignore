@@ -49,3 +49,8 @@ Thumbs.db
 build/
 dist/
 out/
+
+# HD-03 / SEC-007 (M1.4): third-party documents are not distributed with the repository. Local copies stay
+# local; history is not rewritten.
+document-streaming-ingestion-service/knowledgebase/ApacheSparkCheatSheet.pdf
+document-streaming-ingestion-service/knowledgebase/KafkaCheatSheet.pdf

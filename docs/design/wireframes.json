@@ -3,280 +3,280 @@
     "id": "WF-001",
     "name": "Login & Registration",
     "assessment": "REQUIRED",
-    "nav_group": "Shell",
+    "nav_group": "Home & Access",
     "depends_on": "—",
     "requirements": "FR-ADM-001",
     "first_milestone": "M3.2",
-    "notes": "Registration may be disabled (IdP-managed); keep login only for single-org deployments."
+    "notes": "Registration may be disabled (IdP-managed); keep login only for single-org deployments. Reconciliation (M1.4 docs checkpoint): nav_group was Shell."
   },
   {
     "id": "WF-002",
     "name": "Home Dashboard",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Home",
+    "nav_group": "Home & Access",
     "depends_on": "WF-026, WF-021",
     "requirements": "FR-OBS-001, FR-CE-014",
     "first_milestone": "M4.1",
-    "notes": "Start as a simple landing page linking to Chat and Evaluation; grow with metrics."
+    "notes": "Start as a simple landing page linking to Chat and Evaluation; grow with metrics. Reconciliation (M1.4 docs checkpoint): nav_group was Home."
   },
   {
     "id": "WF-003",
     "name": "Knowledge Bases",
     "assessment": "REQUIRED",
-    "nav_group": "Knowledge",
+    "nav_group": "Knowledge Studio",
     "depends_on": "WF-001",
     "requirements": "FR-KB-001, FR-KB-002, FR-KB-009, FR-KB-019",
     "first_milestone": "M6.1",
-    "notes": "Includes KB permissions tab (avoids a separate ACL screen)."
+    "notes": "Includes KB permissions tab (avoids a separate ACL screen). Reconciliation (M1.4 docs checkpoint): nav_group was Knowledge."
   },
   {
     "id": "WF-004",
     "name": "Ingestion Studio",
     "assessment": "REQUIRED",
-    "nav_group": "Knowledge",
+    "nav_group": "Knowledge Studio",
     "depends_on": "WF-003",
     "requirements": "FR-KB-003, FR-KB-016, FR-KB-017, FR-KB-020",
     "first_milestone": "M6.1",
-    "notes": "Upload + job monitor; folder-ingestion status visible here."
+    "notes": "Upload + job monitor; folder-ingestion status visible here. Reconciliation (M1.4 docs checkpoint): nav_group was Knowledge."
   },
   {
     "id": "WF-005",
     "name": "Document Explorer",
     "assessment": "REQUIRED",
-    "nav_group": "Knowledge",
+    "nav_group": "Knowledge Studio",
     "depends_on": "WF-003",
     "requirements": "FR-KB-012..015, FR-KB-018, FR-CHK-012",
     "first_milestone": "M6.1",
-    "notes": "Versions, lineage, chunk view; overlaps with WF-006 for chunk inspection."
+    "notes": "Versions, lineage, chunk view; overlaps with WF-006 for chunk inspection. Reconciliation (M1.4 docs checkpoint): nav_group was Knowledge."
   },
   {
     "id": "WF-006",
     "name": "Chunking Studio",
-    "assessment": "MERGE_CANDIDATE",
-    "nav_group": "Knowledge",
+    "assessment": "REQUIRED",
+    "nav_group": "Knowledge Studio",
     "depends_on": "WF-005",
     "requirements": "FR-CHK-001..012",
     "first_milestone": "M6.2",
-    "notes": "Could be a tab of WF-005 (chunk preview/compare) plus profile editor."
+    "notes": "Could be a tab of WF-005 (chunk preview/compare) plus profile editor. Reconciliation (M1.4 docs checkpoint): nav_group was Knowledge; assessment was MERGE_CANDIDATE; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-007",
     "name": "Embedding Studio",
-    "assessment": "MERGE_CANDIDATE",
-    "nav_group": "Indexing",
+    "assessment": "REQUIRED_LATER",
+    "nav_group": "Indexing & Retrieval",
     "depends_on": "WF-024",
     "requirements": "FR-EMB-001..011",
     "first_milestone": "M7",
-    "notes": "Profiles and comparisons; candidate to merge with WF-024 (Training & Index Management)."
+    "notes": "Profiles and comparisons; candidate to merge with WF-024 (Training & Index Management). Reconciliation (M1.4 docs checkpoint): nav_group was Indexing; assessment was MERGE_CANDIDATE; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-008",
     "name": "Vector Explorer",
-    "assessment": "OPTIONAL",
-    "nav_group": "Indexing",
+    "assessment": "REQUIRED_LATER",
+    "nav_group": "Indexing & Retrieval",
     "depends_on": "WF-007",
     "requirements": "FR-EMB-013",
     "first_milestone": "M7",
-    "notes": "Diagnostic/learning value; low priority for production."
+    "notes": "Diagnostic/learning value; low priority for production. Reconciliation (M1.4 docs checkpoint): nav_group was Indexing; assessment was OPTIONAL; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-009",
     "name": "Knowledge Graph Explorer",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Graph",
+    "nav_group": "Graph Studio",
     "depends_on": "WF-010",
     "requirements": "FR-KG-014, FR-RET-010..014",
     "first_milestone": "M10.1",
-    "notes": "Graph visualization with provenance drill-down."
+    "notes": "Graph visualization with provenance drill-down. Reconciliation (M1.4 docs checkpoint): nav_group was Graph."
   },
   {
     "id": "WF-010",
     "name": "Graph Construction Studio",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Graph",
+    "nav_group": "Graph Studio",
     "depends_on": "WF-011",
     "requirements": "FR-KG-001..004, FR-KG-007",
     "first_milestone": "M10.1",
-    "notes": "Build jobs, extraction review."
+    "notes": "Build jobs, extraction review. Reconciliation (M1.4 docs checkpoint): nav_group was Graph."
   },
   {
     "id": "WF-011",
     "name": "Ontology Management",
-    "assessment": "MERGE_CANDIDATE",
-    "nav_group": "Graph",
+    "assessment": "REQUIRED_LATER",
+    "nav_group": "Graph Studio",
     "depends_on": "—",
     "requirements": "FR-KG-005, FR-KG-006, FR-KG-008",
     "first_milestone": "M10.2",
-    "notes": "Could be a tab of WF-010."
+    "notes": "Could be a tab of WF-010. Reconciliation (M1.4 docs checkpoint): nav_group was Graph; assessment was MERGE_CANDIDATE; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-012",
     "name": "Retrieval Playground",
     "assessment": "REQUIRED",
-    "nav_group": "Experiment",
+    "nav_group": "Indexing & Retrieval",
     "depends_on": "WF-015",
     "requirements": "FR-RET-020, FR-RET-003..009, FR-QRY-*",
     "first_milestone": "M3.1",
-    "notes": "Run a query against ≥ 1 strategy without generation; side-by-side lists."
+    "notes": "Run a query against ≥ 1 strategy without generation; side-by-side lists. Reconciliation (M1.4 docs checkpoint): nav_group was Experiment."
   },
   {
     "id": "WF-013",
     "name": "Pipeline Designer",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Experiment",
+    "nav_group": "RAG Studio",
     "depends_on": "WF-012, WF-023",
     "requirements": "FR-CHAT-007, FR-CHAT-008",
     "first_milestone": "M13",
-    "notes": "Read-only pipeline viewer earlier (M9); editor in M13."
+    "notes": "Read-only pipeline viewer earlier (M9); editor in M13. Reconciliation (M1.4 docs checkpoint): nav_group was Experiment."
   },
   {
     "id": "WF-014",
     "name": "RAG Chat Studio",
     "assessment": "REQUIRED",
-    "nav_group": "Chat",
+    "nav_group": "RAG Studio",
     "depends_on": "Existing chat UI",
     "requirements": "FR-CHAT-001..006, FR-CHAT-012, FR-CHAT-014..016",
     "first_milestone": "M3.1",
-    "notes": "Evolves the existing Angular chat (preserve); adds strategy selector, sources, streaming."
+    "notes": "Evolves the existing Angular chat (preserve); adds strategy selector, sources, streaming. Reconciliation (M1.4 docs checkpoint): nav_group was Chat."
   },
   {
     "id": "WF-015",
     "name": "Retrieval & Evidence Inspector",
     "assessment": "REQUIRED",
-    "nav_group": "Chat",
+    "nav_group": "RAG Studio",
     "depends_on": "WF-014, WF-025",
     "requirements": "FR-CHAT-002..004",
     "first_milestone": "M3.1",
-    "notes": "Panel/drawer within WF-014 and WF-012 rather than a standalone page."
+    "notes": "Panel/drawer within WF-014 and WF-012 rather than a standalone page. Reconciliation (M1.4 docs checkpoint): nav_group was Chat."
   },
   {
     "id": "WF-016",
     "name": "Synthetic Dataset Generator",
     "assessment": "REQUIRED",
-    "nav_group": "Evaluation",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-017",
     "requirements": "FR-SYN-002..006",
     "first_milestone": "M5",
-    "notes": "—"
+    "notes": "Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation."
   },
   {
     "id": "WF-017",
     "name": "Golden Dataset Studio",
     "assessment": "REQUIRED",
-    "nav_group": "Evaluation",
+    "nav_group": "Evaluation Studio",
     "depends_on": "—",
     "requirements": "FR-SYN-007..014, FR-GEVAL-006",
     "first_milestone": "M5",
-    "notes": "Includes annotation and holdout controls."
+    "notes": "Includes annotation and holdout controls. Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation."
   },
   {
     "id": "WF-018",
     "name": "Evaluation Studio",
     "assessment": "REQUIRED",
-    "nav_group": "Evaluation",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-017",
     "requirements": "FR-REVAL-*, FR-GEVAL-*, FR-EXP-001..003",
     "first_milestone": "M4.1",
-    "notes": "Runs, metrics, CIs."
+    "notes": "Runs, metrics, CIs. Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation."
   },
   {
     "id": "WF-019",
     "name": "Graph Evaluation Studio",
-    "assessment": "MERGE_CANDIDATE",
-    "nav_group": "Evaluation",
+    "assessment": "REQUIRED_LATER",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-018",
     "requirements": "FR-GREVAL-*",
     "first_milestone": "M11",
-    "notes": "Likely a mode of WF-018 with graph-specific views."
+    "notes": "Likely a mode of WF-018 with graph-specific views. Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation; assessment was MERGE_CANDIDATE; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-020",
     "name": "Experiment Comparison",
     "assessment": "REQUIRED",
-    "nav_group": "Evaluation",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-018",
     "requirements": "FR-EXP-002..016, FR-CHAT-010",
     "first_milestone": "M4.1",
-    "notes": "Baseline vs candidate; trade-off charts."
+    "notes": "Baseline vs candidate; trade-off charts. Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation."
   },
   {
     "id": "WF-021",
     "name": "Regression Dashboard",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Operations",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-018, WF-020",
     "requirements": "FR-CE-002..014",
     "first_milestone": "M16",
-    "notes": "Basic gate status visible in WF-018 from M4.1."
+    "notes": "Basic gate status visible in WF-018 from M4.1. Reconciliation (M1.4 docs checkpoint): nav_group was Operations."
   },
   {
     "id": "WF-022",
     "name": "Failure Analysis Studio",
-    "assessment": "MERGE_CANDIDATE",
-    "nav_group": "Evaluation",
+    "assessment": "REQUIRED",
+    "nav_group": "Evaluation Studio",
     "depends_on": "WF-018",
     "requirements": "FR-EXP-014, FR-CE-010",
     "first_milestone": "M4.2",
-    "notes": "Could be a drill-down of WF-018/WF-020."
+    "notes": "Could be a drill-down of WF-018/WF-020. Reconciliation (M1.4 docs checkpoint): nav_group was Evaluation; assessment was MERGE_CANDIDATE; v1.0 wireframes (owner-accepted) implement it as a separate route."
   },
   {
     "id": "WF-023",
     "name": "Model & Prompt Registry",
     "assessment": "REQUIRED",
-    "nav_group": "Configuration",
+    "nav_group": "Models & Operations",
     "depends_on": "—",
     "requirements": "FR-MDL-008..011, FR-MDL-016",
     "first_milestone": "M3.1",
-    "notes": "Read-only list in M3.1; management in M15."
+    "notes": "Read-only list in M3.1; management in M15. Reconciliation (M1.4 docs checkpoint): nav_group was Configuration."
   },
   {
     "id": "WF-024",
     "name": "Training & Index Management",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Configuration",
+    "nav_group": "Models & Operations",
     "depends_on": "WF-007, WF-023",
     "requirements": "FR-EMB-008..010, FR-MDL-015, FR-MDL-016",
     "first_milestone": "M7",
-    "notes": "Index builds, re-embedding, promotion."
+    "notes": "Index builds, re-embedding, promotion. Reconciliation (M1.4 docs checkpoint): nav_group was Configuration."
   },
   {
     "id": "WF-025",
     "name": "Trace Explorer",
     "assessment": "REQUIRED",
-    "nav_group": "Operations",
+    "nav_group": "Models & Operations",
     "depends_on": "—",
     "requirements": "FR-OBS-011, FR-OBS-013, FR-CHAT-009",
     "first_milestone": "M3.1",
-    "notes": "May be delegated to Grafana Tempo/Langfuse UI initially (HD-14)."
+    "notes": "May be delegated to Grafana Tempo/Langfuse UI initially (HD-14). Reconciliation (M1.4 docs checkpoint): nav_group was Operations."
   },
   {
     "id": "WF-026",
     "name": "Observability Dashboard",
     "assessment": "REQUIRED",
-    "nav_group": "Operations",
+    "nav_group": "Models & Operations",
     "depends_on": "—",
     "requirements": "FR-OBS-001..010",
     "first_milestone": "M3.1",
-    "notes": "Grafana dashboards first; embedded summary later."
+    "notes": "Grafana dashboards first; embedded summary later. Reconciliation (M1.4 docs checkpoint): nav_group was Operations."
   },
   {
     "id": "WF-027",
     "name": "Feedback & Improvement",
     "assessment": "REQUIRED_LATER",
-    "nav_group": "Operations",
+    "nav_group": "Models & Operations",
     "depends_on": "WF-014, WF-022",
     "requirements": "FR-CE-016, FR-CE-017",
     "first_milestone": "M17",
-    "notes": "Thumbs/comments in WF-014 from M3.1 can feed it."
+    "notes": "Thumbs/comments in WF-014 from M3.1 can feed it. Reconciliation (M1.4 docs checkpoint): nav_group was Operations."
   },
   {
     "id": "WF-028",
     "name": "Administration",
     "assessment": "REQUIRED",
-    "nav_group": "Shell",
+    "nav_group": "Administration",
     "depends_on": "WF-001",
     "requirements": "FR-ADM-002..004, FR-MDL-013, FR-MDL-014",
     "first_milestone": "M3.2",
-    "notes": "Users/roles, providers, budgets, audit."
+    "notes": "Users/roles, providers, budgets, audit. Reconciliation (M1.4 docs checkpoint): nav_group was Shell."
   }
 ]

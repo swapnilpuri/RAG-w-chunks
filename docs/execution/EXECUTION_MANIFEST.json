@@ -1,0 +1,1672 @@
+{
+  "schema": "advancedragstudio.execution_manifest/0.5-DRAFT",
+  "status": "PLANNING_RECONCILED_IMPLEMENTATION_NOT_AUTHORISED",
+  "derived_from": [
+    "docs/roadmap/milestones.json",
+    "docs/roadmap/acceptance_criteria.json",
+    "docs/assessment/findings.json",
+    "docs/requirements/functional_requirements.json",
+    "docs/design/wireframes.json"
+  ],
+  "source_commit": "8ddadb7bc42163166c459b9ffc645628c6647f5c",
+  "notes": [
+    "recorded_status mirrors owner records only; registers themselves still say NOT_STARTED for all ACs",
+    "decision_gates and proposed_merge_gate are proposals pending owner approval",
+    "umbrella milestones carry no work package (no double counting)",
+    "Reconciliation draft: source register counts and post-M19 entry verified; individual identifier set equality against live source not independently established in this pass.",
+    "No approval or acceptance status inferred from prototype tests.",
+    "Original merge gate proposals retained in package records; recommended overlay is NOT APPROVED.",
+    "M4 umbrella FR-CHAT-010 must be explicitly assigned to WP-M4.1 or another approved leaf without duplicating the original allocation.",
+    "2026-12-11 approval overlay supersedes stale proposal status notes. Implementation remains unauthorized.",
+    "2026-12-11 v0.5: identifier-set equality against live registers at 8ddadb7 independently established (29/29 checks, evidence-activation-2026-12-11/reconciliation/recon_v04.json). This supersedes the v0.4 note that it was not established.",
+    "recorded_status values are unchanged: no acceptance criterion is closed by this reconciliation. Per-criterion evidence for the M1 family is in AC_EVIDENCE_RECONCILIATION_M1.csv.",
+    "Wireframe identifiers, FR mappings and first-milestone allocations verified against docs/design/wireframes.json; the v1.0 package was supplied later on 2026-12-11 and its screens and navigation were verified (WIREFRAME_VERIFICATION.md)."
+  ],
+  "totals": {
+    "milestones": 33,
+    "work_packages": 27,
+    "findings": 49,
+    "acceptance_criteria": 313,
+    "functional_requirements": 220,
+    "wireframes": 28
+  },
+  "packages": [
+    {
+      "id": "M0",
+      "name": "Discovery & Existing Project Assessment",
+      "parent": null,
+      "umbrella": false,
+      "work_package": null,
+      "depends_on_text": "—",
+      "functional_requirements": [],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M0"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "CONDITIONALLY_CLOSED",
+      "approval_gates_text": "Human approval of findings, architecture direction, requirements, roadmap and M1 plan",
+      "security": "Security assessment only",
+      "db_migration": "None"
+    },
+    {
+      "id": "M1",
+      "name": "Corrective Baseline Implementation (umbrella)",
+      "parent": null,
+      "umbrella": true,
+      "work_package": null,
+      "depends_on_text": "M0 acceptance; baseline PR merged; HD-01, HD-02, HD-04, HD-07, ND-1, ND-3 (approved); later gates per sub-milestone",
+      "functional_requirements": [],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M1"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Minimal boundary (M1.4)",
+      "db_migration": "Flyway baseline + index migration"
+    },
+    {
+      "id": "M1.1",
+      "name": "Build, database & environment corrections",
+      "parent": "M1",
+      "umbrella": false,
+      "work_package": "WP-M1.1",
+      "depends_on_text": "M0 acceptance; baseline PR merged (HD-07, ND-1); HD-01 (index strategy), HD-02 (Java 21), HD-04 (migrations) approved; ND-3 (preserve legacy volume)",
+      "functional_requirements": [
+        "FR-EMB-010"
+      ],
+      "nfr": [
+        "NFR-CON-002",
+        "NFR-PORT-001",
+        "NFR-REPRO-002"
+      ],
+      "findings": [
+        "DEF-001",
+        "DEF-002",
+        "ARCH-001",
+        "DEF-003",
+        "DEF-004",
+        "SEC-002",
+        "TEST-003"
+      ],
+      "acceptance_criteria": [
+        "AC-M1.1-01",
+        "AC-M1.1-02",
+        "AC-M1.1-03",
+        "AC-M1.1-04",
+        "AC-M1.1-05",
+        "AC-M1.1-06",
+        "AC-M1.1-07",
+        "AC-M1.4-01",
+        "AC-M1.4-04",
+        "AC-FR-EMB-010"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "CONDITIONALLY_CLOSED_PARTIAL (M1.1-A, Batch 1 closed; AC-M1.1-07 OPEN)",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; HD-01, HD-02, HD-04, HD-07, ND-1, ND-3 approved (2026-12-09); migration scripts reviewed before merge; no action on the legacy volume without separate approval",
+      "security": "Pinned image digests; DB bound to 127.0.0.1; no default DB password; debug endpoints dev-only; tests never load `.env` and make no provider calls",
+      "db_migration": "V1 baseline (existing DDL minus failing index), V1.1 missing secondary indexes, V2 halfvec HNSW index (`CREATE INDEX CONCURRENTLY`); explicit one-time adoption of existing DBs after conformance check and backup (no permanent `baselineOnMigrate`); manual rollback SQL; no data rewrite, no re-embedding"
+    },
+    {
+      "id": "M1.2",
+      "name": "Ingestion & chunking correctness",
+      "parent": "M1",
+      "umbrella": false,
+      "work_package": "WP-M1.2",
+      "depends_on_text": "M1.1",
+      "functional_requirements": [
+        "FR-KB-004",
+        "FR-KB-005",
+        "FR-KB-010",
+        "FR-KB-011",
+        "FR-KB-016",
+        "FR-KB-020",
+        "FR-CHK-002",
+        "FR-CHK-013",
+        "FR-SYN-001"
+      ],
+      "nfr": [
+        "NFR-REL-003",
+        "NFR-RES-001"
+      ],
+      "findings": [
+        "DEF-005",
+        "DEF-008",
+        "DEF-009",
+        "DEF-010",
+        "TEST-002",
+        "DEF-006",
+        "DEF-007",
+        "DEF-011",
+        "DEF-012",
+        "DEF-020"
+      ],
+      "acceptance_criteria": [
+        "AC-M1.2-01",
+        "AC-M1.2-02",
+        "AC-M1.2-03",
+        "AC-M1.2-04",
+        "AC-M1.2-05",
+        "AC-M1.2-06",
+        "AC-M1.2-07",
+        "AC-FR-KB-004",
+        "AC-FR-KB-005",
+        "AC-FR-KB-010",
+        "AC-FR-KB-011",
+        "AC-FR-KB-016",
+        "AC-FR-KB-020",
+        "AC-FR-CHK-002",
+        "AC-FR-CHK-013",
+        "AC-FR-SYN-001"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "BATCH_2B_CONDITIONALLY_CLOSED; PRESERVE_OUTSTANDING_ACS",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; HD-05 duplicate policy approved",
+      "security": "Ingestion safety limits deferred to M1.4",
+      "db_migration": "V3: content_hash columns, ingestion_job table (additive, nullable for existing rows)"
+    },
+    {
+      "id": "M1.3",
+      "name": "Retrieval, context & error-handling correctness",
+      "parent": "M1",
+      "umbrella": false,
+      "work_package": "WP-M1.3",
+      "depends_on_text": "M1.1",
+      "functional_requirements": [
+        "FR-EMB-006",
+        "FR-RET-001",
+        "FR-RET-002",
+        "FR-QRY-014",
+        "FR-QRY-016",
+        "FR-MDL-002",
+        "FR-CHAT-014",
+        "FR-CHAT-015"
+      ],
+      "nfr": [
+        "NFR-REL-001",
+        "NFR-REL-002",
+        "NFR-COMP-001"
+      ],
+      "findings": [
+        "DEF-013",
+        "DEF-014",
+        "DEF-015",
+        "DEF-016",
+        "DEF-017",
+        "DEF-019",
+        "PERF-002",
+        "PERF-004",
+        "SEC-009",
+        "DEF-018",
+        "DEF-021"
+      ],
+      "acceptance_criteria": [
+        "AC-M1.3-01",
+        "AC-M1.3-02",
+        "AC-M1.3-03",
+        "AC-M1.3-04",
+        "AC-M1.3-05",
+        "AC-M1.3-06",
+        "AC-M1.3-07",
+        "AC-FR-EMB-006",
+        "AC-FR-RET-001",
+        "AC-FR-RET-002",
+        "AC-FR-QRY-014",
+        "AC-FR-QRY-016",
+        "AC-FR-MDL-002",
+        "AC-FR-CHAT-014",
+        "AC-FR-CHAT-015",
+        "AC-M1.3-08"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "SEC-004a_MERGED; BATCH_2B_CONDITIONALLY_CLOSED; PRESERVE_OUTSTANDING_ACS",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; HD-06 API behaviour changes approved; HD-08 (part a) and HD-16 (live checks) approved",
+      "security": "No raw exception text in responses",
+      "db_migration": "None",
+      "reconciliation_note": "HD-16 permits mocked/synthetic verification only, not live checks."
+    },
+    {
+      "id": "M1.4",
+      "name": "Security, safety & baseline CI corrections",
+      "parent": "M1",
+      "umbrella": false,
+      "work_package": "WP-M1.4",
+      "depends_on_text": "M1.1 (CI needs migrations), M1.2, M1.3",
+      "functional_requirements": [
+        "FR-KB-021",
+        "FR-MDL-013",
+        "FR-CHAT-016",
+        "FR-OBS-012"
+      ],
+      "nfr": [
+        "NFR-SEC-001",
+        "NFR-SEC-002",
+        "NFR-SEC-003",
+        "NFR-SEC-004",
+        "NFR-PRV-001",
+        "NFR-PRV-002",
+        "NFR-TST-001",
+        "NFR-ACC-001"
+      ],
+      "findings": [
+        "SEC-001",
+        "SEC-004",
+        "TEST-001",
+        "TEST-004",
+        "DEF-022",
+        "DOC-001",
+        "SEC-003",
+        "SEC-005",
+        "SEC-006",
+        "SEC-007",
+        "ARCH-002",
+        "SEC-010"
+      ],
+      "acceptance_criteria": [
+        "AC-M1.4-02",
+        "AC-M1.4-03",
+        "AC-M1.4-05",
+        "AC-M1.4-06",
+        "AC-M1.4-07",
+        "AC-M1.4-08",
+        "AC-FR-KB-021",
+        "AC-FR-MDL-013",
+        "AC-FR-CHAT-016",
+        "AC-FR-OBS-012"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [
+        "HD-03",
+        "HD-08b",
+        "HD-11a",
+        "DR-UI-01"
+      ],
+      "proposed_merge_gate": "G1 (M1 acceptance; M2 depends on M1)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; HD-03 (third-party files), HD-08 (dependency upgrades) approved",
+      "security": "This milestone",
+      "db_migration": "None",
+      "reconciliation_note": "Blocked by consolidated authorization, exact HD-08b targets, and explicit extension of M1.1 dependency exception; HD-03/HD-11a direction approved, detailed controls must conform."
+    },
+    {
+      "id": "M2",
+      "name": "Architecture & Engineering Standards",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M2",
+      "depends_on_text": "M1",
+      "functional_requirements": [],
+      "nfr": [
+        "NFR-MNT-001",
+        "NFR-MNT-002",
+        "NFR-TST-002"
+      ],
+      "findings": [
+        "ARCH-003",
+        "DOC-002",
+        "DOC-003"
+      ],
+      "acceptance_criteria": [
+        "AC-M2-01",
+        "AC-M2-02",
+        "AC-M2-03"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human architecture approval",
+      "security": "Threat model (STRIDE) for target architecture",
+      "db_migration": "Migration conventions"
+    },
+    {
+      "id": "M3",
+      "name": "Measurable Baseline RAG (umbrella)",
+      "parent": null,
+      "umbrella": true,
+      "work_package": null,
+      "depends_on_text": "M2",
+      "functional_requirements": [],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M3"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "—"
+    },
+    {
+      "id": "M3.1",
+      "name": "Instrumented baseline, strategy registry & citations",
+      "parent": "M3",
+      "umbrella": false,
+      "work_package": "WP-M3.1",
+      "depends_on_text": "M2",
+      "functional_requirements": [
+        "FR-CHK-014",
+        "FR-EMB-004",
+        "FR-RET-003",
+        "FR-RET-020",
+        "FR-MDL-008",
+        "FR-MDL-009",
+        "FR-MDL-010",
+        "FR-MDL-011",
+        "FR-MDL-014",
+        "FR-CHAT-001",
+        "FR-CHAT-002",
+        "FR-CHAT-003",
+        "FR-CHAT-005",
+        "FR-CHAT-008",
+        "FR-CHAT-009",
+        "FR-CHAT-012",
+        "FR-REVAL-007",
+        "FR-GEVAL-004",
+        "FR-OBS-001",
+        "FR-OBS-002",
+        "FR-OBS-005",
+        "FR-OBS-007",
+        "FR-OBS-009",
+        "FR-OBS-010",
+        "FR-OBS-011",
+        "FR-OBS-013",
+        "FR-OBS-014"
+      ],
+      "nfr": [
+        "NFR-PRV-003",
+        "NFR-PERF-001",
+        "NFR-PERF-002",
+        "NFR-EXT-001",
+        "NFR-OBS-001",
+        "NFR-OBS-002",
+        "NFR-COST-001"
+      ],
+      "findings": [
+        "ARCH-004",
+        "SEC-008",
+        "TEST-005"
+      ],
+      "acceptance_criteria": [
+        "AC-M3.1-01",
+        "AC-M3.1-02",
+        "AC-M3.1-03",
+        "AC-M3.1-04",
+        "AC-M3.1-05",
+        "AC-FR-CHK-014",
+        "AC-FR-EMB-004",
+        "AC-FR-RET-003",
+        "AC-FR-RET-020",
+        "AC-FR-MDL-008",
+        "AC-FR-MDL-009",
+        "AC-FR-MDL-010",
+        "AC-FR-MDL-011",
+        "AC-FR-MDL-014",
+        "AC-FR-CHAT-001",
+        "AC-FR-CHAT-002",
+        "AC-FR-CHAT-003",
+        "AC-FR-CHAT-005",
+        "AC-FR-CHAT-008",
+        "AC-FR-CHAT-009",
+        "AC-FR-CHAT-012",
+        "AC-FR-REVAL-007",
+        "AC-FR-GEVAL-004",
+        "AC-FR-OBS-001",
+        "AC-FR-OBS-002",
+        "AC-FR-OBS-005",
+        "AC-FR-OBS-007",
+        "AC-FR-OBS-009",
+        "AC-FR-OBS-010",
+        "AC-FR-OBS-011",
+        "AC-FR-OBS-013",
+        "AC-FR-OBS-014",
+        "AC-M3.1-06"
+      ],
+      "wireframes_first_milestone": [
+        "WF-012",
+        "WF-014",
+        "WF-015",
+        "WF-023",
+        "WF-025",
+        "WF-026"
+      ],
+      "wireframes_register_field": [
+        "WF-012",
+        "WF-014",
+        "WF-015",
+        "WF-023",
+        "WF-025",
+        "WF-026"
+      ],
+      "decision_gates": [
+        "HD-14",
+        "DR-UI-01",
+        "DR-BL-0"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; approval of baseline numbers as Baseline-0",
+      "security": "Trace redaction defaults",
+      "db_migration": "V*: strategy_config, embedding_profile, prompt_version, trace tables; chunk offsets columns (back-filled by reprocess)"
+    },
+    {
+      "id": "M3.2",
+      "name": "Identity & access baseline",
+      "parent": "M3",
+      "umbrella": false,
+      "work_package": "WP-M3.2",
+      "depends_on_text": "M3.1",
+      "functional_requirements": [
+        "FR-KB-019",
+        "FR-RET-021",
+        "FR-ADM-001",
+        "FR-ADM-002"
+      ],
+      "nfr": [
+        "NFR-SEC-001",
+        "NFR-AUTHN-001",
+        "NFR-AUTHZ-001",
+        "NFR-DAC-001",
+        "NFR-TEN-001",
+        "NFR-AUD-001"
+      ],
+      "findings": [
+        "ARCH-005"
+      ],
+      "acceptance_criteria": [
+        "AC-M3.2-01",
+        "AC-M3.2-02",
+        "AC-M3.2-03",
+        "AC-FR-KB-019",
+        "AC-FR-RET-021",
+        "AC-FR-ADM-001",
+        "AC-FR-ADM-002"
+      ],
+      "wireframes_first_milestone": [
+        "WF-001",
+        "WF-028"
+      ],
+      "wireframes_register_field": [
+        "WF-001",
+        "WF-028"
+      ],
+      "decision_gates": [
+        "HD-11b"
+      ],
+      "proposed_merge_gate": "G2 (identity, tenancy, isolation)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; HD-11 identity provider approved",
+      "security": "This milestone (authZ tests, probing suite)",
+      "db_migration": "V*: knowledge_base, acl tables; default KB back-fill for existing rows"
+    },
+    {
+      "id": "M4",
+      "name": "Evaluation Framework (umbrella)",
+      "parent": null,
+      "umbrella": true,
+      "work_package": null,
+      "depends_on_text": "M3",
+      "functional_requirements": [
+        "FR-CHAT-010"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M4",
+        "AC-FR-CHAT-010"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "—",
+      "proposed_leaf_assignment": {
+        "FR-CHAT-010": "WP-M4.1",
+        "AC-FR-CHAT-010": "WP-M4.1",
+        "status": "PROPOSED"
+      }
+    },
+    {
+      "id": "M4.1",
+      "name": "Deterministic evaluation & regression checks",
+      "parent": "M4",
+      "umbrella": false,
+      "work_package": "WP-M4.1",
+      "depends_on_text": "M3.1",
+      "functional_requirements": [
+        "FR-SYN-010",
+        "FR-REVAL-001",
+        "FR-REVAL-003",
+        "FR-REVAL-004",
+        "FR-REVAL-006",
+        "FR-GEVAL-003",
+        "FR-EXP-001",
+        "FR-EXP-002",
+        "FR-EXP-003",
+        "FR-EXP-011",
+        "FR-EXP-013",
+        "FR-EXP-015",
+        "FR-EXP-016",
+        "FR-CE-002",
+        "FR-CE-004",
+        "FR-CE-005",
+        "FR-CE-009",
+        "FR-CE-018"
+      ],
+      "nfr": [
+        "NFR-REPRO-001"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M4.1-01",
+        "AC-M4.1-02",
+        "AC-M4.1-03",
+        "AC-M4.1-04",
+        "AC-FR-SYN-010",
+        "AC-FR-REVAL-001",
+        "AC-FR-REVAL-003",
+        "AC-FR-REVAL-004",
+        "AC-FR-REVAL-006",
+        "AC-FR-GEVAL-003",
+        "AC-FR-EXP-001",
+        "AC-FR-EXP-002",
+        "AC-FR-EXP-003",
+        "AC-FR-EXP-011",
+        "AC-FR-EXP-013",
+        "AC-FR-EXP-015",
+        "AC-FR-EXP-016",
+        "AC-FR-CE-002",
+        "AC-FR-CE-004",
+        "AC-FR-CE-005",
+        "AC-FR-CE-009",
+        "AC-FR-CE-018"
+      ],
+      "wireframes_first_milestone": [
+        "WF-002",
+        "WF-018",
+        "WF-020"
+      ],
+      "wireframes_register_field": [
+        "WF-002",
+        "WF-018",
+        "WF-020"
+      ],
+      "decision_gates": [
+        "HD-09",
+        "DR-EVAL-THRESH"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; thresholds approved",
+      "security": "Holdout protection design",
+      "db_migration": "Evaluation result schema (separate schema)"
+    },
+    {
+      "id": "M4.2",
+      "name": "Model-judged evaluation & calibration",
+      "parent": "M4",
+      "umbrella": false,
+      "work_package": "WP-M4.2",
+      "depends_on_text": "M4.1; authorization for judge model usage (paid or local)",
+      "functional_requirements": [
+        "FR-REVAL-002",
+        "FR-GEVAL-001",
+        "FR-GEVAL-002",
+        "FR-GEVAL-005",
+        "FR-GEVAL-007",
+        "FR-GEVAL-008",
+        "FR-OBS-003",
+        "FR-OBS-004",
+        "FR-EXP-010",
+        "FR-EXP-012",
+        "FR-EXP-014",
+        "FR-CE-007"
+      ],
+      "nfr": [
+        "NFR-SEC-005"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M4.2-01",
+        "AC-M4.2-02",
+        "AC-M4.2-03",
+        "AC-FR-REVAL-002",
+        "AC-FR-GEVAL-001",
+        "AC-FR-GEVAL-002",
+        "AC-FR-GEVAL-005",
+        "AC-FR-GEVAL-007",
+        "AC-FR-GEVAL-008",
+        "AC-FR-OBS-003",
+        "AC-FR-OBS-004",
+        "AC-FR-EXP-010",
+        "AC-FR-EXP-012",
+        "AC-FR-EXP-014",
+        "AC-FR-CE-007"
+      ],
+      "wireframes_first_milestone": [
+        "WF-022"
+      ],
+      "wireframes_register_field": [
+        "WF-022"
+      ],
+      "decision_gates": [
+        "HD-09",
+        "DR-LOCAL-MODEL"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; paid judge usage authorized explicitly or local judge used",
+      "security": "Injection suite gate",
+      "db_migration": "—"
+    },
+    {
+      "id": "M5",
+      "name": "Synthetic Query Generation",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M5",
+      "depends_on_text": "M4.1",
+      "functional_requirements": [
+        "FR-SYN-002",
+        "FR-SYN-003",
+        "FR-SYN-005",
+        "FR-SYN-006",
+        "FR-SYN-007",
+        "FR-SYN-008",
+        "FR-SYN-009",
+        "FR-SYN-011",
+        "FR-SYN-012",
+        "FR-SYN-013",
+        "FR-SYN-014",
+        "FR-GEVAL-006"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M5-01",
+        "AC-M5-02",
+        "AC-M5-03",
+        "AC-FR-SYN-002",
+        "AC-FR-SYN-003",
+        "AC-FR-SYN-005",
+        "AC-FR-SYN-006",
+        "AC-FR-SYN-007",
+        "AC-FR-SYN-008",
+        "AC-FR-SYN-009",
+        "AC-FR-SYN-011",
+        "AC-FR-SYN-012",
+        "AC-FR-SYN-013",
+        "AC-FR-SYN-014",
+        "AC-FR-GEVAL-006"
+      ],
+      "wireframes_first_milestone": [
+        "WF-016",
+        "WF-017"
+      ],
+      "wireframes_register_field": [
+        "WF-016",
+        "WF-017"
+      ],
+      "decision_gates": [
+        "DR-LOCAL-MODEL",
+        "DR-DATASET"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; golden dataset approval",
+      "security": "Holdout access control",
+      "db_migration": "Dataset tables"
+    },
+    {
+      "id": "M6",
+      "name": "Advanced Chunking & Document Processing (umbrella)",
+      "parent": null,
+      "umbrella": true,
+      "work_package": null,
+      "depends_on_text": "M5, M3.2",
+      "functional_requirements": [],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M6"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "—"
+    },
+    {
+      "id": "M6.1",
+      "name": "Knowledge bases & document lifecycle",
+      "parent": "M6",
+      "umbrella": false,
+      "work_package": "WP-M6.1",
+      "depends_on_text": "M3.2",
+      "functional_requirements": [
+        "FR-KB-001",
+        "FR-KB-002",
+        "FR-KB-003",
+        "FR-KB-009",
+        "FR-KB-012",
+        "FR-KB-013",
+        "FR-KB-014",
+        "FR-KB-015",
+        "FR-KB-017",
+        "FR-KB-018"
+      ],
+      "nfr": [
+        "NFR-CON-001"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M6.1-01",
+        "AC-M6.1-02",
+        "AC-M6.1-03",
+        "AC-FR-KB-001",
+        "AC-FR-KB-002",
+        "AC-FR-KB-003",
+        "AC-FR-KB-009",
+        "AC-FR-KB-012",
+        "AC-FR-KB-013",
+        "AC-FR-KB-014",
+        "AC-FR-KB-015",
+        "AC-FR-KB-017",
+        "AC-FR-KB-018"
+      ],
+      "wireframes_first_milestone": [
+        "WF-003",
+        "WF-004",
+        "WF-005"
+      ],
+      "wireframes_register_field": [
+        "WF-003",
+        "WF-004",
+        "WF-005"
+      ],
+      "decision_gates": [
+        "HD-12"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Authorization on all new endpoints; upload limits",
+      "db_migration": "document_version, collection tables; migrate existing documents to v1"
+    },
+    {
+      "id": "M6.2",
+      "name": "Advanced chunking strategies",
+      "parent": "M6",
+      "umbrella": false,
+      "work_package": "WP-M6.2",
+      "depends_on_text": "M6.1, M4.1",
+      "functional_requirements": [
+        "FR-CHK-001",
+        "FR-CHK-003",
+        "FR-CHK-004",
+        "FR-CHK-005",
+        "FR-CHK-006",
+        "FR-CHK-007",
+        "FR-CHK-008",
+        "FR-CHK-009",
+        "FR-CHK-010",
+        "FR-CHK-011",
+        "FR-CHK-012",
+        "FR-EXP-007"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M6.2-01",
+        "AC-M6.2-02",
+        "AC-FR-CHK-001",
+        "AC-FR-CHK-003",
+        "AC-FR-CHK-004",
+        "AC-FR-CHK-005",
+        "AC-FR-CHK-006",
+        "AC-FR-CHK-007",
+        "AC-FR-CHK-008",
+        "AC-FR-CHK-009",
+        "AC-FR-CHK-010",
+        "AC-FR-CHK-011",
+        "AC-FR-CHK-012",
+        "AC-FR-EXP-007"
+      ],
+      "wireframes_first_milestone": [
+        "WF-006"
+      ],
+      "wireframes_register_field": [
+        "WF-006"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "chunking_profile table; chunk hierarchy columns"
+    },
+    {
+      "id": "M6.3",
+      "name": "Extended extraction (HTML, OCR, tables, large files)",
+      "parent": "M6",
+      "umbrella": false,
+      "work_package": "WP-M6.3",
+      "depends_on_text": "M6.1",
+      "functional_requirements": [
+        "FR-KB-006",
+        "FR-KB-007",
+        "FR-KB-008"
+      ],
+      "nfr": [
+        "NFR-RES-001"
+      ],
+      "findings": [
+        "PERF-003"
+      ],
+      "acceptance_criteria": [
+        "AC-M6.3-01",
+        "AC-M6.3-02",
+        "AC-FR-KB-006",
+        "AC-FR-KB-007",
+        "AC-FR-KB-008"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": "G3 (document lifecycle and destructive migrations)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Parser sandboxing",
+      "db_migration": "Table metadata"
+    },
+    {
+      "id": "M7",
+      "name": "Embedding & Vector Optimization",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M7",
+      "depends_on_text": "M6.2, M4.1",
+      "functional_requirements": [
+        "FR-EMB-001",
+        "FR-EMB-002",
+        "FR-EMB-003",
+        "FR-EMB-005",
+        "FR-EMB-007",
+        "FR-EMB-008",
+        "FR-EMB-009",
+        "FR-EMB-011",
+        "FR-EMB-013",
+        "FR-EMB-014",
+        "FR-MDL-001",
+        "FR-MDL-003",
+        "FR-MDL-004",
+        "FR-MDL-005",
+        "FR-MDL-006",
+        "FR-MDL-007",
+        "FR-MDL-012",
+        "FR-REVAL-005",
+        "FR-OBS-006",
+        "FR-OBS-008",
+        "FR-EXP-008",
+        "FR-ADM-003"
+      ],
+      "nfr": [
+        "NFR-PERF-001",
+        "NFR-PERF-003",
+        "NFR-SCL-001",
+        "NFR-EXT-001",
+        "NFR-PIND-001"
+      ],
+      "findings": [
+        "PERF-001"
+      ],
+      "acceptance_criteria": [
+        "AC-M7-01",
+        "AC-M7-02",
+        "AC-M7-03",
+        "AC-FR-EMB-001",
+        "AC-FR-EMB-002",
+        "AC-FR-EMB-003",
+        "AC-FR-EMB-005",
+        "AC-FR-EMB-007",
+        "AC-FR-EMB-008",
+        "AC-FR-EMB-009",
+        "AC-FR-EMB-011",
+        "AC-FR-EMB-013",
+        "AC-FR-EMB-014",
+        "AC-FR-MDL-001",
+        "AC-FR-MDL-003",
+        "AC-FR-MDL-004",
+        "AC-FR-MDL-005",
+        "AC-FR-MDL-006",
+        "AC-FR-MDL-007",
+        "AC-FR-MDL-012",
+        "AC-FR-REVAL-005",
+        "AC-FR-OBS-006",
+        "AC-FR-OBS-008",
+        "AC-FR-EXP-008",
+        "AC-FR-ADM-003"
+      ],
+      "wireframes_first_milestone": [
+        "WF-007",
+        "WF-008",
+        "WF-024"
+      ],
+      "wireframes_register_field": [
+        "WF-007",
+        "WF-008",
+        "WF-024"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; re-embedding cost authorization",
+      "security": "Credential references only",
+      "db_migration": "Profile-scoped vector tables/indexes; blue/green"
+    },
+    {
+      "id": "M8",
+      "name": "Sparse & Hybrid Search",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M8",
+      "depends_on_text": "M7",
+      "functional_requirements": [
+        "FR-RET-004",
+        "FR-RET-005",
+        "FR-RET-006",
+        "FR-RET-009",
+        "FR-QRY-009",
+        "FR-QRY-010"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M8-01",
+        "AC-M8-02",
+        "AC-FR-RET-004",
+        "AC-FR-RET-005",
+        "AC-FR-RET-006",
+        "AC-FR-RET-009",
+        "AC-FR-QRY-009",
+        "AC-FR-QRY-010"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [
+        "HD-10"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Filter injection tests",
+      "db_migration": "tsvector columns/indexes"
+    },
+    {
+      "id": "M9",
+      "name": "Reranking & Query Optimization",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M9",
+      "depends_on_text": "M8, M6.2",
+      "functional_requirements": [
+        "FR-RET-007",
+        "FR-RET-008",
+        "FR-QRY-001",
+        "FR-QRY-002",
+        "FR-QRY-003",
+        "FR-QRY-004",
+        "FR-QRY-005",
+        "FR-QRY-006",
+        "FR-QRY-007",
+        "FR-QRY-011",
+        "FR-QRY-012",
+        "FR-QRY-013",
+        "FR-CHAT-004",
+        "FR-CHAT-006",
+        "FR-EXP-005",
+        "FR-EXP-006",
+        "FR-EXP-009"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M9-01",
+        "AC-M9-02",
+        "AC-FR-RET-007",
+        "AC-FR-RET-008",
+        "AC-FR-QRY-001",
+        "AC-FR-QRY-002",
+        "AC-FR-QRY-003",
+        "AC-FR-QRY-004",
+        "AC-FR-QRY-005",
+        "AC-FR-QRY-006",
+        "AC-FR-QRY-007",
+        "AC-FR-QRY-011",
+        "AC-FR-QRY-012",
+        "AC-FR-QRY-013",
+        "AC-FR-CHAT-004",
+        "AC-FR-CHAT-006",
+        "AC-FR-EXP-005",
+        "AC-FR-EXP-006",
+        "AC-FR-EXP-009"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": "G4 (retrieval platform)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Cost budgets for LLM stages",
+      "db_migration": "—"
+    },
+    {
+      "id": "M10",
+      "name": "Knowledge Graph Construction (umbrella)",
+      "parent": null,
+      "umbrella": true,
+      "work_package": null,
+      "depends_on_text": "M6.1, M4",
+      "functional_requirements": [],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M10"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "—"
+    },
+    {
+      "id": "M10.1",
+      "name": "Graph infrastructure & extraction",
+      "parent": "M10",
+      "umbrella": false,
+      "work_package": "WP-M10.1",
+      "depends_on_text": "M6.1; HD-17 graph-store ADR approved before any M10.1 implementation",
+      "functional_requirements": [
+        "FR-KG-001",
+        "FR-KG-002",
+        "FR-KG-003",
+        "FR-KG-007",
+        "FR-KG-014"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M10.1-01",
+        "AC-M10.1-02",
+        "AC-FR-KG-001",
+        "AC-FR-KG-002",
+        "AC-FR-KG-003",
+        "AC-FR-KG-007",
+        "AC-FR-KG-014"
+      ],
+      "wireframes_first_milestone": [
+        "WF-009",
+        "WF-010"
+      ],
+      "wireframes_register_field": [
+        "WF-009",
+        "WF-010"
+      ],
+      "decision_gates": [
+        "HD-17",
+        "DR-LOCAL-MODEL"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization; extraction model cost authorization",
+      "security": "Read-only graph access for queries",
+      "db_migration": "Graph store schema; provenance keys to document_version"
+    },
+    {
+      "id": "M10.2",
+      "name": "Ontology, resolution, versioning & consistency",
+      "parent": "M10",
+      "umbrella": false,
+      "work_package": "WP-M10.2",
+      "depends_on_text": "M10.1",
+      "functional_requirements": [
+        "FR-KG-004",
+        "FR-KG-005",
+        "FR-KG-006",
+        "FR-KG-008",
+        "FR-KG-009",
+        "FR-KG-016",
+        "FR-GREVAL-004"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M10.2-01",
+        "AC-M10.2-02",
+        "AC-FR-KG-004",
+        "AC-FR-KG-005",
+        "AC-FR-KG-006",
+        "AC-FR-KG-008",
+        "AC-FR-KG-009",
+        "AC-FR-KG-016",
+        "AC-FR-GREVAL-004"
+      ],
+      "wireframes_first_milestone": [
+        "WF-011"
+      ],
+      "wireframes_register_field": [
+        "WF-011"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "Graph versions"
+    },
+    {
+      "id": "M11",
+      "name": "Graph RAG & Graph Evaluation",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M11",
+      "depends_on_text": "M10.2, M5",
+      "functional_requirements": [
+        "FR-RET-010",
+        "FR-RET-011",
+        "FR-RET-012",
+        "FR-KG-010",
+        "FR-KG-011",
+        "FR-KG-013",
+        "FR-SYN-004",
+        "FR-GREVAL-001",
+        "FR-GREVAL-002",
+        "FR-GREVAL-003",
+        "FR-GREVAL-005"
+      ],
+      "nfr": [
+        "NFR-SEC-006"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M11-01",
+        "AC-M11-02",
+        "AC-FR-RET-010",
+        "AC-FR-RET-011",
+        "AC-FR-RET-012",
+        "AC-FR-KG-010",
+        "AC-FR-KG-011",
+        "AC-FR-KG-013",
+        "AC-FR-SYN-004",
+        "AC-FR-GREVAL-001",
+        "AC-FR-GREVAL-002",
+        "AC-FR-GREVAL-003",
+        "AC-FR-GREVAL-005"
+      ],
+      "wireframes_first_milestone": [
+        "WF-019"
+      ],
+      "wireframes_register_field": [
+        "WF-019"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Safe text-to-Cypher adversarial suite",
+      "db_migration": "Community tables"
+    },
+    {
+      "id": "M12",
+      "name": "Hybrid Graph Vector Search",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M12",
+      "depends_on_text": "M11, M8",
+      "functional_requirements": [
+        "FR-RET-013",
+        "FR-RET-014",
+        "FR-KG-012",
+        "FR-KG-015"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M12-01",
+        "AC-FR-RET-013",
+        "AC-FR-RET-014",
+        "AC-FR-KG-012",
+        "AC-FR-KG-015"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": "G5 (graph)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "—",
+      "db_migration": "—"
+    },
+    {
+      "id": "M13",
+      "name": "Adaptive & Corrective RAG",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M13",
+      "depends_on_text": "M9, M12 (optional)",
+      "functional_requirements": [
+        "FR-RET-015",
+        "FR-RET-016",
+        "FR-QRY-008",
+        "FR-QRY-015",
+        "FR-CHAT-007",
+        "FR-CHAT-011"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M13-01",
+        "AC-M13-02",
+        "AC-FR-RET-015",
+        "AC-FR-RET-016",
+        "AC-FR-QRY-008",
+        "AC-FR-QRY-015",
+        "AC-FR-CHAT-007",
+        "AC-FR-CHAT-011"
+      ],
+      "wireframes_first_milestone": [
+        "WF-013"
+      ],
+      "wireframes_register_field": [
+        "WF-013"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Loop/budget bounds",
+      "db_migration": "—"
+    },
+    {
+      "id": "M14",
+      "name": "Self-reflective & Agentic RAG",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M14",
+      "depends_on_text": "M13",
+      "functional_requirements": [
+        "FR-RET-017",
+        "FR-RET-018",
+        "FR-CHAT-013"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M14-01",
+        "AC-M14-02",
+        "AC-FR-RET-017",
+        "AC-FR-RET-018",
+        "AC-FR-CHAT-013"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Tool allow-lists; limits",
+      "db_migration": "—"
+    },
+    {
+      "id": "M15",
+      "name": "Model Lifecycle & Fine-tuning",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M15",
+      "depends_on_text": "M7, M4.2",
+      "functional_requirements": [
+        "FR-EMB-012",
+        "FR-MDL-015",
+        "FR-MDL-016"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M15-01",
+        "AC-M15-02",
+        "AC-FR-EMB-012",
+        "AC-FR-MDL-015",
+        "AC-FR-MDL-016"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [
+        "HD-13"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Training-data governance",
+      "db_migration": "Registry extensions"
+    },
+    {
+      "id": "M16",
+      "name": "Automated Regression Gates",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M16",
+      "depends_on_text": "M4, M15",
+      "functional_requirements": [
+        "FR-CE-001",
+        "FR-CE-003",
+        "FR-CE-006",
+        "FR-CE-008",
+        "FR-CE-010",
+        "FR-CE-011",
+        "FR-CE-013"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M16-01",
+        "AC-M16-02",
+        "AC-FR-CE-001",
+        "AC-FR-CE-003",
+        "AC-FR-CE-006",
+        "AC-FR-CE-008",
+        "AC-FR-CE-010",
+        "AC-FR-CE-011",
+        "AC-FR-CE-013"
+      ],
+      "wireframes_first_milestone": [
+        "WF-021"
+      ],
+      "wireframes_register_field": [
+        "WF-021"
+      ],
+      "decision_gates": [
+        "HD-13 (M15 dependency)"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Security gates mandatory",
+      "db_migration": "—"
+    },
+    {
+      "id": "M17",
+      "name": "Observability & Continuous Improvement",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M17",
+      "depends_on_text": "M16",
+      "functional_requirements": [
+        "FR-EXP-004",
+        "FR-CE-014",
+        "FR-CE-015",
+        "FR-CE-016",
+        "FR-CE-017"
+      ],
+      "nfr": [],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M17-01",
+        "AC-M17-02",
+        "AC-FR-EXP-004",
+        "AC-FR-CE-014",
+        "AC-FR-CE-015",
+        "AC-FR-CE-016",
+        "AC-FR-CE-017"
+      ],
+      "wireframes_first_milestone": [
+        "WF-027"
+      ],
+      "wireframes_register_field": [
+        "WF-027"
+      ],
+      "decision_gates": [],
+      "proposed_merge_gate": "G6 (lifecycle, continuous evaluation)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "PII in feedback",
+      "db_migration": "Feedback tables"
+    },
+    {
+      "id": "M18",
+      "name": "Security & Production Hardening",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M18",
+      "depends_on_text": "M17",
+      "functional_requirements": [
+        "FR-ADM-004"
+      ],
+      "nfr": [
+        "NFR-SCL-002",
+        "NFR-AUD-001",
+        "NFR-RET-001",
+        "NFR-BCK-001",
+        "NFR-PORT-001"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M18-01",
+        "AC-M18-02",
+        "AC-FR-ADM-004"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [
+        "DR-DEPLOY-TARGET"
+      ],
+      "proposed_merge_gate": null,
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Human approval of milestone review package; no merge without passing CI; no paid provider calls without explicit authorization",
+      "security": "Pen test, threat model refresh",
+      "db_migration": "—"
+    },
+    {
+      "id": "M19",
+      "name": "Production Deployment & Acceptance",
+      "parent": null,
+      "umbrella": false,
+      "work_package": "WP-M19",
+      "depends_on_text": "M18",
+      "functional_requirements": [
+        "FR-CE-012"
+      ],
+      "nfr": [
+        "NFR-AVL-001",
+        "NFR-DR-001"
+      ],
+      "findings": [],
+      "acceptance_criteria": [
+        "AC-M19-01",
+        "AC-M19-02",
+        "AC-FR-CE-012"
+      ],
+      "wireframes_first_milestone": [],
+      "wireframes_register_field": [],
+      "decision_gates": [
+        "DR-DEPLOY-TARGET",
+        "PRODUCTION_GO_LIVE"
+      ],
+      "proposed_merge_gate": "G7 (final product acceptance)",
+      "recorded_status": "NOT_STARTED",
+      "approval_gates_text": "Explicit human go-live approval",
+      "security": "Go-live security sign-off",
+      "db_migration": "—"
+    }
+  ],
+  "original_source_commit": "5f9206718e96a51a2de678ef8bb08f87425c1374",
+  "deferred_scope": [
+    {
+      "id": "FR-RET-019",
+      "acceptance_id": "AC-FR-RET-019",
+      "milestone": "post-M19",
+      "disposition": "DEFERRED",
+      "criterion": "Interface documented; no implementation required before M19."
+    }
+  ],
+  "proposed_gate_overlay": {
+    "status": "APPROVED_SUBJECT_TO_MANDATORY_GATES",
+    "retain": [
+      "G1",
+      "G2",
+      "G3",
+      "G5",
+      "G7"
+    ],
+    "internal_checkpoint": [
+      "G4",
+      "G6"
+    ],
+    "mandatory_dependency_gates_override": true
+  },
+  "execution_allocation_overlay": {
+    "FR-CHAT-010": {
+      "authoritative_milestone": "M4",
+      "execution_package": "WP-M4.1",
+      "acceptance_id": "AC-FR-CHAT-010",
+      "status": "OWNER_APPROVED"
+    }
+  },
+  "previous_version": {
+    "schema": "advancedragstudio.execution_manifest/0.4-DRAFT",
+    "sha256_note": "see SHA256SUMS.txt of v0.4 package (zip 2a01ffdd...)"
+  },
+  "merge_gates": {
+    "status": "OWNER_APPROVED_2026-12-11",
+    "gates": [
+      {
+        "id": "G1",
+        "after": "M1.4"
+      },
+      {
+        "id": "G2",
+        "after": "M3.2"
+      },
+      {
+        "id": "G3",
+        "after": "M6.3"
+      },
+      {
+        "id": "G5",
+        "after": "M12"
+      },
+      {
+        "id": "G7",
+        "after": "M19 (readiness only)"
+      }
+    ],
+    "internal_checkpoints": [
+      {
+        "id": "G4",
+        "after": "M9"
+      },
+      {
+        "id": "G6",
+        "after": "M17"
+      }
+    ],
+    "segment_by_milestone": {
+      "M0": "G1",
+      "M1": "G1",
+      "M1.1": "G1",
+      "M1.2": "G1",
+      "M1.3": "G1",
+      "M1.4": "G1",
+      "M2": "G2",
+      "M3": "G2",
+      "M3.1": "G2",
+      "M3.2": "G2",
+      "M4": "G3",
+      "M4.1": "G3",
+      "M4.2": "G3",
+      "M5": "G3",
+      "M6": "G3",
+      "M6.1": "G3",
+      "M6.2": "G3",
+      "M6.3": "G3",
+      "M7": "G5",
+      "M8": "G5",
+      "M9": "G5",
+      "M10": "G5",
+      "M10.1": "G5",
+      "M10.2": "G5",
+      "M11": "G5",
+      "M12": "G5",
+      "M13": "G7",
+      "M14": "G7",
+      "M15": "G7",
+      "M16": "G7",
+      "M17": "G7",
+      "M18": "G7",
+      "M19": "G7"
+    },
+    "dependency_check": "No milestone depends on a milestone in a later segment or later order (verified).",
+    "dependencies_crossing_internal_checkpoints": [
+      [
+        "M12",
+        "M8"
+      ],
+      [
+        "M13",
+        "M9"
+      ],
+      [
+        "M18",
+        "M17"
+      ]
+    ],
+    "rule": "Each retained gate: independent review, corrections, exact-head CI (3 required checks), owner acceptance, owner manual merge, post-merge verification. Internal checkpoints run the same verification without a merge. Owner decision checkpoints (DECISION_GATES_REMAINING.md) block only dependent work and are never deferred to a later merge gate."
+  },
+  "dependency_targets": {
+    "status": "OWNER_APPROVED_SUBJECT_TO_ENGINEERING_VERIFICATION",
+    "file": "DEPENDENCY_TARGET_MATRIX.md"
+  },
+  "wireframe_verification": {
+    "identifiers": "VERIFIED (28/28 against register and traceability CSV)",
+    "fr_mappings": "VERIFIED (177 original pairs == register after range expansion; 42 supplemental proposals, 1 deferred)",
+    "first_milestone_allocation": "VERIFIED (manifest == register, each WF once)",
+    "register_depends_on_references": "VERIFIED (resolve)",
+    "package_files_and_navigation_links": "VERIFIED 2026-12-11: 28/28 direct routes, all cross-links resolve, 0 exceptions, 0 external requests (WIREFRAME_VERIFICATION.md)",
+    "earliest_wireframe_milestone": "M3.1",
+    "package_sha256": "26c4f41fb2c62820e61cfd95d0eb5c0939f1d7bf934932bcb9143e8b4503de1f",
+    "register_divergence": "nav_group (8 prototype groups vs 10 register values; WF-012/013/021 regrouped) and MERGE_CANDIDATE/OPTIONAL dispositions; register update carry-forward"
+  }
+}

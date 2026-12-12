@@ -66,6 +66,13 @@
   animation: fadeIn 0.3s ease-in;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .message,
+  .typing-indicator span {
+    animation: none;
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -86,14 +93,15 @@
   align-items: center;
   justify-content: center;
   font-size: 1.25rem;
+  color: #ffffff;
 }
 
 .user-message .message-avatar {
-  background-color: #3b82f6;
+  background-color: #2563eb;
 }
 
 .assistant-message .message-avatar {
-  background-color: #8b5cf6;
+  background-color: #7c3aed;
 }
 
 .message-content {
@@ -116,7 +124,7 @@
 
 .message-time {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .message-text {

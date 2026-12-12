@@ -16,6 +16,7 @@ export class App {
   messages: Message[] = [];
   userInput: string = '';
   isLoading: boolean = false;
+  private nextId = 0;
 
   constructor(private chatService: Chat) {}
 
@@ -25,6 +26,7 @@ export class App {
     }
 
     const userMessage: Message = {
+      id: this.nextId++,
       role: 'user',
       content: this.userInput,
       timestamp: new Date()
@@ -42,6 +44,7 @@ export class App {
           ? `No matching information was found in the ingested documents. ${response.response || ''}`.trim()
           : response.response || 'No response';
         const assistantMessage: Message = {
+          id: this.nextId++,
           role: 'assistant',
           content,
           timestamp: new Date()
@@ -50,14 +53,18 @@ export class App {
         this.isLoading = false;
       },
       error: (error: HttpErrorResponse) => {
-        console.error('Error sending message:', error);
+        // Status only: the response body may echo the question (AC-FR-OBS-012).
+        console.error('Error sending message: HTTP', error.status);
         // Errors are problem details with a stable errorCode and a correlation id (HD-06).
         const problem: RagProblem | undefined = typeof error.error === 'object' ? error.error : undefined;
         const content = problem?.errorCode
           ? `Sorry, the request failed (${problem.errorCode}): ${problem.detail || problem.message || ''}`.trim()
+            + (error.status === 429 && error.headers?.get('Retry-After')
+              ? ` Please retry in ${error.headers.get('Retry-After')} seconds.` : '')
             + (problem.correlationId ? ` Reference: ${problem.correlationId}` : '')
           : `Sorry, there was an error processing your request. Please make sure the backend server is running. ${error.message || error.statusText || 'Unknown error'}`;
         const errorMessage: Message = {
+          id: this.nextId++,
           role: 'assistant',
           content,
           timestamp: new Date()

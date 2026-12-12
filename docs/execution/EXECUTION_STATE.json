@@ -1,0 +1,114 @@
+{
+  "schema": "advancedragstudio.execution_state/1.0",
+  "recorded_at": "2026-12-11",
+  "phase": "WAVE_1_M1.4_G1_CORRECTIONS_READY_FOR_FOCUSED_REVERIFICATION",
+  "implementation_authorized": true,
+  "authorization": "docs/execution/authorization/AUTHORIZATION_2026-12-11_FULL_PROJECT_ACTIVATION.md",
+  "previous_state": "docs/execution/EXECUTION_STATE_v0.5_ACTIVATION.json",
+  "baseline_main": "8ddadb7bc42163166c459b9ffc645628c6647f5c",
+  "branch": "feature/full-project-autonomous-delivery",
+  "draft_pr": "https://github.com/swapnilpuri/RAG-w-chunks/pull/16",
+  "head": "See the draft PR head; the exact-head CI evidence is recorded in the PR body (G1 handoff).",
+  "waves": [
+    {
+      "wave": 1,
+      "scope": "M1.4",
+      "gate": "G1",
+      "status": "G1_REVIEW_CORRECTIONS_APPLIED_PENDING_FOCUSED_REVERIFICATION"
+    },
+    {
+      "wave": 2,
+      "scope": "M2-M3.2",
+      "gate": "G2",
+      "status": "NOT_STARTED_BLOCKED_BY_G1_AND_M2_ELIGIBILITY_DECISION"
+    },
+    {
+      "wave": 3,
+      "scope": "M4.1-M6.3",
+      "gate": "G3",
+      "status": "NOT_STARTED"
+    },
+    {
+      "wave": 4,
+      "scope": "M7-M12",
+      "gate": "G5",
+      "status": "NOT_STARTED"
+    },
+    {
+      "wave": 5,
+      "scope": "M13-M18 + M19 readiness",
+      "gate": "G7",
+      "status": "NOT_STARTED"
+    }
+  ],
+  "m1_4_work_packages": [
+    {
+      "id": "SEC-004b",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "ARCH-002 cleanup and duplicate classes",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "API-key security, rate limits, provider budget",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "Ingestion safety, privacy, log redaction",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "Angular correctness, accessibility, chat regression",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "Mandatory CI, health, metrics",
+      "status": "IMPLEMENTED"
+    },
+    {
+      "id": "G1 regression evidence and handoff",
+      "status": "IMPLEMENTED_HANDOFF_IN_PR_BODY"
+    }
+  ],
+  "open_items_at_g1": [
+    "AC-M1.4-03 OPEN: DR-TAR-01 risk exception is approved but does not satisfy the criterion (22 waived GHSA IDs, tar 7.5.24 dev-only paths).",
+    "AC-M1.1-07 OPEN_NOT_AUTHORIZED.",
+    "AC-M1 OPEN until G1 decision.",
+    "AC-FR-QRY-016, AC-FR-CHAT-014, AC-FR-QRY-014: partial evidence; gap remains.",
+    "Owner confirmation of the six reassessed wireframe dispositions (WF-006/007/008/011/019/022).",
+    "Post-merge only: dependency-submission run with the pinned v6.0.1 action and Dependabot status check (no settings changes).",
+    "DR-M2-ELIG pending: M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07 and AC-M1 OPEN; no M2 dependency exception is authorized.",
+    "DR-NG-RESEQ proposed, pending owner approval: bounded Angular remediation to close AC-M1.4-03 by verified remediation (needs DR-NG-MIG targets). Not started.",
+    "DR-BUDGET-01 pending: process-local daily budgets (restart and multi-instance limitations).",
+    "DR-KB-PROV pending: provenance and rights of AppF_CreditRiskAssessment.docx and Applications.xlsx."
+  ],
+  "dr_tar_01": {
+    "waived_ids": 22,
+    "expires": "2027-03-11 or verified Angular 22 remediation, whichever first",
+    "enforced_by": "scripts/ci/check-npm-audit.py with scripts/ci/npm-audit-exceptions.json",
+    "does_not_satisfy": "AC-M1.4-03",
+    "does_not_permit_m2": true,
+    "lifecycle": "ACTIVE | EXPIRED | ENDED | NOT_APPLICABLE | RETIREMENT_READY | RETIRED (only ACTIVE waives)"
+  },
+  "next_eligible_package": "None. G1 requires focused independent reverification, owner acceptance, owner merge and post-merge verification. Wave 2 (M2) additionally requires the owner's M2 dependency-eligibility decision (DR-M2-ELIG); DR-TAR-01 does not permit M2.",
+  "recovery": "Re-read docs/execution/MASTER_EXECUTION_PROMPT.md, this file, docs/milestones/M1.4/README.md and the PR #16 body. Do not merge, force-push protected branches or touch protected resources (pgvector-db, document-streaming-ingestion-service_postgres_data).",
+  "constraints_in_force": [
+    "no paid or external AI-provider calls",
+    "no protected legacy database access",
+    "register statuses change only at G1 after merge",
+    "no auto-merge"
+  ],
+  "g1_review": {
+    "reviewed_head": "51f68cafa3ab471abcfda2c1383d6f01508b16e0",
+    "findings": [
+      "REV-G1-01",
+      "REV-G1-02",
+      "REV-G1-03",
+      "REV-G1-04",
+      "REV-G1-05"
+    ],
+    "record": "docs/milestones/M1.4/G1_CORRECTIONS.md",
+    "status": "READY_FOR_FOCUSED_G1_INDEPENDENT_REVERIFICATION"
+  }
+}

@@ -1,9 +1,9 @@
-<div class="chat-container">
+<main class="chat-container">
   <div class="chat-header">
     <h1>{{ title() }}</h1>
   </div>
 
-  <div class="messages-container">
+  <div class="messages-container" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0">
     <div class="messages-wrapper">
       @if (messages.length === 0) {
         <div class="empty-state">
@@ -13,7 +13,7 @@
         </div>
       }
 
-      @for (message of messages; track message.timestamp) {
+      @for (message of messages; track message.id) {
         <div class="message" [class.user-message]="message.role === 'user'" [class.assistant-message]="message.role === 'assistant'">
           <div class="message-avatar">
             @if (message.role === 'user') {
@@ -41,7 +41,7 @@
             <div class="message-header">
               <span class="message-role">Assistant</span>
             </div>
-            <div class="message-text typing-indicator">
+            <div class="message-text typing-indicator" role="status" aria-label="The assistant is preparing an answer">
               <span></span>
               <span></span>
               <span></span>
@@ -61,6 +61,7 @@
         rows="3"
         class="message-input"
         [disabled]="isLoading"
+        aria-label="Your question"
       ></textarea>
       <button
         (click)="sendMessage()"
@@ -75,6 +76,6 @@
       </button>
     </div>
   </div>
-</div>
+</main>
 
 <router-outlet />

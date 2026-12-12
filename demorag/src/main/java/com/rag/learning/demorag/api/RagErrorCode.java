@@ -17,7 +17,17 @@ public enum RagErrorCode {
     DATABASE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "The database is unavailable."),
     PROVIDER_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "The model provider did not respond in time."),
     PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "The model provider is unavailable."),
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An internal error occurred.");
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An internal error occurred."),
+    /** M1.4 (SEC-001, HD-11a): no valid API key; also returned for a missing key. */
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "A valid API key is required."),
+    /** M1.4 (SEC-001, HD-11a): the per-key request rate limit was exceeded. */
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many requests; retry later."),
+    /** M1.4 (HD-11a): the per-key daily call budget is exhausted until 00:00 UTC. */
+    CALL_BUDGET_EXHAUSTED(HttpStatus.TOO_MANY_REQUESTS, "The daily call budget of this API key is exhausted."),
+    /** M1.4 (FR-MDL-013): cloud model provider calls are not enabled by configuration. */
+    PROVIDER_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "Model provider calls are disabled by configuration."),
+    /** M1.4 (provider budget control): the service-wide daily provider call budget is exhausted. */
+    PROVIDER_BUDGET_EXHAUSTED(HttpStatus.SERVICE_UNAVAILABLE, "The daily model provider call budget is exhausted.");
 
     private final HttpStatus status;
     private final String title;

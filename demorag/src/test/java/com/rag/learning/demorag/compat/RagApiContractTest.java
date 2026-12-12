@@ -178,11 +178,16 @@ class RagApiContractTest {
 
     @Test
     void everyErrorCodeMapsToItsDocumentedStatusAsAProblemDetail() throws Exception {
-        Map<RagErrorCode, Integer> documented = Map.of(
-                RagErrorCode.INVALID_REQUEST, 400, RagErrorCode.INVALID_CONFIGURATION, 500,
-                RagErrorCode.EMBEDDING_FAILURE, 502, RagErrorCode.RETRIEVAL_FAILURE, 503,
-                RagErrorCode.DATABASE_UNAVAILABLE, 503, RagErrorCode.PROVIDER_TIMEOUT, 504,
-                RagErrorCode.PROVIDER_UNAVAILABLE, 503, RagErrorCode.INTERNAL_ERROR, 500);
+        // M1.4 adds five codes (SA-M1.4-02, docs/milestones/M1.4/SUPERSEDED_TEST_ASSERTIONS.md); the eight
+        // accepted mappings are unchanged and the size check below still forces every new code to be listed.
+        Map<RagErrorCode, Integer> documented = Map.ofEntries(
+                Map.entry(RagErrorCode.INVALID_REQUEST, 400), Map.entry(RagErrorCode.INVALID_CONFIGURATION, 500),
+                Map.entry(RagErrorCode.EMBEDDING_FAILURE, 502), Map.entry(RagErrorCode.RETRIEVAL_FAILURE, 503),
+                Map.entry(RagErrorCode.DATABASE_UNAVAILABLE, 503), Map.entry(RagErrorCode.PROVIDER_TIMEOUT, 504),
+                Map.entry(RagErrorCode.PROVIDER_UNAVAILABLE, 503), Map.entry(RagErrorCode.INTERNAL_ERROR, 500),
+                Map.entry(RagErrorCode.UNAUTHORIZED, 401), Map.entry(RagErrorCode.RATE_LIMITED, 429),
+                Map.entry(RagErrorCode.CALL_BUDGET_EXHAUSTED, 429), Map.entry(RagErrorCode.PROVIDER_DISABLED, 503),
+                Map.entry(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED, 503));
         assertThat(documented).hasSize(RagErrorCode.values().length);
         for (RagErrorCode code : RagErrorCode.values()) {
             doThrow(new RagPipelineException(code, "Safe detail for " + code + ".",

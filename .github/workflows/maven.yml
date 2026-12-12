@@ -3,8 +3,13 @@
 # Scope: the root Maven reactor on JDK 21 (database-migrations, demorag, document-streaming-ingestion-
 # service): the hermetic unit lane offline with no network, then, inside the same mandatory job, the
 # disposable database integration lane (internal Docker network, offline runner without the Docker
-# socket or secrets, pinned-digest fixture databases) and the root compose smoke test. Deferred:
-# Angular build/test, dependency and security scanning (M1.4), evaluation CI (later milestone).
+# socket or secrets, pinned-digest fixture databases) and the root compose smoke test.
+# M1.4 (TEST-004b, DEF-022, SEC-004b, AC-M1.4-05/06/07) adds, as steps of the same required job so that any
+# failure fails "Build and test (JDK 21, root reactor)": a secret scan, the dependency-target and
+# duplicate-class Enforcer self-test, the Maven advisory gate (OSV), the Angular lane (npm ci from the
+# lockfile, npm advisory gate with the bounded DR-TAR-01 exception, production build, unit tests, chat E2E
+# smoke with the axe accessibility gate) and the README commands smoke. Every gate has a negative
+# self-test. Deferred: evaluation CI (later milestone).
 #
 # Security: read-only token for every validation job, no repository secrets referenced, no
 # pull_request_target. Third-party actions are pinned to full commit SHAs (tag in the trailing comment).
@@ -69,6 +74,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # M1.4 (SEC-004b): before any build output exists. gitleaks is pinned by image digest and runs
+      # without network; its self-test requires a planted token to be detected.
+      - name: Secret scan of the working tree (gitleaks; planted token must be detected)
+        run: bash scripts/ci/scan-leaks.sh .
+
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -92,6 +102,25 @@ jobs:
           -Dsurefire.failIfNoSpecifiedTests=false
           -Dit.test=DbItLaneSelfCheckIT
           -Dfailsafe.failIfNoSpecifiedTests=false
+
+      # M1.4 (HD-08b, SEC-004b, ARCH-002): the reactor build above is the positive control of the
+      # dependency-target and duplicate-class rules; these seeded fixtures must each be rejected by them.
+      - name: Dependency target and duplicate-class gate self-test (seeded fixtures must be rejected)
+        run: bash scripts/ci/check-enforcer-self-test.sh
+
+      - name: Maven advisory gate (OSV, all scopes; High, Critical or unknown fails; seeded coordinate must fail)
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/check-maven-advisories.py --self-test
+          python3 scripts/ci/check-maven-advisories.py --seeded-self-test
+          # package in the same invocation, so that the sibling modules resolve from the reactor
+          ./mvnw -B -ntp -q -DskipTests package dependency:list -DoutputFile=target/dependency-list.txt -DappendOutput=false
+          python3 scripts/ci/check-maven-advisories.py --report "$RUNNER_TEMP/osv-maven.json" \
+            database-migrations/target/dependency-list.txt demorag/target/dependency-list.txt \
+            document-streaming-ingestion-service/target/dependency-list.txt
+
+      - name: Dependency usage report (dependency:analyze; informational, not a gate)
+        run: ./mvnw -B -ntp dependency:analyze -DfailOnWarning=false
 
       # REV-B2A-01: the blackhole covers IPv4 and IPv6. The self-tests prove the fail-closed decision for
       # IPv4-only, IPv6-only and dual-stack DNS (emulated resolver) and against the real glibc resolver
@@ -125,6 +154,56 @@ jobs:
       - name: Test evidence (all modules, zero skipped, egress guard)
         run: python3 scripts/ci/check-test-evidence.py build-jdk21.log database-migrations demorag document-streaming-ingestion-service
 
+      # M1.4 frontend lane (TEST-004b, DEF-022, AC-M1.4-05, AC-FR-CHAT-016). Node is pinned; install
+      # scripts are disabled; the lockfile is authoritative.
+      - name: Set up Node.js 24 LTS (chat-ui)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.13.1"
+          cache: npm
+          cache-dependency-path: chat-ui/package-lock.json
+
+      - name: Frontend install from the lockfile (npm ci, no install scripts)
+        working-directory: chat-ui
+        run: npm ci --ignore-scripts --no-fund --no-audit
+
+      # High and Critical fail. The only exception is the owner-approved DR-TAR-01 (22 listed advisories on
+      # tar 7.5.24, development-only, complete ancestry @angular/cli 20.3.43 -> pacote 21.5.1 [-> @npmcli/run-script
+      # 10.0.4 -> node-gyp 12.4.0] -> tar; expires at Angular CLI 22 or 2027-03-11). The exceptions file must equal
+      # the approved record pinned in the script. `npm audit` exits non-zero whenever anything is found, so the
+      # gate decides; it rejects a missing or malformed report. The lifecycle status (ACTIVE, EXPIRED, ENDED,
+      # NOT_APPLICABLE, RETIREMENT_READY, RETIRED) is printed as retirement evidence (REV-G1-03).
+      - name: npm advisory gate (High or Critical fails; bounded DR-TAR-01 exception; seeded cases must fail)
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/check-npm-audit.py --self-test
+          (cd chat-ui && npm audit --json > "$RUNNER_TEMP/npm-audit.json") || true
+          python3 scripts/ci/check-npm-audit.py "$RUNNER_TEMP/npm-audit.json" chat-ui/package-lock.json \
+            --status-json "$RUNNER_TEMP/npm-gate-status.json"
+          cat "$RUNNER_TEMP/npm-gate-status.json"
+
+      - name: Frontend production build
+        working-directory: chat-ui
+        env:
+          NG_CLI_ANALYTICS: "false"
+        run: npx --no-install ng build
+
+      - name: Frontend unit tests (headless Chrome)
+        working-directory: chat-ui
+        env:
+          NG_CLI_ANALYTICS: "false"
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          npx --no-install ng test --watch=false --browsers=ChromeHeadless
+
+      - name: Chat E2E smoke and accessibility gate (axe, 0 critical; seeded violations must fail)
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome)"
+          axe=chat-ui/node_modules/axe-core/axe.min.js
+          node scripts/ci/chat-ui-e2e.mjs --self-test "$chrome" chat-ui/dist/chat-ui/browser "$axe"
+          node scripts/ci/chat-ui-e2e.mjs "$chrome" chat-ui/dist/chat-ui/browser "$axe" "$RUNNER_TEMP/chat-e2e.json"
+
       # M1.1-B, AC-M1.1-02/06: fixture databases on an internal network (no internet route), random
       # per-run credentials, Maven runner offline with no Docker socket and no secrets; only resources
       # labelled with this run's id are removed afterwards.
@@ -141,9 +220,17 @@ jobs:
       - name: Root compose database smoke test (disposable project, refusals, explicit migration)
         run: bash scripts/db/compose-smoke-test.sh
 
+      # M1.4 (AC-M1.4-07, AC-M1.4-08): the README's marked commands, as written, in a disposable project:
+      # database, migration, packaged RAG API with the packaged defaults, then 401, PROVIDER_DISABLED,
+      # metrics behind the key, no question text in the log, and readiness DOWN when the database stops.
+      - name: README commands smoke (database, migration, RAG API, 401, PROVIDER_DISABLED, readiness on outage)
+        run: bash scripts/ci/readme-smoke.sh
+
       - name: Tests left no workspace artifacts (no .env, input, archive or failure folders)
         run: |
-          found=$(find . -path ./.git -prune -o \( -name .env -o -type d \( -name input -o -name archive -o -name failure \) \) -print)
+          # chat-ui/node_modules is the third-party tree installed by npm ci (git-ignored, not written by tests);
+          # it contains a package directory named "input" (@inquirer/input). Every other path is still checked.
+          found=$(find . \( -path ./.git -o -path ./chat-ui/node_modules \) -prune -o \( -name .env -o -type d \( -name input -o -name archive -o -name failure \) \) -print)
           if [ -n "$found" ]; then echo "unexpected paths:"; echo "$found"; exit 1; fi
           git status --porcelain
           [ -z "$(git status --porcelain -- . ':!build-jdk21.log' ':!db-it.log')" ]
@@ -209,8 +296,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # Pre-existing optional step, kept at its existing pin and isolated from the validation jobs.
+      # Pre-existing optional step, isolated from the validation jobs. REV-B2A-06 / DR-DEPGRAPH-01: only the
+      # pin changes, from v2.0.0 (root aggregator only; failed on the multi-module reactor) to v6.0.1, which
+      # supports multi-module projects. Permissions, condition and continue-on-error are unchanged.
       - name: Update dependency graph
-        uses: advanced-security/maven-dependency-submission-action@571e99aab1055c2e71a1e2309b9691de18d6b7d6
+        uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
         with:
           directory: .

@@ -51,13 +51,18 @@
         <camel.version>4.22.3</camel.version>
         <pgvector.version>0.1.4</pgvector.version>
         <okhttp.version>4.12.0</okhttp.version>
-        <pdfbox.version>3.0.0</pdfbox.version>
-        <poi.version>5.2.5</poi.version>
-        <poi-ooxml-schemas.version>4.1.2</poi-ooxml-schemas.version>
-        <xmlbeans.version>5.1.1</xmlbeans.version>
-        <commons-compress.version>1.24.0</commons-compress.version>
-        <commons-collections4.version>4.4</commons-collections4.version>
-        <google-cloud-aiplatform.version>3.34.0</google-cloud-aiplatform.version>
+        <!-- SEC-004b / ARCH-002 (HD-08b, owner-approved exact targets, DEPENDENCY_TARGET_MATRIX v0.5).
+             poi-ooxml-schemas 4.1.2 (1,872 classes duplicated by poi-ooxml-lite) and the unused
+             google-cloud-aiplatform (the only source of guava -jre) are removed. Do not substitute other
+             versions without a new owner decision; the rag-dependency-targets Enforcer rule pins them. -->
+        <pdfbox.version>3.0.8</pdfbox.version>
+        <poi.version>5.5.1</poi.version>
+        <xmlbeans.version>5.3.0</xmlbeans.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
+        <commons-collections4.version>4.5.0</commons-collections4.version>
+        <guava.version>33.8.0-android</guava.version>
+        <failureaccess.version>1.0.3</failureaccess.version>
+        <extra-enforcer-rules.version>1.10.0</extra-enforcer-rules.version>
         <!-- SEC-004a: spring-dotenv 4.0.0 hooks Boot 3's SpringApplicationRunListener signature and silently
              stops loading .env under Boot 4. springboot4-dotenv is the same library's Boot 4 integration. -->
         <springboot4-dotenv.version>5.1.0</springboot4-dotenv.version>
@@ -146,12 +151,6 @@
             </dependency>
             
             <dependency>
-                <groupId>org.apache.poi</groupId>
-                <artifactId>poi-ooxml-schemas</artifactId>
-                <version>${poi-ooxml-schemas.version}</version>
-            </dependency>
-            
-            <dependency>
                 <groupId>org.apache.xmlbeans</groupId>
                 <artifactId>xmlbeans</artifactId>
                 <version>${xmlbeans.version}</version>
@@ -168,11 +167,17 @@
                 <artifactId>commons-collections4</artifactId>
                 <version>${commons-collections4.version}</version>
             </dependency>
-            
+
+            <!-- SEC-004b (HD-08b): demorag keeps the -android variant (brought in by the Google GenAI client). -->
             <dependency>
-                <groupId>com.google.cloud</groupId>
-                <artifactId>google-cloud-aiplatform</artifactId>
-                <version>${google-cloud-aiplatform.version}</version>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>failureaccess</artifactId>
+                <version>${failureaccess.version}</version>
             </dependency>
 
             <!-- Loads a .env file from the working directory into the Spring Environment -->
@@ -225,6 +230,14 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <version>${maven-enforcer-plugin.version}</version>
+                <dependencies>
+                    <!-- ARCH-002: provides the banDuplicateClasses rule. -->
+                    <dependency>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>extra-enforcer-rules</artifactId>
+                        <version>${extra-enforcer-rules.version}</version>
+                    </dependency>
+                </dependencies>
                 <executions>
                     <execution>
                         <id>enforce-java-21-and-maven</id>
@@ -244,6 +257,57 @@
                                     <version>${rag.enforcer.maven.range}</version>
                                     <message>Maven 3.9.0 or newer is required. Use the root wrapper: ./mvnw (Linux/macOS) or .\mvnw.cmd (Windows).</message>
                                 </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <!-- SEC-004b / ARCH-002 (HD-08b): the owner-approved dependency targets are an upper and lower
+                         bound at once. Any other resolved version of these artifacts, the removed poi-ooxml-schemas
+                         and google-cloud-aiplatform, or a guava -jre variant fails the build (all scopes). -->
+                    <execution>
+                        <id>rag-dependency-targets</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>false</skip>
+                            <fail>true</fail>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>org.apache.poi:*</exclude>
+                                        <exclude>org.apache.xmlbeans:xmlbeans</exclude>
+                                        <exclude>org.apache.commons:commons-compress</exclude>
+                                        <exclude>org.apache.commons:commons-collections4</exclude>
+                                        <exclude>org.apache.pdfbox:*</exclude>
+                                        <exclude>com.squareup.okhttp3:okhttp</exclude>
+                                        <exclude>com.google.guava:guava</exclude>
+                                        <exclude>com.google.guava:failureaccess</exclude>
+                                        <exclude>com.google.cloud:google-cloud-aiplatform</exclude>
+                                    </excludes>
+                                    <includes>
+                                        <include>org.apache.poi:poi:${poi.version}</include>
+                                        <include>org.apache.poi:poi-ooxml:${poi.version}</include>
+                                        <include>org.apache.poi:poi-ooxml-lite:${poi.version}</include>
+                                        <include>org.apache.poi:poi-scratchpad:${poi.version}</include>
+                                        <include>org.apache.xmlbeans:xmlbeans:${xmlbeans.version}</include>
+                                        <include>org.apache.commons:commons-compress:${commons-compress.version}</include>
+                                        <include>org.apache.commons:commons-collections4:${commons-collections4.version}</include>
+                                        <include>org.apache.pdfbox:pdfbox:${pdfbox.version}</include>
+                                        <include>org.apache.pdfbox:pdfbox-io:${pdfbox.version}</include>
+                                        <include>org.apache.pdfbox:fontbox:${pdfbox.version}</include>
+                                        <include>com.squareup.okhttp3:okhttp:${okhttp.version}</include>
+                                        <include>com.google.guava:guava:${guava.version}</include>
+                                        <include>com.google.guava:failureaccess:${failureaccess.version}</include>
+                                    </includes>
+                                    <message>SEC-004b / HD-08b: only the owner-approved dependency targets are allowed (DEPENDENCY_TARGET_MATRIX). poi-ooxml-schemas, google-cloud-aiplatform and guava -jre are removed; another version needs a new owner decision.</message>
+                                </bannedDependencies>
+                                <banDuplicateClasses>
+                                    <findAllDuplicates>true</findAllDuplicates>
+                                    <ignoreWhenIdentical>true</ignoreWhenIdentical>
+                                    <message>ARCH-002: two dependencies on the classpath provide the same class.</message>
+                                </banDuplicateClasses>
                             </rules>
                         </configuration>
                     </execution>

@@ -120,6 +120,9 @@ class ConfigurationKeyGuardTest {
     @Test
     void theOwnedEnvironmentNamespacesAreThoseOfTheKnownKeys() {
         assertThat(ConfigurationKeyGuard.ownedEnvironmentPrefixes(ConfigurationKeyGuard.KNOWN_KEYS))
-                .containsExactlyInAnyOrder("RAG_DATABASE_", "RAG_RETRIEVAL_", "RAG_PROMPT_", "RAG_PROVIDER_");
+                // M1.4 (SEC-001, SEC-010) adds the rag.security.* and rag.cors.* namespaces (superseded assertion
+                // SA-M1.4-01, docs/milestones/M1.4/SUPERSEDED_TEST_ASSERTIONS.md).
+                .containsExactlyInAnyOrder("RAG_DATABASE_", "RAG_RETRIEVAL_", "RAG_PROMPT_", "RAG_PROVIDER_",
+                        "RAG_SECURITY_", "RAG_CORS_");
     }
 }

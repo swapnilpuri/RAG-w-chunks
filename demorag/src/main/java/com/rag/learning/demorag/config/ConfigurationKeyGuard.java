@@ -53,7 +53,14 @@ public class ConfigurationKeyGuard implements InitializingBean {
             "rag.retrieval.fetch-adjacent-chunks", "rag.retrieval.adjacent-chunk-count",
             "rag.prompt.max-context-tokens", "rag.prompt.max-prompt-tokens", "rag.prompt.answer-tokens",
             "rag.provider.generation-timeout", "rag.provider.query-embedding-timeout",
-            "rag.provider.failure-threshold", "rag.provider.open-duration", "rag.provider.max-concurrent-calls");
+            "rag.provider.failure-threshold", "rag.provider.open-duration", "rag.provider.max-concurrent-calls",
+            // M1.4: cloud-usage authorization (FR-MDL-013) and the provider budget.
+            "rag.provider.cloud-enabled", "rag.provider.daily-call-budget",
+            // M1.4 (SEC-001, HD-11a): interim API protection; keys as one comma-separated value.
+            "rag.security.enabled", "rag.security.api-keys", "rag.security.rate-limit.requests-per-minute",
+            "rag.security.daily-call-budget",
+            // M1.4 (SEC-010): CORS origins per profile.
+            "rag.cors.allowed-origins");
 
     static final Set<String> GUARDED_PREFIXES = Set.of("rag.", "chunking.");
 

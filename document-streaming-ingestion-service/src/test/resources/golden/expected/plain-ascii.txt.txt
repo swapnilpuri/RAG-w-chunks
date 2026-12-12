@@ -1,0 +1,4 @@
+Synthetic release notes for the payment gateway.
+
+Version 2.4 adds idempotency keys to refund requests.
+Version 2.5 retires the legacy settlement endpoint.

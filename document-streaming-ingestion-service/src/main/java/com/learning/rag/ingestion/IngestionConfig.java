@@ -4,6 +4,7 @@ import com.learning.rag.config.ChunkingProperties;
 import com.learning.rag.config.ConfigurationKeyGuard;
 import com.learning.rag.config.DatabaseSchemaReadiness;
 import com.learning.rag.service.EmbeddingService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,12 +15,30 @@ import java.time.Duration;
 
 /** Wiring of the ingestion pipeline (Batch 2B). */
 @Configuration
+@Slf4j
 @EnableConfigurationProperties(ChunkingProperties.class)
 public class IngestionConfig {
 
-    /** The pipeline's view of the Gemini embedding client (a method reference, so test mocks keep working). */
+    /**
+     * The pipeline's view of the Gemini embedding client (a method reference, so test mocks keep working).
+     *
+     * <p>M1.4 (FR-MDL-013): cloud embedding calls need the explicit flag
+     * {@code rag.ingestion.provider.cloud-enabled=true}; enabling it writes an AUDIT entry. Disabled (the
+     * default), every embedding request is refused with {@link ProviderDisabledException} before the client is
+     * called, and the file fails with the retryable reason code PROVIDER_DISABLED.
+     */
     @Bean
-    public TextEmbedder textEmbedder(EmbeddingService embeddingService) {
+    public TextEmbedder textEmbedder(EmbeddingService embeddingService,
+                                     @Value("${rag.ingestion.provider.cloud-enabled:false}") boolean cloudEnabled) {
+        if (!cloudEnabled) {
+            log.info("Cloud embedding calls are disabled (rag.ingestion.provider.cloud-enabled=false): files fail "
+                    + "with PROVIDER_DISABLED and can be retried after enabling");
+            return text -> {
+                throw new ProviderDisabledException();
+            };
+        }
+        log.warn("AUDIT cloud-provider-usage ENABLED by configuration (rag.ingestion.provider.cloud-enabled=true): "
+                + "document chunks are sent to the external embedding provider");
         return embeddingService::generateEmbedding;
     }
 

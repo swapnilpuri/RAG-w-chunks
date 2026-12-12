@@ -1,0 +1,3 @@
+Page one: credit risk model overview.
+Scores range from 300 to 850.
+Page two: review cadence is quarterly.

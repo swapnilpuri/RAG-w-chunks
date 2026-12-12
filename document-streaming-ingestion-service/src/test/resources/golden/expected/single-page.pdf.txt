@@ -1,0 +1,3 @@
+Architecture decision ADR-0007.
+Context: retries must be idempotent.
+Decision: use idempotency keys.

@@ -91,20 +91,18 @@ public class EmbeddingService {
         // Build request body
         String requestBody = buildGeminiRequestBody(text);
         
-        // Build HTTP request
-        String urlWithKey = config.getGemini().getApiUrl() + "?key=" + config.getGemini().getApiKey();
-        Request request = new Request.Builder()
-                .url(urlWithKey)
-                .post(RequestBody.create(requestBody, MediaType.get("application/json")))
-                .addHeader("Content-Type", "application/json")
-                .build();
+        // M1.4 (SEC-006b): the API key travels in the x-goog-api-key header, never in the URL, so it cannot
+        // leak through URLs in logs, proxies or exception messages.
+        Request request = buildRequest(requestBody);
         
         // Execute request
         try (Response response = httpClient.newCall(request).execute()) {
             if (!response.isSuccessful()) {
-                String errorBody = response.body() != null ? response.body().string() : "No error details";
-                log.error("Gemini API error: {} - {}", response.code(), errorBody);
-                throw new IOException("Gemini API request failed: " + response.code() + " - " + errorBody);
+                // M1.4 (SEC-003): provider error bodies can echo request content; only the status and the body
+                // size are logged and reported.
+                long errorBytes = response.body() != null ? response.body().bytes().length : 0;
+                log.error("Gemini API error: HTTP {} ({} byte error body, not logged)", response.code(), errorBytes);
+                throw new IOException("Gemini API request failed: HTTP " + response.code());
             }
             
             String responseBody = response.body().string();
@@ -112,6 +110,20 @@ public class EmbeddingService {
         }
     }
     
+    /** The embedding request; the key is sent as the {@code x-goog-api-key} header (M1.4, SEC-006b). */
+    Request buildRequest(String requestBody) {
+        String apiKey = config.getGemini().getApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("embedding.gemini.api-key is not configured");
+        }
+        return new Request.Builder()
+                .url(config.getGemini().getApiUrl())
+                .post(RequestBody.create(requestBody, MediaType.get("application/json")))
+                .addHeader("Content-Type", "application/json")
+                .addHeader("x-goog-api-key", apiKey)
+                .build();
+    }
+
     /**
      * Build JSON request body for Gemini API
      * Note: The model is not needed in the body since it's already in the URL
