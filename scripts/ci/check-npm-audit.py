@@ -33,6 +33,12 @@ Lifecycle (REV-G1-03). Each exception is reported with one state:
 An expired, ended, inapplicable or retired exception never waives a vulnerable dependency: the advisories it
 listed are judged like any other. A remediated graph never fails merely because an exception is unused.
 
+Pinned retirement (M2 bounded Angular remediation, 2026-12-12). A retirement is pinned in RETIRED below, like an
+approval: a pinned-retired record can never be re-activated by editing the exceptions file (not even with its exact
+approved fields), and the file must keep listing it under "retired" with the pinned date and its evidence.
+DR-TAR-01 is RETIRED: Angular CLI 22.3.1 removed pacote and node-gyp, the lockfile has no tar, and none of its 22
+advisories is reported. Its approved record stays pinned in APPROVED as the historical, reviewable record.
+
 Usage: check-npm-audit.py <audit.json> <package-lock.json> [--exceptions FILE] [--today YYYY-MM-DD]
                           [--status-json FILE]
        check-npm-audit.py --self-test     (seeded reports that must fail, and the approved cases that must pass)
@@ -79,6 +85,10 @@ APPROVED = {
     },
 }
 APPROVED_ADVISORY_COUNT = {'DR-TAR-01': 22}
+# Pinned retirements: id -> retired_on. DR-TAR-01 retired 2026-12-12 at the verified Angular 22 remediation (CLI
+# 22.3.1, no tar in chat-ui/package-lock.json; the gate reported RETIREMENT_READY). Removing an entry here is a
+# reviewed code change that needs a recorded owner decision.
+RETIRED = {'DR-TAR-01': '2026-12-12'}
 ENTRY_KEYS = {'id', 'approved', 'package', 'version', 'expires', 'expires_when_package_major_at_least',
               'dev_only', 'dependents', 'advisories'}
 RETIRED_KEYS = {'id', 'retired_on', 'evidence'}
@@ -116,8 +126,10 @@ def installed(lock, name):
             if key == f'node_modules/{name}' or key.endswith(f'/node_modules/{name}')}
 
 
-def governance_problems(doc):
-    """Problems with the exceptions file itself: every active entry must equal its approved record."""
+def governance_problems(doc, retired_pins=None):
+    """Problems with the exceptions file itself: every active entry must equal its approved record, and no
+    pinned-retired record may be active or missing from "retired" (retired_pins defaults to RETIRED)."""
+    retired_pins = RETIRED if retired_pins is None else retired_pins
     problems = []
     active = doc.get('exceptions')
     retired = doc.get('retired', [])
@@ -129,6 +141,8 @@ def governance_problems(doc):
         if eid not in APPROVED:
             problems.append(f'exception {eid!r} is not an owner-approved record')
             continue
+        if eid in retired_pins:
+            problems.append(f'exception {eid} was retired on {retired_pins[eid]} and cannot be re-activated')
         if eid in seen:
             problems.append(f'exception {eid} is listed twice')
         seen.add(eid)
@@ -158,6 +172,10 @@ def governance_problems(doc):
             problems.append(f'retired entry {rid}: retired_on is not a date')
         if rid in seen:
             problems.append(f'{rid} is both active and retired')
+    listed = {r.get('id'): r.get('retired_on') for r in retired if isinstance(r, dict)}
+    for rid, day in sorted(retired_pins.items()):
+        if listed.get(rid) != day:
+            problems.append(f'{rid} is retired (pinned {day}) and must stay listed under "retired" with that date')
     return problems
 
 
@@ -201,11 +219,13 @@ def reported_findings(audit):
     return out
 
 
-def check(audit, lock, doc, today):
-    """Returns (violations, waived, reported_moderate, status) for an audit report, lockfile, exceptions file."""
+def check(audit, lock, doc, today, retired_pins=None):
+    """Returns (violations, waived, reported_moderate, status) for an audit report, lockfile, exceptions file.
+    retired_pins defaults to the live RETIRED pins; the self-test passes {} only to replay the pre-retirement
+    (2026-12-11) governance for the historical cases."""
     if not isinstance(audit, dict) or not isinstance(audit.get('vulnerabilities'), dict) or 'metadata' not in audit:
         return ['the npm audit report is missing or malformed (did `npm audit --json` reach the registry?)'], [], [], []
-    governance = governance_problems(doc)
+    governance = governance_problems(doc, retired_pins)
     violations = [f'exceptions file: {p}' for p in governance]
     active_entries = [e for e in doc.get('exceptions', []) if isinstance(e, dict) and e.get('id') in APPROVED]
     if governance:
@@ -319,8 +339,12 @@ def _audit(ids, extra=None, tar=True):
 
 
 def self_test():
-    doc = load_exceptions(DEFAULT_EXCEPTIONS)
-    assert not governance_problems(doc), governance_problems(doc)
+    live = load_exceptions(DEFAULT_EXCEPTIONS)
+    assert not governance_problems(live), governance_problems(live)
+    # The 40 historical cases (REV-G1-02/03) use the pinned approved record as their fixture, because the live
+    # file no longer holds an active entry, and they replay the pre-retirement governance (no retirement pins).
+    doc = {'exceptions': [copy.deepcopy(APPROVED['DR-TAR-01'])], 'retired': []}
+    assert not governance_problems(doc, {}), governance_problems(doc, {})
     ids = APPROVED['DR-TAR-01']['advisories']
     assert len(ids) == 22 and len(set(ids)) == 22
     today = datetime.date(2026, 12, 11)
@@ -437,11 +461,41 @@ def self_test():
         ('an exception both active and retired fails', _audit(ids), _lock(),
          dict(copy.deepcopy(doc), retired=retired_doc['retired']), today, False, None),
     ]
+    assert len(cases) == 40, len(cases)
+    # Historical cases: replayed with no retirement pins (the governance in force when DR-TAR-01 was ACTIVE).
+    cases = [c + ({}, None) for c in cases]
+
+    # -- pinned retirement (M2 bounded Angular remediation, 2026-12-12); live pins and the live exceptions file.
+    final = _lock(cli='22.3.1', without_tar=True)      # Angular CLI 22.3.1: no pacote, node-gyp or tar
+    v21 = _lock(cli='21.2.33')                         # the Angular 21 transitional graph (tar 7.5.24 kept)
+    high = sorted(i for i in ids if i != 'GHSA-p96f-8xj2-g85p')
+    active = {'exceptions': [copy.deepcopy(APPROVED['DR-TAR-01'])], 'retired': []}
+    cases += [
+        ('retired: the final Angular 22 graph passes with the live file', _audit(ids, tar=False), final, live, today,
+         True, 'RETIRED', RETIRED, 0),
+        ('retired: the Angular 20 graph is not waived (21 High tar violations)', _audit(ids), _lock(), live, today,
+         False, 'RETIRED', RETIRED, 21),
+        ('retired: the Angular 21 transitional graph is not waived (21 High tar violations)', _audit(ids), v21, live,
+         today, False, 'RETIRED', RETIRED, 21),
+        ('retired: a new High advisory on the final graph still fails',
+         _audit(ids, {'vite': {'name': 'vite', 'severity': 'high', 'range': '<7', 'via': [dict(new_high, name='vite')]}},
+                tar=False), final, live, today, False, 'RETIRED', RETIRED, 1),
+        ('re-activating the exact approved record (retired entry removed) fails and waives nothing', _audit(ids),
+         _lock(), active, today, False, None, RETIRED, 2 + len(high)),
+        ('re-activating the approved record next to the retired entry fails', _audit(ids), _lock(),
+         dict(copy.deepcopy(active), retired=copy.deepcopy(live['retired'])), today, False, None, RETIRED, None),
+        ('dropping the pinned retired entry fails', _audit(ids, tar=False), final, {'exceptions': [], 'retired': []},
+         today, False, None, RETIRED, 1),
+        ('another retired_on for the pinned record fails', _audit(ids, tar=False), final,
+         {'exceptions': [], 'retired': [dict(live['retired'][0], retired_on='2026-12-13')]}, today, False, None,
+         RETIRED, 1),
+    ]
     failed = 0
-    for name, audit, lock, exc_doc, day, should_pass, expected_state in cases:
-        violations, _, _, status = check(copy.deepcopy(audit), lock, exc_doc, day)
+    for name, audit, lock, exc_doc, day, should_pass, expected_state, pins, count in cases:
+        violations, waived, _, status = check(copy.deepcopy(audit), lock, exc_doc, day, pins)
         state = next((s['state'] for s in status if s['id'] == 'DR-TAR-01'), None)
-        ok = (not violations) == should_pass and (expected_state is None or state == expected_state)
+        ok = (not violations) == should_pass and (expected_state is None or state == expected_state) \
+            and (count is None or len(violations) == count) and (pins is not RETIRED or not waived)
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ('' if ok else f': state={state} violations={violations}'))
     print(f'npm advisory gate self-test: {len(cases) - failed}/{len(cases)} cases behaved as required')
