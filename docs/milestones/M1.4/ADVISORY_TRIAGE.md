@@ -49,7 +49,7 @@ All advisory data below was retrieved on 2026-12-11. CI re-queries it on every r
   - Every other High or Critical advisory fails the required check.
   - The gate rejects a missing or malformed report.
   - There is no blanket suppression and no `--audit-level` change.
-  - 40 seeded self-test cases prove each condition (11 before REV-G1-02/03); each check is mutation-tested.
+  - 40 seeded self-test cases prove each condition (11 before REV-G1-02/03); each check is mutation-tested. *(2026-12-12: the 40 cases are kept unchanged; 8 retirement cases bring the total to 48. See below.)*
   - Lifecycle (REV-G1-03): ACTIVE, EXPIRED, ENDED, NOT_APPLICABLE, RETIREMENT_READY or RETIRED. Only ACTIVE waives. A remediated graph passes as RETIREMENT_READY and the entry is then moved to `retired` with evidence. See [G1_CORRECTIONS.md](G1_CORRECTIONS.md) §3.
 - **Expiry.** Verified Angular 22 remediation or 2027-03-11, whichever comes first. The gate enforces both mechanically.
 
@@ -71,3 +71,11 @@ All advisory data below was retrieved on 2026-12-11. CI re-queries it on every r
 | npm, development toolchain | `tar`: 21 High advisories and 1 Moderate on the approved list, under the DR-TAR-01 exception | **Not clear.** AC-M1.4-03 stays OPEN |
 
 AC-M1.4-03 is **not claimed**. It can pass only after a verified remediation, which is expected with the Angular 22 migration (the target versions need owner approval in M2), or after an owner decision that changes the criterion. See [README.md §8](README.md#8-decisions-required-at-g1).
+
+## Update 2026-12-12: DR-TAR-01 retired (bounded Angular remediation)
+
+On the branch `feature/m2-angular-dependency-remediation`, the Angular 22 migration (CLI 22.3.1) removed `pacote`, `@npmcli/run-script`, `node-gyp` and `tar` from the lockfile. `npm audit` reports 0 High and 0 Critical, and none of the 22 DR-TAR-01 advisories. The gate reported RETIREMENT_READY, and the record was then moved to `retired` and pinned in the script (`RETIRED`).
+
+Of the moderate advisories in §2.2, only `glob` GHSA-c6wh-w8c3-cv3g (Karma toolchain, development-only) remains. The `css-what` advisories are gone.
+
+Full triage: `docs/milestones/M2/ANGULAR_REMEDIATION.md` §5–§6. AC-M1.4-03 stays OPEN until that PR is accepted, merged and post-merge verified.

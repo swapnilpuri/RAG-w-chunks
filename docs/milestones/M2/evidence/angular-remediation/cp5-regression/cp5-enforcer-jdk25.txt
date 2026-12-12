@@ -1,0 +1,42 @@
+openjdk version "25.0.2" 2026-01-20 LTS
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] RAG Multi-Module Parent                                            [pom]
+[INFO] database-migrations                                                [jar]
+[INFO] demorag                                                            [jar]
+[INFO] document-streaming-ingestion-service                               [jar]
+[INFO] 
+[INFO] --------------------< com.rag.learning:rag-parent >---------------------
+[INFO] Building RAG Multi-Module Parent 0.0.1-SNAPSHOT                    [1/4]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ rag-parent ---
+[INFO] 
+[INFO] --- enforcer:3.5.0:enforce (enforce-java-21-and-maven) @ rag-parent ---
+[INFO] Rule 1: org.apache.maven.enforcer.rules.version.RequireMavenVersion passed
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for RAG Multi-Module Parent 0.0.1-SNAPSHOT:
+[INFO] 
+[INFO] RAG Multi-Module Parent ............................ FAILURE [  0.842 s]
+[INFO] database-migrations ................................ SKIPPED
+[INFO] demorag ............................................ SKIPPED
+[INFO] document-streaming-ingestion-service ............... SKIPPED
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.727 s
+[INFO] Finished at: 2026-12-12T06:35:48Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-enforcer-plugin:3.5.0:enforce (enforce-java-21-and-maven) on project rag-parent: 
+[ERROR] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion failed with message:
+[ERROR] Java 21 is the only supported JDK for this project (HD-02). Run the build with a JDK 21, for example by setting JAVA_HOME for the current shell only.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoExecutionException

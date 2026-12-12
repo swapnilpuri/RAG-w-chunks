@@ -1,0 +1,31 @@
+❯ Building...
+✔ Building...
+Application bundle generation failed. [0.865 seconds] - 2026-12-12T06:26:28.293Z
+
+X [ERROR] The 'istanbul-lib-instrument' package is required for code coverage but was not found. Please install the package. [plugin angular-compiler]
+
+    node_modules/@angular/build/src/tools/javascript-transformer/javascript-transformer-worker.js:84:14:
+      84 │         throw new Error(`The 'istanbul-lib-instrument' package is ...
+         ╵               ^
+
+    at instrumentCoverage (<SCRATCH>\w2\chat-ui\node_modules\@angular\build\src\tools\javascript-transformer\javascript-transformer-worker.js:84:15)
+    at async transformJavaScriptImpl (<SCRATCH>\w2\chat-ui\node_modules\@angular\build\src\tools\javascript-transformer\javascript-transformer-worker.js:151:24)
+    at async transformJavaScript (<SCRATCH>\w2\chat-ui\node_modules\@angular\build\src\tools\javascript-transformer\javascript-transformer-worker.js:132:29)
+    at async onMessage (<SCRATCH>\w2\chat-ui\node_modules\piscina\dist\worker.js:180:22)
+
+  This error came from the "onLoad" callback registered here:
+
+    node_modules/@angular/build/src/tools/esbuild/angular/compiler-plugin.js:357:18:
+      357 │             build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async (ar...
+          ╵                   ~~~~~~
+
+    at setup (<SCRATCH>\w2\chat-ui\node_modules\@angular\build\src\tools\esbuild\angular\compiler-plugin.js:357:19)
+    at async handlePlugins (<SCRATCH>\w2\chat-ui\node_modules\esbuild\lib\main.js:1470:20)
+
+  The plugin "angular-compiler" was triggered by this import
+
+    src/app/app.spec.ts:4:20:
+      4 │ import { App } from './app';
+        ╵                     ~~~~~~~
+
+

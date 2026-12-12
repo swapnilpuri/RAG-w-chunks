@@ -1,0 +1,43 @@
+❯ Building...
+✔ Building...
+Initial chunk files  | Names             |  Raw size
+chunk-LLC3AE64.js    | -                 |   2.52 MB | 
+polyfills.js         | polyfills         |   1.04 MB | 
+spec-app.spec.js     | spec-app.spec     | 602.14 kB | 
+jasmine-cleanup-1.js | jasmine-cleanup-1 |  67.20 kB | 
+test_main.js         | test_main         |  21.79 kB | 
+chunk-3FMBEB3S.js    | -                 |   2.13 kB | 
+jasmine-cleanup-0.js | jasmine-cleanup-0 | 519 bytes | 
+styles.css           | styles            | 476 bytes | 
+
+                     | Initial total     |   4.26 MB
+
+Application bundle generation complete. [1.674 seconds] - 2026-12-12T06:26:49.478Z
+
+12 12 2026 00:26:49.578:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+12 12 2026 00:26:49.579:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+12 12 2026 00:26:49.595:INFO [launcher]: Starting browser ChromeHeadless
+12 12 2026 00:26:49.871:INFO [Chrome Headless 158.0.0.0 (Windows 10)]: Connected on socket 0PezjHAZbBCukkdEAAAA with id 32244254
+Chrome Headless 158.0.0.0 (Windows 10): Executed 0 of 7 SUCCESS (0 secs / 0 secs)
+ERROR: 'Error sending message: HTTP', 401
+Chrome Headless 158.0.0.0 (Windows 10): Executed 0 of 7 SUCCESS (0 secs / 0 secs)
+ERROR: 'Error sending message: HTTP', 401
+Chrome Headless 158.0.0.0 (Windows 10): Executed 1 of 7 SUCCESS (0 secs / 0.034 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 2 of 7 SUCCESS (0 secs / 0.036 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 3 of 7 SUCCESS (0 secs / 0.04 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 4 of 7 SUCCESS (0 secs / 0.041 secs)
+ERROR: 'Error sending message: HTTP', 429
+Chrome Headless 158.0.0.0 (Windows 10): Executed 4 of 7 SUCCESS (0 secs / 0.041 secs)
+ERROR: 'Error sending message: HTTP', 429
+Chrome Headless 158.0.0.0 (Windows 10): Executed 5 of 7 SUCCESS (0 secs / 0.043 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 6 of 7 SUCCESS (0 secs / 0.046 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 7 of 7 SUCCESS (0 secs / 0.048 secs)
+Chrome Headless 158.0.0.0 (Windows 10): Executed 7 of 7 SUCCESS (0.054 secs / 0.048 secs)
+TOTAL: 7 SUCCESS
+
+=============================== Coverage summary ===============================
+Statements   : 88.57% ( 31/35 )
+Branches     : 56.66% ( 17/30 )
+Functions    : 85.71% ( 6/7 )
+Lines        : 88.57% ( 31/35 )
+================================================================================

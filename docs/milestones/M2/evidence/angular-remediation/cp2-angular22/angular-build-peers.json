@@ -1,0 +1,66 @@
+{
+  "peerDependencies": {
+    "less": "^4.2.0",
+    "karma": "^6.4.0",
+    "tslib": "^2.3.0",
+    "rollup": "^4.0.0",
+    "vitest": "^4.0.8 || ^5.0.0",
+    "postcss": "^8.4.0",
+    "ng-packagr": "^22.0.0",
+    "typescript": ">=6.0 <6.1",
+    "tailwindcss": "^2.0.0 || ^3.0.0 || ^4.0.0",
+    "@angular/ssr": "^22.3.1",
+    "@angular/core": "^22.0.0",
+    "@angular/compiler": "^22.0.0",
+    "@angular/localize": "^22.0.0",
+    "@angular/compiler-cli": "^22.0.0",
+    "@angular/service-worker": "^22.0.0",
+    "istanbul-lib-instrument": "^6.0.0",
+    "@angular/platform-server": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0"
+  },
+  "peerDependenciesMeta": {
+    "less": {
+      "optional": true
+    },
+    "karma": {
+      "optional": true
+    },
+    "rollup": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    },
+    "postcss": {
+      "optional": true
+    },
+    "ng-packagr": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    },
+    "@angular/ssr": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/localize": {
+      "optional": true
+    },
+    "@angular/service-worker": {
+      "optional": true
+    },
+    "istanbul-lib-instrument": {
+      "optional": true
+    },
+    "@angular/platform-server": {
+      "optional": true
+    },
+    "@angular/platform-browser": {
+      "optional": true
+    }
+  }
+}

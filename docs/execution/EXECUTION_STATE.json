@@ -1,30 +1,63 @@
 {
   "schema": "advancedragstudio.execution_state/1.0",
-  "recorded_at": "2026-12-11",
-  "phase": "WAVE_1_M1.4_MERGED_CONDITIONALLY_ACCEPTED_G1_OPEN_REV-B2A-06_CORRECTION",
+  "recorded_at": "2026-12-12",
+  "phase": "WAVE_2_BOUNDED_ANGULAR_REMEDIATION_IMPLEMENTED_AWAITING_INDEPENDENT_REVIEW",
   "implementation_authorized": true,
   "authorization": "docs/execution/authorization/AUTHORIZATION_2026-12-11_FULL_PROJECT_ACTIVATION.md",
+  "bounded_package_authorization": "DR-NG-MIG bounded Angular dependency remediation (owner, 2026-12-12) with the escalation resolution D1/D2/D3 (owner, 2026-12-12). General M2 is NOT authorized.",
   "previous_state": "docs/execution/EXECUTION_STATE_v0.5_ACTIVATION.json",
-  "baseline_main": "8ddadb7bc42163166c459b9ffc645628c6647f5c",
-  "merged_main": "41908998f99262598c7932af45bf845d191c2887",
-  "merged_tree": "874a8f7c20baad5f5c7244e199ced6a097cd08f6",
-  "accepted_head": "a6fcc37ea5dbce11b3b0af2019a799e11d44d387",
-  "post_merge_ci": "https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48924124188",
-  "branch": "fix/rev-b2a-06-mvnw-discovery",
-  "draft_pr": "The post-merge corrective draft PR from branch fix/rev-b2a-06-mvnw-discovery (REV-B2A-06 and the owner acceptance record).",
-  "head": "See the corrective draft PR head; the exact-head CI evidence is recorded in the PR body.",
+  "baseline_main": "7d3b6e0c4375887d1d080f85701ae231d5bceedf",
+  "baseline_tree": "0528ff3e91a6dff92669803923a272a9c095dad7",
+  "branch": "feature/m2-angular-dependency-remediation",
+  "draft_pr": "The consolidated draft PR from branch feature/m2-angular-dependency-remediation; the exact-head CI evidence is in the PR body and docs/milestones/M2/ANGULAR_REMEDIATION.md section 7.3.",
+  "record": "docs/milestones/M2/ANGULAR_REMEDIATION.md",
+  "checkpoints": [
+    {
+      "id": "CP-0",
+      "status": "VERIFIED",
+      "note": "baseline 7d3b6e0 / tree 0528ff3, no divergence; escalation D1/D2 resolved by the owner 2026-12-12"
+    },
+    {
+      "id": "CP-1",
+      "commit": "a8beef9",
+      "status": "TRANSITIONAL_CONDITIONS_VERIFIED_NON_RELEASABLE",
+      "note": "Angular 21.2.27 / CLI and build 21.2.33; gate FAIL with exactly the 21 High tar advisories of the DR-TAR-01 inventory, 0 Critical; never a remote branch head"
+    },
+    {
+      "id": "CP-2",
+      "commit": "e319fa9",
+      "status": "VERIFIED",
+      "note": "Angular 22.3.3 / CLI and build 22.3.1, TypeScript 6.0.3, zone.js 0.16.3, istanbul-lib-instrument 6.0.3, Node 24.24.0"
+    },
+    {
+      "id": "CP-3",
+      "status": "VERIFIED",
+      "note": "no tar, pacote, node-gyp or @npmcli/run-script; npm audit 0 High, 0 Critical"
+    },
+    {
+      "id": "CP-4",
+      "commit": "460c8d3",
+      "status": "DR-TAR-01_RETIRED",
+      "note": "retired 2026-12-12; pinned retirement; gate self-test 48/48 (40 historical unchanged)"
+    },
+    {
+      "id": "CP-5",
+      "status": "VERIFIED",
+      "note": "full regression; see the record section 7"
+    }
+  ],
   "waves": [
     {
       "wave": 1,
       "scope": "M1.4",
       "gate": "G1",
-      "status": "MERGED_M1.4_CONDITIONALLY_ACCEPTED_G1_NOT_CLOSED"
+      "status": "MERGED_M1.4_CONDITIONALLY_ACCEPTED_POST_MERGE_VERIFIED_G1_CONDITIONALLY_CLOSED"
     },
     {
       "wave": 2,
       "scope": "M2-M3.2",
       "gate": "G2",
-      "status": "NOT_STARTED_BLOCKED_BY_G1_AND_M2_ELIGIBILITY_DECISION"
+      "status": "BOUNDED_ANGULAR_REMEDIATION_IN_REVIEW; GENERAL_M2_NOT_STARTED_NOT_ELIGIBLE (DR-M2-ELIG)"
     },
     {
       "wave": 3,
@@ -44,6 +77,57 @@
       "gate": "G7",
       "status": "NOT_STARTED"
     }
+  ],
+  "g1_closure": {
+    "status": "CONDITIONALLY_CLOSED",
+    "rev_b2a_06": "CLOSED",
+    "m1_4": "CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED",
+    "pr_16": {
+      "accepted_head": "a6fcc37ea5dbce11b3b0af2019a799e11d44d387",
+      "merge": "41908998f99262598c7932af45bf845d191c2887",
+      "tree": "874a8f7c20baad5f5c7244e199ced6a097cd08f6"
+    },
+    "pr_17": {
+      "accepted_head": "d00bf81910deb10576ed775882232e2697147a9b",
+      "merge": "7d3b6e0c4375887d1d080f85701ae231d5bceedf",
+      "tree": "0528ff3e91a6dff92669803923a272a9c095dad7"
+    },
+    "workflow": "https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48936343796/attempts/2",
+    "required_jobs": {
+      "Hygiene (BOM and configuration checks)": "150514591865 success",
+      "Build and test (JDK 21, root reactor)": "150514591032 success",
+      "Enforcer rejects unsupported JDK (JDK 25)": "150514619374 success"
+    },
+    "dependency_submission": "job 150514590316 success; wrapper self-test 21/21; Maven 3.9.12 (approved SHA-256); Java 21; absolute-path mvnw; snapshot for 7d3b6e0 refs/heads/main created at 2026-12-12T05:42:23.401Z; no HTTP status printed or claimed",
+    "dependabot": "enabled by the owner; verified enabled 2026-12-12 (alerts API answers); fixture alert GHSA-xxph-c9ww-hj94 on scripts/ci/enforcer-fixtures/guava-jre/pom.xml is a deliberate negative fixture (owner dismissal pending)",
+    "record": "docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md section 7; docs/milestones/M2/ANGULAR_REMEDIATION.md section 9"
+  },
+  "dr_tar_01": {
+    "state": "RETIRED on this branch (2026-12-12); ACTIVE on main until this PR is merged",
+    "waived_ids": 22,
+    "retired_on": "2026-12-12",
+    "retirement_evidence": "docs/milestones/M2/ANGULAR_REMEDIATION.md section 6",
+    "enforced_by": "scripts/ci/check-npm-audit.py (APPROVED and RETIRED pins) with scripts/ci/npm-audit-exceptions.json",
+    "lifecycle": "ACTIVE | EXPIRED | ENDED | NOT_APPLICABLE | RETIREMENT_READY | RETIRED (only ACTIVE waives)",
+    "never_broadened_or_extended": true
+  },
+  "open_items": [
+    "AC-M1.4-03 OPEN: remediation evidence exists on this branch (0 High/Critical npm, no exception; Maven 0); closes only after independent review, owner acceptance, manual merge and successful post-merge verification.",
+    "AC-M1.1-07 OPEN_NOT_AUTHORIZED.",
+    "AC-M1 OPEN (aggregate).",
+    "AC-FR-QRY-016, AC-FR-CHAT-014, AC-FR-QRY-014: partial evidence; gap remains.",
+    "DR-M2-ELIG: general M2 NOT eligible; reconcile only after this package is accepted, merged and post-merge verified.",
+    "G1-REG OPEN (carried forward): JSON register statuses unchanged; needs a separate authorized register update.",
+    "DR-REV-A-02: DebugController runtime exclusion preserved as approved architecture (owner Wave 2 instruction section 11); REV-A-02 not closed.",
+    "DR-BUDGET-01: interim single-instance budgets; durable and distributed budgets in M3.1."
+  ],
+  "next_eligible_package": "None until the owner accepts and manually merges the bounded Angular remediation PR and post-merge verification succeeds; then AC-M1.4-03 and DR-M2-ELIG are reconciled. General M2, M3.1 and M3.2 are not started.",
+  "recovery": "Re-read docs/execution/MASTER_EXECUTION_PROMPT.md, this file, docs/milestones/M2/ANGULAR_REMEDIATION.md and the draft PR body. Do not merge, force-push protected branches or touch protected resources (pgvector-db, document-streaming-ingestion-service_postgres_data).",
+  "constraints_in_force": [
+    "no paid or external AI-provider calls",
+    "no protected legacy database access",
+    "register statuses change only at G1 after merge",
+    "no auto-merge"
   ],
   "m1_4_work_packages": [
     {
@@ -75,7 +159,7 @@
       "status": "IMPLEMENTED_HANDOFF_IN_PR_BODY"
     }
   ],
-  "open_items_at_g1": [
+  "open_items_at_g1_historical": [
     "AC-M1.4-03 OPEN: DR-TAR-01 risk exception is approved but does not satisfy the criterion (22 waived GHSA IDs, tar 7.5.24 dev-only paths).",
     "AC-M1.1-07 OPEN_NOT_AUTHORIZED.",
     "AC-M1 OPEN (aggregate); not changed by the 2026-12-11 owner decisions.",
@@ -86,22 +170,6 @@
     "DR-NG-RESEQ APPROVED 2026-12-11, subject to approval of the exact DR-NG-MIG migration targets. Not started.",
     "DR-BUDGET-01 DECIDED 2026-12-11: interim single-instance budgets accepted; durable and distributed budgets allocated to M3.1.",
     "DR-KB-PROV CONFIRMED 2026-12-11: synthetic provenance and redistribution rights of AppF_CreditRiskAssessment.docx and Applications.xlsx."
-  ],
-  "dr_tar_01": {
-    "waived_ids": 22,
-    "expires": "2027-03-11 or verified Angular 22 remediation, whichever first",
-    "enforced_by": "scripts/ci/check-npm-audit.py with scripts/ci/npm-audit-exceptions.json",
-    "does_not_satisfy": "AC-M1.4-03",
-    "does_not_permit_m2": true,
-    "lifecycle": "ACTIVE | EXPIRED | ENDED | NOT_APPLICABLE | RETIREMENT_READY | RETIRED (only ACTIVE waives)"
-  },
-  "next_eligible_package": "None. G1 is not closed: REV-B2A-06 must be corrected, merged by the owner and verified on main, and G1 closure is an owner decision. Wave 2 (M2) additionally requires DR-M2-ELIG; the approved DR-NG-RESEQ package additionally requires DR-NG-MIG target approval. DR-TAR-01 does not permit M2.",
-  "recovery": "Re-read docs/execution/MASTER_EXECUTION_PROMPT.md, this file, docs/milestones/M1.4/README.md and the PR #16 body. Do not merge, force-push protected branches or touch protected resources (pgvector-db, document-streaming-ingestion-service_postgres_data).",
-  "constraints_in_force": [
-    "no paid or external AI-provider calls",
-    "no protected legacy database access",
-    "register statuses change only at G1 after merge",
-    "no auto-merge"
   ],
   "g1_review": {
     "reviewed_head": "51f68cafa3ab471abcfda2c1383d6f01508b16e0",
@@ -116,6 +184,13 @@
     "status": "CORRECTIONS_MERGED_M1.4_CONDITIONALLY_ACCEPTED_G1_NOT_CLOSED"
   },
   "merged_pr": "https://github.com/swapnilpuri/RAG-w-chunks/pull/16",
+  "wave_1_post_merge_historical": {
+    "merged_main": "41908998f99262598c7932af45bf845d191c2887",
+    "merged_tree": "874a8f7c20baad5f5c7244e199ced6a097cd08f6",
+    "accepted_head": "a6fcc37ea5dbce11b3b0af2019a799e11d44d387",
+    "post_merge_ci": "https://github.com/swapnilpuri/RAG-w-chunks/actions/runs/48924124188",
+    "corrective_branch": "fix/rev-b2a-06-mvnw-discovery"
+  },
   "owner_decisions_2026_12_11": {
     "record": "docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md section 5; docs/execution/DECISION_REGISTER.md section F",
     "m1_4": "CONDITIONALLY_ACCEPTED at a6fcc37ea5dbce11b3b0af2019a799e11d44d387",
@@ -131,7 +206,7 @@
       "Dependabot alert enablement (owner action)",
       "Dependency-graph submission (REV-B2A-06)"
     ],
-    "still_open": [
+    "still_open_at_the_time": [
       "AC-M1.4-03",
       "AC-M1.1-07",
       "AC-M1",
@@ -143,5 +218,12 @@
       "G1-REG",
       "G1 closure"
     ]
+  },
+  "owner_decisions_2026_12_12": {
+    "g1": "CONDITIONALLY_CLOSED; REV-B2A-06 CLOSED; M1.4 CONDITIONALLY_ACCEPTED, MERGED AND POST-MERGE VERIFIED",
+    "dr_ng_mig": "APPROVED: final 22.3.3 / CLI and build 22.3.1, TypeScript 6.0.3, zone.js 0.16.3, Node 24.24.0; D1 intermediate 21.2.27 / CLI and build 21.2.33 as a non-releasable transitional checkpoint",
+    "d2": "istanbul-lib-instrument 6.0.3 exact, development-only",
+    "d3": "engines ^22.22.3 || ^24.15.0; CI Node 24.24.0; behaviour-preserving schematic edits; no diagnostic suppression",
+    "dr_ng_mig_status": "IMPLEMENTED; awaiting independent review"
   }
 }

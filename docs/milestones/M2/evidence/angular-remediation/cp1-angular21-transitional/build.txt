@@ -1,0 +1,13 @@
+❯ Building...
+✔ Building...
+Initial chunk files   | Names         |  Raw size | Estimated transfer size
+main-E52GTYSP.js      | main          | 271.75 kB |                73.01 kB
+polyfills-5CFQRCPP.js | polyfills     |  34.59 kB |                11.33 kB
+styles-LZ6IPE4F.css   | styles        | 275 bytes |               275 bytes
+
+                      | Initial total | 306.61 kB |                84.62 kB
+
+Application bundle generation complete. [2.585 seconds] - 2026-12-12T06:23:16.185Z
+
+Output location: <SCRATCH>\w2\chat-ui\dist\chat-ui
+

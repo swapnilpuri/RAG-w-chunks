@@ -1,0 +1,16 @@
+tar@7.5.24 dev
+node_modules/tar
+  tar@"^7.5.4" from node-gyp@12.4.0
+  node_modules/node-gyp
+    node-gyp@"^12.1.0" from @npmcli/run-script@10.0.4
+    node_modules/@npmcli/run-script
+      @npmcli/run-script@"^10.0.0" from pacote@21.5.1
+      node_modules/pacote
+        pacote@"21.5.1" from @angular/cli@21.2.33
+        node_modules/@angular/cli
+          dev @angular/cli@"21.2.33" from the root project
+  tar@"^7.4.3" from pacote@21.5.1
+  node_modules/pacote
+    pacote@"21.5.1" from @angular/cli@21.2.33
+    node_modules/@angular/cli
+      dev @angular/cli@"21.2.33" from the root project

@@ -1,0 +1,49 @@
+ok   approved DR-TAR-01 state passes
+ok   the last day before expiry still passes
+ok   a subset of the listed advisories still passes
+ok   a new High advisory on another package fails
+ok   a Critical advisory fails
+ok   an unlisted High advisory on tar fails
+ok   a listed advisory on another package fails
+ok   a listed advisory whose own package is not tar fails
+ok   a malformed report fails
+ok   another tar version fails
+ok   a second tar copy fails
+ok   a third dependent of tar fails
+ok   a direct root devDependency on tar fails
+ok   a root production dependency on tar fails
+ok   a root production dependency on pacote fails
+ok   another package requiring pacote fails
+ok   another package requiring node-gyp fails
+ok   another package requiring @npmcli/run-script fails
+ok   @angular/cli as a root production dependency fails
+ok   another @angular/cli version fails
+ok   tar not marked development-only fails
+ok   pacote not marked development-only fails
+ok   a 23rd advisory id in the file fails
+ok   a missing advisory id in the file fails
+ok   a duplicated advisory id in the file fails
+ok   a later expiry in the file fails
+ok   another version in the file fails
+ok   a widened ancestry in the file fails
+ok   dropping the development-only condition fails
+ok   dropping the Angular 22 end condition fails
+ok   an unapproved exception id fails
+ok   the exception expires after 2027-03-11
+ok   the exception ends at Angular CLI 22 while tar is still vulnerable
+ok   remediated graph (no tar, CLI 22) passes with the exception still listed
+ok   remediated graph passes after expiry with the exception still listed
+ok   remediated tar version (no advisories) passes on CLI 20
+ok   remediated graph passes with the exception retired
+ok   a retired exception never waives the vulnerable graph
+ok   a retired entry without evidence fails
+ok   an exception both active and retired fails
+ok   retired: the final Angular 22 graph passes with the live file
+ok   retired: the Angular 20 graph is not waived (21 High tar violations)
+ok   retired: the Angular 21 transitional graph is not waived (21 High tar violations)
+ok   retired: a new High advisory on the final graph still fails
+ok   re-activating the exact approved record (retired entry removed) fails and waives nothing
+ok   re-activating the approved record next to the retired entry fails
+ok   dropping the pinned retired entry fails
+ok   another retired_on for the pinned record fails
+npm advisory gate self-test: 48/48 cases behaved as required

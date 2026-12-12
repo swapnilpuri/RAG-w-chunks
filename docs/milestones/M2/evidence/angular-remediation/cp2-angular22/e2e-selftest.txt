@@ -1,0 +1,3 @@
+FAIL axe (seeded negative fixture): 0 critical violations (found 2: button-name, image-alt; all impacts: button-name=critical, image-alt=critical)
+PASS self-test: the axe gate rejects a page with critical violations
+axe gate self-test passed

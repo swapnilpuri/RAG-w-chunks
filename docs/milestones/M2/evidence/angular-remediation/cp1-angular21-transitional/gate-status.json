@@ -1,0 +1,63 @@
+{
+  "checked_on": "2026-12-12",
+  "violations": [
+    "GHSA-25mm-r35j-6hgm (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-mhqm-9wj8-w7r4 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-jmj2-9c5q-vw73 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-hqgx-p3r3-2cfg (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-gvrf-jx37-rjv5 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-6wwr-g865-f46r (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-4pf9-5fpx-xmr6 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-3wwj-8j6r-q339 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-98v3-7xjr-fg83 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-wpwg-r92p-fjjh (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-rgjp-p5j7-w36x (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-qv2w-fc3h-pm27 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-mpg7-vg3p-wc3m (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-ffhw-4r4q-5cwv (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-7c32-79xj-j3jp (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-72fp-85cc-g945 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-xm6h-2993-3ch9 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-9hmx-4f52-v64x (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-9239-v992-p74f (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-5qxq-cgm8-6j7r (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]",
+    "GHSA-343g-5v7x-x325 (high) on tar <=8.0.1 [not waived: DR-TAR-01 is NOT_APPLICABLE]"
+  ],
+  "waived": 0,
+  "moderate_or_lower": 8,
+  "exceptions": [
+    {
+      "id": "DR-TAR-01",
+      "state": "NOT_APPLICABLE",
+      "reasons": [
+        "DR-TAR-01: node_modules/pacote is required by ['node_modules/@angular/cli@21.2.33'], approved only for ['node_modules/@angular/cli@20.3.43']"
+      ],
+      "listed_advisories_reported": [
+        "GHSA-25mm-r35j-6hgm",
+        "GHSA-343g-5v7x-x325",
+        "GHSA-3wwj-8j6r-q339",
+        "GHSA-4pf9-5fpx-xmr6",
+        "GHSA-5qxq-cgm8-6j7r",
+        "GHSA-6wwr-g865-f46r",
+        "GHSA-72fp-85cc-g945",
+        "GHSA-7c32-79xj-j3jp",
+        "GHSA-9239-v992-p74f",
+        "GHSA-98v3-7xjr-fg83",
+        "GHSA-9hmx-4f52-v64x",
+        "GHSA-ffhw-4r4q-5cwv",
+        "GHSA-gvrf-jx37-rjv5",
+        "GHSA-hqgx-p3r3-2cfg",
+        "GHSA-jmj2-9c5q-vw73",
+        "GHSA-mhqm-9wj8-w7r4",
+        "GHSA-mpg7-vg3p-wc3m",
+        "GHSA-p96f-8xj2-g85p",
+        "GHSA-qv2w-fc3h-pm27",
+        "GHSA-rgjp-p5j7-w36x",
+        "GHSA-wpwg-r92p-fjjh",
+        "GHSA-xm6h-2993-3ch9"
+      ],
+      "expires": "2027-03-11",
+      "checked_on": "2026-12-12"
+    }
+  ]
+}

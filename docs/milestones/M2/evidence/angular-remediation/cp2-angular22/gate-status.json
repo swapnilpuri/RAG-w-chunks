@@ -1,0 +1,19 @@
+{
+  "checked_on": "2026-12-12",
+  "violations": [],
+  "waived": 0,
+  "moderate_or_lower": 1,
+  "exceptions": [
+    {
+      "id": "DR-TAR-01",
+      "state": "RETIREMENT_READY",
+      "reasons": [
+        "DR-TAR-01 ended: @angular/cli 22.3.1 reached major 22",
+        "none of the 22 listed advisories is reported; tar copies in the lockfile: {}"
+      ],
+      "listed_advisories_reported": [],
+      "expires": "2027-03-11",
+      "checked_on": "2026-12-12"
+    }
+  ]
+}

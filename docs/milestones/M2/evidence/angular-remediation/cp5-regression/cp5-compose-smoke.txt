@@ -1,0 +1,111 @@
+smoke: project=ragsmoke179705743811084 port=127.0.0.1:56035
+preflight: container name 'ragsmoke-179705743811084-postgres' is free
+preflight: volume name 'ragsmoke_179705743811084_pgdata' is free (a new volume will be created and bootstrapped)
+preflight: port 127.0.0.1:56035 is free
+preflight: OK (container=ragsmoke-179705743811084-postgres volume=ragsmoke_179705743811084_pgdata port=127.0.0.1:56035)
+smoke: PASS preflight on free names
+preflight: container name 'ragsmoke-179705743811084-postgres' is free
+preflight: volume name 'ragsmoke_179705743811084_pgdata' is free (a new volume will be created and bootstrapped)
+preflight: port 127.0.0.1:56035 is free
+preflight: OK (container=ragsmoke-179705743811084-postgres volume=ragsmoke_179705743811084_pgdata port=127.0.0.1:56035)
+ Network ragsmoke179705743811084_default Creating 
+ Volume ragsmoke_179705743811084_pgdata Creating 
+ Volume ragsmoke_179705743811084_pgdata Created 
+ Network ragsmoke179705743811084_default Created 
+ Container ragsmoke-179705743811084-postgres Creating 
+ Container ragsmoke-179705743811084-postgres Created 
+ Container ragsmoke-179705743811084-postgres Starting 
+ Container ragsmoke-179705743811084-postgres Started 
+ Container ragsmoke-179705743811084-postgres Waiting 
+ Container ragsmoke-179705743811084-postgres Healthy 
+up: database ready. Next: scripts/db/rag-db.sh migrate
+smoke: PASS start and become healthy (TCP plus bootstrap marker)
+smoke: PASS port bound to loopback only
+smoke: PASS no application tables before the explicit migration
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.FlywayExecutor execute
+INFO: Database: jdbc:postgresql://127.0.0.1:56035/rag_studio (PostgreSQL 17.12)
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory allAppliedMigrations
+INFO: Schema history table "public"."flyway_schema_history" does not exist yet
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbValidate validate
+INFO: Successfully validated 5 migrations (execution time 00:00.017s)
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory create
+INFO: Creating Schema History table "public"."flyway_schema_history" ...
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate migrateGroup
+INFO: Current version of schema "public": << Empty Schema >>
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate doMigrateGroup
+INFO: Migrating schema "public" to version "1 - baseline document schema"
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate doMigrateGroup
+INFO: Migrating schema "public" to version "1.1 - secondary indexes"
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate doMigrateGroup
+INFO: Migrating schema "public" to version "1.2 - runtime grants and status view"
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate doMigrateGroup
+INFO: Migrating schema "public" to version "2 - halfvec hnsw cosine index" [non-transactional]
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate doMigrateGroup
+INFO: Migrating schema "public" to version "3 - ingestion identity and jobs"
+Dec 12, 2026 12:37:33 AM org.flywaydb.core.internal.command.DbMigrate logSummary
+INFO: Successfully applied 5 migrations to schema "public", now at version v3 (execution time 00:00.041s)
+migrate: 5 migration(s) executed, schema version 3
+schema conformance (FULL): CONFORMS
+  fact server_version = 17.12 (Debian 17.12-1.pgdg13+1)
+  fact pgvector_version = 1.0.0
+  fact history_failed = false
+  fact history_table_present = true
+  fact embedding_column_type = vector(3072)
+  fact database = rag_studio
+  fact roles_present = rag_ingest,rag_migrator,rag_reader,rag_schema_owner
+  fact current_user = rag_schema_owner
+  fact ann_index = valid=true,ready=true
+  fact history_versions = 1,1.1,1.2,2,3
+smoke: PASS explicit migration
+schema conformance (FULL): CONFORMS
+  fact ann_index = valid=true,ready=true
+  fact current_user = rag_schema_owner
+  fact roles_present = rag_ingest,rag_migrator,rag_reader,rag_schema_owner
+  fact database = rag_studio
+  fact embedding_column_type = vector(3072)
+  fact history_table_present = true
+  fact history_failed = false
+  fact pgvector_version = 1.0.0
+  fact server_version = 17.12 (Debian 17.12-1.pgdg13+1)
+  fact history_versions = 1,1.1,1.2,2,3
+smoke: PASS full conformance
+Dec 12, 2026 12:37:35 AM org.flywaydb.core.FlywayExecutor execute
+INFO: Database: jdbc:postgresql://127.0.0.1:56035/rag_studio (PostgreSQL 17.12)
+Dec 12, 2026 12:37:35 AM org.flywaydb.core.internal.command.DbValidate validate
+INFO: Successfully validated 5 migrations (execution time 00:00.030s)
+flyway validation: OK
+schema conformance (FULL): CONFORMS
+  fact history_failed = false
+  fact history_table_present = true
+  fact embedding_column_type = vector(3072)
+  fact database = rag_studio
+  fact roles_present = rag_ingest,rag_migrator,rag_reader,rag_schema_owner
+  fact current_user = rag_schema_owner
+  fact ann_index = valid=true,ready=true
+  fact history_versions = 1,1.1,1.2,2,3
+  fact server_version = 17.12 (Debian 17.12-1.pgdg13+1)
+  fact pgvector_version = 1.0.0
+smoke: PASS validate
+Dec 12, 2026 12:37:35 AM org.flywaydb.core.FlywayExecutor execute
+INFO: Database: jdbc:postgresql://127.0.0.1:56035/rag_studio (PostgreSQL 17.12)
+Dec 12, 2026 12:37:36 AM org.flywaydb.core.internal.command.DbValidate validate
+INFO: Successfully validated 5 migrations (execution time 00:00.033s)
+Dec 12, 2026 12:37:36 AM org.flywaydb.core.internal.command.DbMigrate migrateGroup
+INFO: Current version of schema "public": 3
+Dec 12, 2026 12:37:36 AM org.flywaydb.core.internal.command.DbMigrate logSummary
+INFO: Schema "public" is up to date. No migration necessary.
+smoke: PASS second migration executes nothing
+preflight: container 'ragsmoke-179705743811084-postgres' exists and belongs to this project
+preflight: volume 'ragsmoke_179705743811084_pgdata' exists and belongs to this project (existing data is kept; bootstrap does not re-run)
+preflight: port 127.0.0.1:56035 is published by this project's container
+preflight: OK (container=ragsmoke-179705743811084-postgres volume=ragsmoke_179705743811084_pgdata port=127.0.0.1:56035)
+smoke: PASS preflight accepts its own running database
+smoke: PASS refuses a missing password
+smoke: PASS refuses an empty password
+smoke: PASS refuses the protected legacy volume name
+smoke: PASS refuses the protected legacy container name
+smoke: PASS container name collision (another project)
+smoke: PASS volume collision (another project)
+smoke: PASS port collision (another project)
+smoke: failures=0
+smoke: removed this run's container, volume and network only

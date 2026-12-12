@@ -1,0 +1,13 @@
+PASS production build renders the chat title
+PASS conversation is a polite live region
+PASS axe (empty conversation): 0 critical violations (found 0: ; all impacts: none)
+PASS answer is shown (got: Settlement runs at 18:00 UTC.)
+PASS the question is posted as {"query": ...}
+PASS no X-API-Key header is sent when none is configured
+PASS abstention is shown as such (got: No matching information was found in the ingested documents.)
+PASS rate limit shows code, delay and reference (got: Sorry, the request failed (RATE_LIMITED): Too many requests for this API key. Please retry in 30 seconds. Reference: e2e-429)
+PASS input is enabled again after the error
+PASS axe (populated conversation): 0 critical violations (found 0: ; all impacts: none)
+PASS no uncaught page exceptions (0)
+PASS every browser request stays on loopback (none elsewhere)
+chat UI E2E smoke passed

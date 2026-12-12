@@ -1,0 +1,62 @@
+The installed Angular CLI version is outdated.
+Installing a temporary Angular CLI versioned 21.2.33 to perform the update.
+Using package manager: npm
+Collecting installed dependencies...
+Found 21 dependencies.
+Fetching dependency metadata from registry...
+    Updating package.json with dependency @angular/build @ "21.2.33" (was "20.3.43")...
+    Updating package.json with dependency @angular/cli @ "21.2.33" (was "20.3.43")...
+    Updating package.json with dependency @angular/compiler-cli @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/common @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/compiler @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/core @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/forms @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/platform-browser @ "21.2.27" (was "20.3.36")...
+    Updating package.json with dependency @angular/router @ "21.2.27" (was "20.3.36")...
+UPDATE package.json (1208 bytes)
+❯ Cleaning node modules directory
+✔ Cleaning node modules directory
+❯ Installing packages
+✔ Installing packages
+** Executing migrations of package '@angular/cli' **
+
+❯ Remove any karma configuration files that only contain the default content.
+  The default configuration is automatically available without a specific project file.
+  Migration completed (No changes made).
+
+❯ Update 'moduleResolution' to 'bundler' in TypeScript configurations.
+  You can read more about this, here: https://www.typescriptlang.org/tsconfig/#moduleResolution
+  Migration completed (No changes made).
+
+❯ Updates the 'lib' property in tsconfig files to use 'es2022' or a more modern version.
+  Migration completed (No changes made).
+
+** Optional migrations of package '@angular/cli' **
+
+This package has 1 optional migration that can be executed.
+❯ Migrate application projects to the new build system.
+  ng update @angular/cli --name use-application-builder
+
+** Executing migrations of package '@angular/core' **
+
+❯ Adds `BootstrapContext` to `bootstrapApplication` calls in `main.server.ts` to support server rendering.
+  Migration completed (No changes made).
+
+❯ Moves imports of `ApplicationConfig` from `@angular/platform-browser` to `@angular/core`.
+  Migration completed (No changes made).
+
+❯ Migrates deprecated bootstrap options to providers.
+  Migration completed (No changes made).
+
+❯ Converts the entire application to block control flow syntax.
+  Migration completed (No changes made).
+
+❯ Ensures that the Router.lastSuccessfulNavigation signal is now invoked.
+  Migration completed (No changes made).
+
+** Optional migrations of package '@angular/core' **
+
+This package has 1 optional migration that can be executed.
+❯ Replaces usages of the deprecated Router.getCurrentNavigation method with the Router.currentNavigation signal.
+  ng update @angular/core --name router-current-navigation
+

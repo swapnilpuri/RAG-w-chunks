@@ -1,0 +1,17 @@
+{
+  "checked_on": "2026-12-12",
+  "violations": [],
+  "waived": 0,
+  "moderate_or_lower": 1,
+  "exceptions": [
+    {
+      "id": "DR-TAR-01",
+      "state": "RETIRED",
+      "reasons": [
+        "Verified Angular 22 remediation (M2 bounded Angular remediation): @angular/cli 22.3.1 and @angular/build 22.3.1 removed pacote, @npmcli/run-script and node-gyp; chat-ui/package-lock.json installs no tar (npm explain tar: no match); npm audit reports 0 High, 0 Critical and none of the 22 DR-TAR-01 advisories (all are npm tar < 8.0.0/8.0.2 only, GitHub Advisory Database 2026-12-12); the gate reported RETIREMENT_READY before retirement. The approved record stays pinned in check-npm-audit.py (APPROVED) and the retirement is pinned in RETIRED. Evidence: docs/milestones/M2/ANGULAR_REMEDIATION.md."
+      ],
+      "retired_on": "2026-12-12",
+      "checked_on": "2026-12-12"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+Mutation check of the CP-4 gate additions (scripts/ci/check-npm-audit.py at CP-4); each mutant must fail the self-test.
+killed: re-activation check removed (npm advisory gate self-test: 47/48 cases behaved as required)
+killed: pinned retired_on not compared (npm advisory gate self-test: 47/48 cases behaved as required)
+killed: must-stay-listed check removed (npm advisory gate self-test: 45/48 cases behaved as required)
+killed: live pins ignored (npm advisory gate self-test: 45/48 cases behaved as required)
+killed: check() drops the pins (npm advisory gate self-test: 45/48 cases behaved as required)
+killed: waiver regardless of lifecycle state (npm advisory gate self-test: 33/48 cases behaved as required)
