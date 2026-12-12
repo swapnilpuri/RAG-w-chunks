@@ -226,7 +226,7 @@ The stale "G1 open" and "REV-B2A-06 open" statements are reconciled in `docs/exe
 - Karma is deprecated upstream, and Angular 22 offers an optional Vitest migration. Replacing the test runner is out of scope and was not done.
 - Until this PR is merged, `main` still runs Angular 20 with DR-TAR-01 ACTIVE (expiry 2027-03-11).
 - **Dependabot on `main` (observation, 2026-12-12):** 24 open alerts.
-  - 23 are on `chat-ui/package-lock.json` of `main`: the 22 DR-TAR-01 `tar` IDs (17 High shown plus the Medium GHSA-p96f-8xj2-g85p) and the `css-what`, `glob` and `minimatch` moderates. They resolve when this branch is merged; the final lockfile has no `tar`, `css-what` or vulnerable `minimatch`.
+  - 23 are on `chat-ui/package-lock.json` of `main`: 18 of the 22 DR-TAR-01 `tar` IDs (17 High plus the Medium GHSA-p96f-8xj2-g85p; Dependabot does not list GHSA-72fp-85cc-g945, GHSA-9239-v992-p74f, GHSA-9hmx-4f52-v64x or GHSA-xm6h-2993-3ch9) and the `css-what`, `glob` and `minimatch` moderates. They resolve when this branch is merged; the final lockfile has no `tar`, `css-what` or vulnerable `minimatch`.
   - One High is on `scripts/ci/enforcer-fixtures/guava-jre/pom.xml` (`com.google.guava:guava`, GHSA-xxph-c9ww-hj94). That pom is a **deliberate negative fixture**: the enforcer self-test must reject the Guava JRE path (HD-08b). It is never built, deployed or part of the reactor.
   - This finding predates this PR and is outside its scope; the fixture is unchanged. Dismissing the alert as a test fixture (or adding a Dependabot exclusion) is an owner action.
 
