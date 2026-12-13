@@ -112,7 +112,8 @@ class IngestionOwnershipIT {
     }
 
     private static JdbcIngestionStore store(JdbcTemplate jdbc, IngestionOwnership ownership) {
-        return new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), ownership);
+        return new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), ownership,
+                TestEmbeddingProfiles.SYNTHETIC);
     }
 
     private static JdbcIngestionStore store(IngestionOwnership ownership) {

@@ -11,7 +11,6 @@ import com.rag.learning.db.contract.SchemaContract;
 import com.rag.learning.demorag.config.RetrievalProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.util.PGobject;
-import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -150,7 +149,22 @@ public class ChunkRetrievalService {
             dm.file_type,
             dm.total_chunks,
             dm.metadata AS doc_metadata,
-            dm.status AS doc_status""";
+            dm.status AS doc_status,
+            dc.kb_id,
+            dc.source_start,
+            dc.source_end,
+            (SELECT r.id FROM rag_config_version r
+              WHERE r.content_key = dc.embedding_profile_key) AS embedding_profile_id""";
+
+    /**
+     * The access-scope predicate (M3.2, ADR-0007, NFR-DAC-001) on alias {@code dc}, appended to every statement
+     * that can return or count chunks. Parameters, in order: the readable knowledge-base ids ({@code varchar[]})
+     * and the subject. A document with document-ACL rows is visible only when one names the subject. The ACL
+     * check is a subquery, so it reads the same snapshot as the search (REV-B1-04).
+     */
+    static final String SCOPE_PREDICATE = " AND dc.kb_id = ANY (?::varchar[]) AND (NOT EXISTS (SELECT 1 FROM document_acl a "
+            + "WHERE a.document_id = dc.document_id) OR EXISTS (SELECT 1 FROM document_acl a "
+            + "WHERE a.document_id = dc.document_id AND a.subject = ?))";
 
     /**
      * Transaction-local stage-1 settings. Iterative index scans are pinned to {@code strict_order} (the
@@ -162,20 +176,28 @@ public class ChunkRetrievalService {
             "SELECT set_config('hnsw.ef_search', ?, true), set_config('plan_cache_mode', 'force_custom_plan', true), "
                     + "set_config('hnsw.iterative_scan', 'strict_order', true)";
 
-    static final String ANN_CANDIDATES_SQL = "SELECT dc.id FROM document_chunks dc "
-            + "ORDER BY (dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS + ")) <=> ?::halfvec("
-            + SchemaContract.EMBEDDING_DIMENSIONS + ") LIMIT ?";
+    /**
+     * Stage 1. The inner query is the index-ordered HNSW scan of the pre-M3.2 statement, unchanged, so its plan
+     * and recall evidence stay valid; the scope predicate is applied around it in the same statement, so
+     * out-of-scope candidates never leave the database. When the filter leaves fewer candidates than the scope
+     * has usable rows, the underfill check (counted within the scope) falls back to the exact scoped search.
+     */
+    static final String ANN_CANDIDATES_SQL = "SELECT dc.id FROM (SELECT x.id, x.kb_id, x.document_id "
+            + "FROM document_chunks x "
+            + "ORDER BY (x.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS + ")) <=> ?::halfvec("
+            + SchemaContract.EMBEDDING_DIMENSIONS + ") LIMIT ?) dc WHERE TRUE" + SCOPE_PREDICATE;
 
     static final String RERANK_SQL = "SELECT * FROM (SELECT " + CHUNK_COLUMNS
             + ", (dc.embedding <=> ?::vector) AS distance FROM document_chunks dc "
             + "JOIN document_master dm ON dc.document_id = dm.id "
-            + "WHERE dc.id = ANY (?) AND dc.embedding IS NOT NULL) r "
+            + "WHERE dc.id = ANY (?) AND dc.embedding IS NOT NULL" + SCOPE_PREDICATE + ") r "
             + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\"";
 
     static final String EXACT_SQL = "SELECT * FROM (SELECT " + CHUNK_COLUMNS
             + ", (dc.embedding <=> ?::vector) AS distance FROM document_chunks dc "
             + "JOIN document_master dm ON dc.document_id = dm.id "
-            + "WHERE dc.embedding IS NOT NULL AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "') r "
+            + "WHERE dc.embedding IS NOT NULL AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'"
+            + SCOPE_PREDICATE + ") r "
             + "WHERE r.distance <> 'NaN'::float8 ORDER BY r.distance, r.id COLLATE \"C\" LIMIT ?";
 
     /** First statement of every retrieval transaction: pins the tables and their indexes (no snapshot yet). */
@@ -201,17 +223,23 @@ public class ChunkRetrievalService {
      */
     static final String USABLE_ROWS_SQL = "SELECT count(*) FROM (SELECT 1 FROM document_chunks dc "
             + "WHERE dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
-            + ")) > 0 LIMIT ?) usable";
+            + ")) > 0" + SCOPE_PREDICATE + " LIMIT ?) usable";
 
     /** USABLE_ROWS_SQL restricted to READY documents: what a complete READY result can contain. */
     static final String USABLE_READY_ROWS_SQL = "SELECT count(*) FROM (SELECT 1 FROM document_chunks dc "
             + "JOIN document_master dm ON dc.document_id = dm.id WHERE dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY
             + "' AND dc.embedding IS NOT NULL AND l2_norm(dc.embedding::halfvec(" + SchemaContract.EMBEDDING_DIMENSIONS
-            + ")) > 0 LIMIT ?) usable";
+            + ")) > 0" + SCOPE_PREDICATE + " LIMIT ?) usable";
 
-    private static final String FIND_BY_INDEX_SQL = "SELECT " + CHUNK_COLUMNS
+    static final String FIND_BY_INDEX_SQL = "SELECT " + CHUNK_COLUMNS
             + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
-            + "WHERE dc.document_id = ? AND dc.chunk_index = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'";
+            + "WHERE dc.document_id = ? AND dc.chunk_index = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'"
+            + SCOPE_PREDICATE;
+
+    /** One citable chunk by id: READY documents only, within the scope (AC-M3.1-04). */
+    static final String FIND_CITABLE_SQL = "SELECT " + CHUNK_COLUMNS
+            + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
+            + "WHERE dc.id = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'" + SCOPE_PREDICATE;
 
     /**
      * All adjacent chunks of a selection in ONE statement: the wanted (document id, chunk index) pairs are
@@ -221,7 +249,7 @@ public class ChunkRetrievalService {
             + " FROM unnest(?::text[], ?::int[]) AS w(document_id, chunk_index) "
             + "JOIN document_chunks dc ON dc.document_id = w.document_id AND dc.chunk_index = w.chunk_index "
             + "JOIN document_master dm ON dc.document_id = dm.id WHERE dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY
-            + "' ORDER BY dc.document_id COLLATE \"C\", dc.chunk_index";
+            + "'" + SCOPE_PREDICATE + " ORDER BY dc.document_id COLLATE \"C\", dc.chunk_index";
 
     /**
      * Matches (threshold and top-K applied, rank order) and their adjacent chunks, from one snapshot.
@@ -255,9 +283,17 @@ public class ChunkRetrievalService {
      * classified {@link com.rag.learning.db.contract.EmbeddingValidationException}, never adjusted.
      */
     public RetrievalOutcome retrieve(float[] queryEmbedding) {
+        return retrieve(queryEmbedding, RetrievalScope.legacyDefault());
+    }
+
+    /** {@link #retrieve(float[])} within an access scope (M3.2, ADR-0007). */
+    public RetrievalOutcome retrieve(float[] queryEmbedding, RetrievalScope scope) {
         EmbeddingVectors.validate(queryEmbedding);
         String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
-        return snapshotTransaction.execute(status -> search(vectorText));
+        if (scope.empty()) {
+            return new RetrievalOutcome(List.of(), SearchPath.EXACT, null);
+        }
+        return snapshotTransaction.execute(status -> search(vectorText, scope));
     }
 
     /**
@@ -266,24 +302,42 @@ public class ChunkRetrievalService {
      * by one statement. Everything reads one snapshot.
      */
     public Evidence retrieveEvidence(float[] queryEmbedding, int topK, double similarityThreshold, int adjacentWindow) {
+        return retrieveEvidence(queryEmbedding, topK, similarityThreshold, adjacentWindow, RetrievalScope.legacyDefault());
+    }
+
+    /**
+     * {@link #retrieveEvidence(float[], int, double, int)} within an access scope (M3.2, ADR-0007): every
+     * statement carries the scope predicate, so out-of-scope chunks are neither candidates, matches nor
+     * adjacent chunks. An empty scope returns no evidence without querying.
+     */
+    public Evidence retrieveEvidence(float[] queryEmbedding, int topK, double similarityThreshold, int adjacentWindow,
+                                     RetrievalScope scope) {
         if (topK < 1 || adjacentWindow < 0 || adjacentWindow > MAX_ADJACENT_WINDOW) {
             throw new IllegalArgumentException("topK must be >= 1 and adjacentWindow within 0.." + MAX_ADJACENT_WINDOW);
         }
         EmbeddingVectors.validate(queryEmbedding);
         String vectorText = EmbeddingVectors.toPgVectorText(queryEmbedding);
+        if (scope.empty()) {
+            return new Evidence(new RetrievalOutcome(List.of(), SearchPath.EXACT, null), List.of(), List.of());
+        }
         return snapshotTransaction.execute(status -> {
-            RetrievalOutcome outcome = search(vectorText);
+            RetrievalOutcome outcome = search(vectorText, scope);
             List<ChunkResult> matched = outcome.rankedCandidates().stream()
                     .filter(c -> c.getSimilarity() >= similarityThreshold)
                     .limit(topK)
                     .toList();
-            List<ChunkResult> adjacent = adjacentWindow == 0 || matched.isEmpty() ? List.of() : adjacent(matched, adjacentWindow);
+            List<ChunkResult> adjacent = adjacentWindow == 0 || matched.isEmpty() ? List.of()
+                    : adjacent(matched, adjacentWindow, scope);
             return new Evidence(outcome, matched, adjacent);
         });
     }
 
     /** The chunks within {@code window} positions of the matches, excluding the matches; one statement. */
     List<ChunkResult> adjacent(List<ChunkResult> matched, int window) {
+        return adjacent(matched, window, RetrievalScope.legacyDefault());
+    }
+
+    List<ChunkResult> adjacent(List<ChunkResult> matched, int window, RetrievalScope scope) {
         java.util.Set<String> taken = new java.util.HashSet<>();
         for (ChunkResult m : matched) {
             taken.add(m.getDocumentId() + "\u0000" + m.getChunkIndex());
@@ -308,37 +362,43 @@ public class ChunkRetrievalService {
         return jdbcTemplate.query(ADJACENT_SQL, ps -> {
             ps.setArray(1, ps.getConnection().createArrayOf("text", documentIds.toArray()));
             ps.setArray(2, ps.getConnection().createArrayOf("int4", indexes.toArray()));
+            ps.setArray(3, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(4, scope.subject());
         }, this::mapChunkRow);
     }
 
     /** One search inside the caller's snapshot transaction. */
-    private RetrievalOutcome search(String vectorText) {
+    private RetrievalOutcome search(String vectorText, RetrievalScope scope) {
         jdbcTemplate.execute(LOCK_SQL);
         if (properties.getMode() == RetrievalProperties.Mode.EXACT) {
-            return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, null);
+            return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates(), scope), SearchPath.EXACT, null);
         }
         AnnIndexState state = annIndexState();
         if (state != AnnIndexState.USABLE) {
             return fallback(vectorText, state == AnnIndexState.DEFINITION_MISMATCH
-                    ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1);
+                    ? FALLBACK_ANN_INDEX_DEFINITION_MISMATCH : FALLBACK_ANN_INDEX_UNAVAILABLE, -1, scope);
         }
         jdbcTemplate.query(ANN_SETTINGS_SQL, rs -> { }, String.valueOf(properties.getEfSearch()));
         observer.beforeCandidateSelection();
-        List<String> candidateIds = jdbcTemplate.queryForList(ANN_CANDIDATES_SQL, String.class,
-                pgObject("halfvec", vectorText), properties.getCandidates());
+        List<String> candidateIds = jdbcTemplate.query(ANN_CANDIDATES_SQL, ps -> {
+            ps.setObject(1, pgObject("halfvec", vectorText));
+            ps.setInt(2, properties.getCandidates());
+            ps.setArray(3, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(4, scope.subject());
+        }, (rs, n) -> rs.getString(1));
         Integer usable = null;
         if (candidateIds.size() < properties.getCandidates()) {
-            usable = usableRows();
+            usable = usableRows(scope);
             if (candidateIds.size() < usable) {
-                return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size());
+                return fallback(vectorText, FALLBACK_ANN_CANDIDATE_UNDERFILL, candidateIds.size(), scope);
             }
         }
         observer.afterCandidates(candidateIds);
-        List<ChunkResult> reranked = rerank(vectorText, candidateIds);
+        List<ChunkResult> reranked = rerank(vectorText, candidateIds, scope);
         if (reranked.size() != candidateIds.size()) {
             // Legitimate only when stage 1 ran as a scan on a corpus with fewer usable rows than
             // candidates: rows without a usable embedding then sort last and stage 2 drops them.
-            usable = usable == null ? usableRows() : usable;
+            usable = usable == null ? usableRows(scope) : usable;
             if (reranked.size() != usable) {
                 throw new RetrievalConsistencyException("stage 2 re-scored " + reranked.size() + " of "
                         + candidateIds.size() + " stage-1 candidates (" + usable + " usable rows) within one snapshot");
@@ -347,9 +407,9 @@ public class ChunkRetrievalService {
         boolean smallCorpus = usable != null && usable < properties.getCandidates();
         List<ChunkResult> ready = reranked.stream().filter(ChunkRetrievalService::isReady).toList();
         if (ready.size() < reranked.size()) {
-            int usableReady = usableReadyRows();
+            int usableReady = usableReadyRows(scope);
             if (ready.size() < Math.min(properties.getCandidates(), usableReady)) {
-                return fallback(vectorText, FALLBACK_ANN_CANDIDATES_NOT_READY, candidateIds.size());
+                return fallback(vectorText, FALLBACK_ANN_CANDIDATES_NOT_READY, candidateIds.size(), scope);
             }
             smallCorpus = usableReady < properties.getCandidates();
         }
@@ -362,24 +422,31 @@ public class ChunkRetrievalService {
         return SchemaContract.DOCUMENT_STATUS_READY.equals(chunk.getDocumentStatus());
     }
 
-    private int usableReadyRows() {
-        Integer usable = jdbcTemplate.queryForObject(USABLE_READY_ROWS_SQL, Integer.class, properties.getCandidates());
-        return usable == null ? 0 : usable;
+    private int usableReadyRows(RetrievalScope scope) {
+        return count(USABLE_READY_ROWS_SQL, scope);
     }
 
-    private int usableRows() {
-        Integer usable = jdbcTemplate.queryForObject(USABLE_ROWS_SQL, Integer.class, properties.getCandidates());
-        return usable == null ? 0 : usable;
+    private int usableRows(RetrievalScope scope) {
+        return count(USABLE_ROWS_SQL, scope);
     }
 
-    private RetrievalOutcome fallback(String vectorText, String reason, int stageOneCandidates) {
+    private int count(String sql, RetrievalScope scope) {
+        List<Integer> counts = jdbcTemplate.query(sql, ps -> {
+            ps.setArray(1, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(2, scope.subject());
+            ps.setInt(3, properties.getCandidates());
+        }, (rs, n) -> rs.getInt(1));
+        return counts.isEmpty() ? 0 : counts.get(0);
+    }
+
+    private RetrievalOutcome fallback(String vectorText, String reason, int stageOneCandidates, RetrievalScope scope) {
         if (!properties.isFallbackToExact()) {
             throw new RetrievalUnavailableException("Retrieval cannot use the ANN path (" + reason + ", index "
                     + SchemaContract.ANN_INDEX + ") and rag.retrieval.fallback-to-exact is false");
         }
         log.warn("Retrieval fallback to the exact path: reason={} (index {}, stage-1 candidates {})",
                 reason, SchemaContract.ANN_INDEX, stageOneCandidates);
-        return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates()), SearchPath.EXACT, reason,
+        return new RetrievalOutcome(exactSearch(vectorText, properties.getCandidates(), scope), SearchPath.EXACT, reason,
                 stageOneCandidates, false);
     }
 
@@ -404,6 +471,10 @@ public class ChunkRetrievalService {
 
     /** Stage 2: exact full-precision cosine distances of the candidates, deterministic order. */
     List<ChunkResult> rerank(String vectorText, List<String> candidateIds) {
+        return rerank(vectorText, candidateIds, RetrievalScope.legacyDefault());
+    }
+
+    List<ChunkResult> rerank(String vectorText, List<String> candidateIds, RetrievalScope scope) {
         if (candidateIds.isEmpty()) {
             return List.of();
         }
@@ -411,14 +482,26 @@ public class ChunkRetrievalService {
             ps.setObject(1, pgObject("vector", vectorText));
             Array ids = ps.getConnection().createArrayOf("text", candidateIds.toArray());
             ps.setArray(2, ids);
+            ps.setArray(3, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(4, scope.subject());
         }, this::mapChunkRow);
     }
 
     /** The exact reference path over the full-precision column (no index), deterministic order. */
     public List<ChunkResult> exactSearch(String vectorText, int limit) {
+        return exactSearch(vectorText, limit, RetrievalScope.legacyDefault());
+    }
+
+    /** The exact path within an access scope. */
+    public List<ChunkResult> exactSearch(String vectorText, int limit, RetrievalScope scope) {
+        if (scope.empty()) {
+            return List.of();
+        }
         return jdbcTemplate.query(EXACT_SQL, ps -> {
             ps.setObject(1, pgObject("vector", vectorText));
-            ps.setInt(2, limit);
+            ps.setArray(2, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(3, scope.subject());
+            ps.setInt(4, limit);
         }, this::mapChunkRow);
     }
 
@@ -428,13 +511,41 @@ public class ChunkRetrievalService {
      * database failures propagate.
      */
     public Optional<ChunkResult> findChunkByIndex(String documentId, int chunkIndex) {
-        try {
-            return Optional.ofNullable(jdbcTemplate.queryForObject(FIND_BY_INDEX_SQL, this::mapChunkRow,
-                    documentId, chunkIndex));
-        } catch (EmptyResultDataAccessException e) {
+        return findChunkByIndex(documentId, chunkIndex, RetrievalScope.legacyDefault());
+    }
+
+    /** {@link #findChunkByIndex(String, int)} within an access scope: an out-of-scope chunk is "not found". */
+    public Optional<ChunkResult> findChunkByIndex(String documentId, int chunkIndex, RetrievalScope scope) {
+        if (scope.empty()) {
+            return Optional.empty();
+        }
+        List<ChunkResult> rows = jdbcTemplate.query(FIND_BY_INDEX_SQL, ps -> {
+            ps.setString(1, documentId);
+            ps.setInt(2, chunkIndex);
+            ps.setArray(3, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(4, scope.subject());
+        }, this::mapChunkRow);
+        if (rows.isEmpty()) {
             log.debug("Chunk not found: doc={}, idx={}", documentId, chunkIndex);
             return Optional.empty();
         }
+        return Optional.of(rows.get(0));
+    }
+
+    /**
+     * The chunk a citation names, if it is a READY chunk inside the scope (AC-M3.1-04). Outside the scope, missing
+     * and unpublished look the same: empty.
+     */
+    public java.util.Optional<ChunkResult> findCitable(String chunkId, RetrievalScope scope) {
+        if (chunkId == null || chunkId.isBlank() || scope.empty()) {
+            return java.util.Optional.empty();
+        }
+        List<ChunkResult> rows = jdbcTemplate.query(FIND_CITABLE_SQL, ps -> {
+            ps.setString(1, chunkId);
+            ps.setArray(2, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(3, scope.subject());
+        }, this::mapChunkRow);
+        return rows.stream().findFirst();
     }
 
     /** Count of chunks that have an embedding -- used for "why 0 results" diagnostics. */
@@ -457,10 +568,24 @@ public class ChunkRetrievalService {
         chunk.setTotalChunks((Integer) rs.getObject("total_chunks"));
         chunk.setDocMetadata(rs.getString("doc_metadata"));
         chunk.setDocumentStatus(rs.getString("doc_status"));
-        if (rs.getMetaData().getColumnCount() > 11) {
+        chunk.setKnowledgeBaseId(rs.getString("kb_id"));
+        chunk.setSourceStart((Long) rs.getObject("source_start"));
+        chunk.setSourceEnd((Long) rs.getObject("source_end"));
+        chunk.setEmbeddingProfileId(rs.getString("embedding_profile_id"));
+        if (hasColumn(rs, "distance")) {
             chunk.setDistance(rs.getDouble("distance"));
         }
         return chunk;
+    }
+
+    private static boolean hasColumn(ResultSet rs, String label) throws SQLException {
+        java.sql.ResultSetMetaData meta = rs.getMetaData();
+        for (int i = 1; i <= meta.getColumnCount(); i++) {
+            if (label.equals(meta.getColumnLabel(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static PGobject pgObject(String type, String value) {

@@ -20,11 +20,13 @@ class RecoverV2FilterTest {
     @Test
     void onlyPendingLaterMigrationsOfThisBuildAreTolerated() {
         assertThat(RagDbCli.isPendingAfterV2(output("3", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED))).isTrue();
+        assertThat(RagDbCli.isPendingAfterV2(output("4", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED))).isTrue();
+        assertThat(RagDbCli.isPendingAfterV2(output("5", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED))).isTrue();
 
         assertThat(RagDbCli.isPendingAfterV2(output("1.2", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED)))
                 .as("an earlier migration that is not applied").isFalse();
         assertThat(RagDbCli.isPendingAfterV2(output("2", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED))).isFalse();
-        assertThat(RagDbCli.isPendingAfterV2(output("4", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED)))
+        assertThat(RagDbCli.isPendingAfterV2(output("6", CoreErrorCode.RESOLVED_VERSIONED_MIGRATION_NOT_APPLIED)))
                 .as("a version this build does not know").isFalse();
         assertThat(RagDbCli.isPendingAfterV2(output("3", CoreErrorCode.CHECKSUM_MISMATCH))).isFalse();
         assertThat(RagDbCli.isPendingAfterV2(output("3", CoreErrorCode.FAILED_VERSIONED_MIGRATION))).isFalse();

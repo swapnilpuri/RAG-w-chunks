@@ -123,7 +123,8 @@ class IngestionOwnershipEnforcementTest {
     @Test
     void theStoreAndRecoveryCannotBeCreatedWithoutOwnership() {
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(UNREACHABLE_DB));
-        assertThatThrownBy(() -> new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), null))
+        assertThatThrownBy(() -> new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), null,
+                TestEmbeddingProfiles.SYNTHETIC))
                 .isInstanceOf(NullPointerException.class).hasMessageContaining("ingestion ownership is mandatory");
         assertThatThrownBy(() -> new IngestionRecovery(new InMemoryIngestionStore(), null))
                 .isInstanceOf(NullPointerException.class);
@@ -134,7 +135,7 @@ class IngestionOwnershipEnforcementTest {
         // The pool points at a closed port: any database access would fail with a connection error instead.
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(UNREACHABLE_DB));
         JdbcIngestionStore store = new JdbcIngestionStore(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()),
-                new RefusingIngestionOwnership());
+                new RefusingIngestionOwnership(), TestEmbeddingProfiles.SYNTHETIC);
         List<Runnable> writes = List.of(
                 store::requireOwnership,
                 () -> store.startJob("c", "f.md", "md"),

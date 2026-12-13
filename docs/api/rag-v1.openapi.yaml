@@ -22,6 +22,7 @@ paths:
       summary: Ask with the Basic strategy (matched chunks only)
       parameters:
         - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/KnowledgeBase"
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200": { $ref: "#/components/responses/Answer" }
@@ -31,7 +32,7 @@ paths:
         "503": { $ref: "#/components/responses/Problem" }
         "504": { $ref: "#/components/responses/Problem" }
     post:
-      summary: Ask with the Basic strategy, or Enhanced when enhanced is true
+      summary: Ask with the Basic strategy, Enhanced when enhanced is true, or the named registered strategy
       parameters:
         - $ref: "#/components/parameters/CorrelationId"
       requestBody:
@@ -46,6 +47,20 @@ paths:
                 enhanced:
                   description: JSON boolean or the string "true"/"false"; default false.
                   oneOf: [ { type: boolean }, { type: string } ]
+                knowledgeBaseIds:
+                  description: >
+                    M3.2 (ADR-0007), additive. Knowledge bases to search; omitted means every knowledge base the
+                    caller may read. Ids the caller may not read are ignored exactly like unknown ids, so the
+                    response never reveals that a knowledge base exists.
+                  type: array
+                  maxItems: 50
+                  items: { type: string }
+                strategy:
+                  description: >
+                    M3.1 (ADR-0005), additive. A registered strategy name (baseline-dense, baseline-adjacent) or
+                    an exact version id (strategy:<name>:<16 hex>). Cannot be combined with enhanced true; an
+                    unknown strategy is a 400 INVALID_REQUEST before any provider call.
+                  type: string
       responses:
         "200": { $ref: "#/components/responses/Answer" }
         "400": { $ref: "#/components/responses/Problem" }
@@ -58,6 +73,7 @@ paths:
       summary: Ask with the Enhanced strategy (matches first, then adjacent chunks within the token budget)
       parameters:
         - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/KnowledgeBase"
         - $ref: "#/components/parameters/CorrelationId"
       responses:
         "200": { $ref: "#/components/responses/Answer" }
@@ -66,6 +82,261 @@ paths:
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
         "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/traces:
+    get:
+      summary: The caller's own execution traces, newest first (M3.1, ADR-0006)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - name: before
+          in: query
+          required: false
+          description: Paging cursor (the nextCursor of the previous page); traces started strictly before it.
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: A page of trace summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        traceId: { type: string }
+                        endpoint: { type: string }
+                        status: { type: string }
+                        errorCode: { type: string, nullable: true }
+                        startedAt: { type: string, format: date-time }
+                        durationMs: { type: integer }
+                  nextCursor: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/traces/{traceId}:
+    get:
+      summary: One execution trace with its steps (owner or ADMIN only)
+      description: >
+        Query text and answer are REDACTED (length and SHA-256 only) unless rag.trace.capture=FULL, which is
+        refused outside the loopback dev profile. A trace that does not exist and one the caller may not read
+        are both NOT_FOUND.
+      parameters:
+        - { name: traceId, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{32}$" } }
+      responses:
+        "200":
+          description: The trace
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/ask/stream:
+    post:
+      summary: Streaming answer (M3.1, FR-CHAT-005, ADR-0004 §5) as text/event-stream
+      description: >
+        Same body as POST /api/rag/v1/ask (query, enhanced, knowledgeBaseIds, strategy). Events, one per SSE event line,
+        each with a JSON data line - meta {strategy, strategyConfigId, correlationId, traceId?}; token {text} (a text
+        delta, in order); citations {sources} (RagSource items); done {status, strategyId, processingTimeMs,
+        timeToFirstTokenMs}; or error (a Problem with errorCode, correlationId and traceId) instead of citations and
+        done. An abstention is one token. A request that fails validation is a plain 400 problem before the stream.
+        Charged to the question budget. The time to the first token is exported as rag.query.ttft.
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 4000 }
+                enhanced: { oneOf: [ { type: boolean }, { type: string } ] }
+                knowledgeBaseIds: { type: array, maxItems: 50, items: { type: string } }
+                strategy: { type: string }
+      responses:
+        "200":
+          description: The event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/retrieve:
+    post:
+      summary: Retrieval only (M3.1, ADR-0005 §7) - the evidence a strategy version would place in the prompt, without a model call
+      description: >
+        Runs the same query embedding, access scope, retrieval and context selection as the strategy's answer, and
+        stops before generation (WF-012 playground, baseline runner). The query embedding is a provider call, so the
+        request is authenticated and counted against the question budget like /ask. Only evidence inside the
+        caller's scope is returned.
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 4000 }
+                strategy: { type: string, description: "A registered strategy name or version id; default baseline-dense" }
+                knowledgeBaseIds: { type: array, maxItems: 50, items: { type: string } }
+      responses:
+        "200":
+          description: The retrieved evidence
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RagRetrieveResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/citations/{chunkId}:
+    get:
+      summary: Resolve a citation to its stored chunk, span and text (M3.1, AC-M3.1-04)
+      description: >
+        Within the caller's access scope (ADR-0007). A chunk outside the scope, a missing chunk and a chunk of an
+        unpublished document are all NOT_FOUND, so the response reveals nothing beyond the scope.
+      parameters:
+        - { name: chunkId, in: path, required: true, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: The citation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RagCitation" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/audit:
+    get:
+      summary: The audit log, newest first (ADMIN only; ADR-0007 §6)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { $ref: "#/components/responses/AdminResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/principals/{subject}/roles:
+    get:
+      summary: Assigned and effective roles of a principal (ADMIN only)
+      parameters: [ { $ref: "#/components/parameters/Subject" } ]
+      responses:
+        "200": { $ref: "#/components/responses/AdminResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/principals/{subject}/roles/{role}:
+    put:
+      summary: Grant a role (ADMIN only; audited; effective on the next request)
+      parameters: [ { $ref: "#/components/parameters/Subject" }, { name: role, in: path, required: true, schema: { type: string, enum: [KB_EDITOR, EVALUATOR, ADMIN] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Revoke a role (ADMIN only; audited; effective on the next request)
+      parameters: [ { $ref: "#/components/parameters/Subject" }, { name: role, in: path, required: true, schema: { type: string } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/admin/knowledge-bases/{kbId}/grants/{subject}/{permission}:
+    put:
+      summary: Grant READ or WRITE on a knowledge base (ADMIN only; audited)
+      parameters: [ { name: kbId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" }, { name: permission, in: path, required: true, schema: { type: string, enum: [READ, WRITE] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Remove a knowledge-base grant (ADMIN only; audited)
+      parameters: [ { name: kbId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" }, { name: permission, in: path, required: true, schema: { type: string, enum: [READ, WRITE] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/admin/documents/{documentId}/acl/{subject}:
+    put:
+      summary: Restrict a document to a subject (ADMIN only; audited; "nobody" hides it from everyone)
+      parameters: [ { name: documentId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Remove a document-ACL entry (ADMIN only; audited)
+      parameters: [ { name: documentId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/strategies:
+    get:
+      summary: The registered retrieval strategies and their exact version ids (M3.1, ADR-0005; Studio WF-012, WF-014)
+      responses:
+        "200":
+          description: The strategies, in registration order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        configId: { type: string, description: "strategy:<name>:<sha16>" }
+                        legacyId: { type: string, description: The v1 strategyId value }
+                        service: { type: string }
+                        type: { type: string }
+                        parameters: { type: object, additionalProperties: true }
+                        embeddingProfileId: { type: string }
+  /api/rag/v1/knowledge-bases:
+    get:
+      summary: The knowledge bases the caller may read (its default question scope; ADR-0007, Studio scope selector)
+      responses:
+        "200":
+          description: The caller's readable knowledge bases
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, properties: { id: { type: string } } } }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/registry:
+    get:
+      summary: Registered configuration versions, read-only (M3.1, ADR-0005; WF-023)
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [EMBEDDING, MODEL, PROMPT, STRATEGY, PRICE] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        "200":
+          description: Versions ordered by kind, name and newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        kind: { type: string }
+                        name: { type: string }
+                        bodySha256: { type: string }
+                        createdAt: { type: string, format: date-time }
+                        body: { type: object, additionalProperties: true }
+        "400": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/observability/summary:
+    get:
+      summary: In-app summary of this instance's rag.* meters (ADMIN only; ADR-0006 §5, WF-026)
+      description: >
+        Counters, gauges and timers since the instance started. Timer percentiles are the upper bounds of the
+        published histogram buckets (never below the exact value). Served until DR-G2-HD14 approves dashboards.
+      responses:
+        "200":
+          description: The meters
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/rag/v1/health:
     get:
       summary: Liveness and strategy availability (unchanged)
@@ -89,12 +360,25 @@ components:
       in: header
       name: X-API-Key
   parameters:
+    Subject:
+      name: subject
+      in: path
+      required: true
+      schema: { type: string, pattern: "^(apikey:key-[0-9a-f]{8}|oidc:[A-Za-z0-9._@:-]{1,180}|anonymous)$" }
     Query:
       name: query
       in: query
       required: true
       description: The question; required (the former default "What is RAG?" is retired); 1..4000 characters, not blank.
       schema: { type: string, minLength: 1, maxLength: 4000 }
+    KnowledgeBase:
+      name: kb
+      in: query
+      required: false
+      description: M3.2 (ADR-0007), additive and repeatable; same meaning as knowledgeBaseIds in the POST body.
+      schema: { type: array, maxItems: 50, items: { type: string } }
+      style: form
+      explode: true
     CorrelationId:
       name: X-Correlation-Id
       in: header
@@ -102,10 +386,20 @@ components:
       description: Optional client correlation id ([A-Za-z0-9._-]{1,64}); otherwise generated. Echoed in the response header and body.
       schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
   responses:
+    AdminResult:
+      description: >
+        Admin result. A change returns {action, target, changed}: changed is false when the grant already existed or
+        did not exist (PUT and DELETE are idempotent). Every change, refusal (403, audited as DENIED) and failed change
+        is an audit_event row with the actor, target, correlation id and trace id.
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
     Answer:
       description: An answer from evidence (status ANSWERED) or a deterministic abstention (status NO_EVIDENCE)
       headers:
         X-Correlation-Id: { schema: { type: string } }
+        X-Trace-Id: { schema: { type: string } }
+        traceparent: { schema: { type: string } }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/RagResponse" }
@@ -141,8 +435,24 @@ components:
               type: boolean
               description: Adjacent chunks repeating a match or each other are dropped; reported with adjacentChunks
         status: { type: string, enum: [ANSWERED, NO_EVIDENCE] }
-        strategyId: { type: string, enum: [basic-v1, enhanced-v1] }
+        strategyId:
+          type: string
+          enum: [basic-v1, enhanced-v1]
+          description: The v1 id of the built-in strategy (HD-06); a registered extension documents its own value here.
         correlationId: { type: string }
+        traceId:
+          type: string
+          nullable: true
+          description: M3.1 (ADR-0006), additive. The W3C trace id of a traced request (also in X-Trace-Id).
+        strategy:
+          type: string
+          description: M3.1 (ADR-0005), additive. The registry name of the strategy that answered.
+        strategyConfigId:
+          type: string
+          pattern: "^strategy:[a-z0-9][a-z0-9-]{0,62}:[0-9a-f]{16}$"
+          description: >
+            M3.1 (ADR-0005), additive. The exact strategy version: its id changes whenever an effective retrieval
+            parameter or the embedding profile changes.
         sources:
           type: array
           description: The evidence placed in the prompt, in prompt order (empty for NO_EVIDENCE)
@@ -159,6 +469,73 @@ components:
         fileType: { type: string }
         chunkIndex: { type: integer }
         similarity: { type: number, format: double, description: "Cosine similarity, 1 - cosine distance (MATCH only)" }
+        chunkId:
+          type: string
+          description: M3.1 (AC-M3.1-04), additive. The stored chunk; GET /api/rag/v1/citations/{chunkId} resolves it.
+        sourceStart:
+          type: integer
+          format: int64
+          description: M3.1, additive. Start of the chunk in the document's canonical text (UTF-16 code units, inclusive).
+        sourceEnd:
+          type: integer
+          format: int64
+          description: M3.1, additive. End of the chunk in the document's canonical text (exclusive).
+        spanStatus:
+          type: string
+          enum: [RESOLVED, UNAVAILABLE, INCONSISTENT]
+          description: >
+            M3.1, additive. RESOLVED: offsets stored and consistent with the stored text. UNAVAILABLE: ingested
+            before migration V4 (no offsets; filled by a reprocess). INCONSISTENT: an integrity fault.
+    RagRetrieveResponse:
+      type: object
+      required: [query, status, strategy, strategyConfigId, strategyId, processingTimeMs, correlationId, evidence]
+      properties:
+        query: { type: string }
+        status: { type: string, enum: [RETRIEVED, NO_EVIDENCE] }
+        strategy: { type: string }
+        strategyConfigId: { type: string }
+        strategyId: { type: string }
+        retrievalPath: { type: string, enum: [ANN_EXACT_RERANK, EXACT] }
+        fallbackReason: { type: string, nullable: true }
+        processingTimeMs: { type: integer, format: int64 }
+        correlationId: { type: string }
+        traceId: { type: string, nullable: true }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/RagEvidence" }
+    RagEvidence:
+      type: object
+      required: [position, kind, documentId, chunkIndex, spanStatus]
+      properties:
+        position: { type: integer }
+        kind: { type: string, enum: [MATCH, ADJACENT] }
+        rank: { type: integer }
+        chunkId: { type: string }
+        documentId: { type: string }
+        filename: { type: string }
+        fileType: { type: string }
+        chunkIndex: { type: integer }
+        knowledgeBaseId: { type: string }
+        similarity: { type: number, format: double }
+        sourceStart: { type: integer, format: int64 }
+        sourceEnd: { type: integer, format: int64 }
+        spanStatus: { type: string, enum: [RESOLVED, UNAVAILABLE, INCONSISTENT] }
+        text: { type: string, description: The stored chunk text }
+    RagCitation:
+      type: object
+      required: [chunkId, documentId, chunkIndex, spanStatus, text]
+      properties:
+        chunkId: { type: string }
+        documentId: { type: string }
+        filename: { type: string }
+        fileType: { type: string }
+        chunkIndex: { type: integer }
+        knowledgeBaseId: { type: string }
+        embeddingProfileId: { type: string }
+        sourceStart: { type: integer, format: int64 }
+        sourceEnd: { type: integer, format: int64 }
+        spanStatus: { type: string, enum: [RESOLVED, UNAVAILABLE, INCONSISTENT] }
+        text: { type: string, description: "The stored chunk text; RESOLVED means sourceEnd - sourceStart is its length" }
     Problem:
       type: object
       required: [type, title, status, detail, errorCode, correlationId]
@@ -185,6 +562,11 @@ components:
         WWW-Authenticate), RATE_LIMITED 429 and CALL_BUDGET_EXHAUSTED 429 (per API key, with Retry-After),
         PROVIDER_DISABLED 503 (rag.provider.cloud-enabled=false, the default; nothing is sent to a provider) and
         PROVIDER_BUDGET_EXHAUSTED 503 (the service-wide daily provider call budget).
+        M3 (ADR-0006, ADR-0007): NOT_FOUND 404 (an execution trace that does not exist or that the caller may
+        not read: the two are indistinguishable) and FORBIDDEN 403 (an administrative operation without the
+        required role). BUDGET_EXCEEDED 429 (ADR-0009, with Retry-After until 00:00 UTC): a durable usage budget
+        (per request, per principal and day, or global per day) would be exceeded; refused before the provider call.
       enum: [INVALID_REQUEST, INVALID_CONFIGURATION, EMBEDDING_FAILURE, RETRIEVAL_FAILURE, DATABASE_UNAVAILABLE,
              PROVIDER_TIMEOUT, PROVIDER_UNAVAILABLE, INTERNAL_ERROR, UNAUTHORIZED, RATE_LIMITED,
-             CALL_BUDGET_EXHAUSTED, PROVIDER_DISABLED, PROVIDER_BUDGET_EXHAUSTED]
+             CALL_BUDGET_EXHAUSTED, PROVIDER_DISABLED, PROVIDER_BUDGET_EXHAUSTED, NOT_FOUND, FORBIDDEN,
+             BUDGET_EXCEEDED]

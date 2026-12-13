@@ -106,6 +106,9 @@ class EvidenceAssemblyIT {
         registry.add("spring.datasource.password", () -> DisposablePostgres.rolePassword(SchemaContract.ROLE_READER));
         registry.add("rag.database.schema-validation.enabled", () -> "true");
         registry.add("rag.retrieval.top-k", () -> "5");
+        // ADR-0009: the test doubles stand in for the configured models; doubles cost nothing (not real prices).
+        // The real durable budget runs and writes its reservations as rag_reader.
+        registry.add("rag.pricing.models", () -> "gemini-2.5-flash:0:0,gemini-embedding-001:0:0");
         registry.add("rag.retrieval.adjacent-chunk-count", () -> "1");
         // Room for the five matches (~70 tokens each) and only part of the nine neighbours.
         registry.add("rag.prompt.max-context-tokens", () -> "520");
@@ -177,7 +180,7 @@ class EvidenceAssemblyIT {
     }
 
     @Test
-    void allTopKMatchesArePlacedInRankOrderBeforeAnyAdjacentChunk() {
+    void allTopKMatchesArePlacedInRankOrderBeforeAnyAdjacentChunk() throws Exception {
         RagAnswer answer = enhancedRagService.answer("harness question");
 
         assertThat(answer.status()).isEqualTo(RagStatus.ANSWERED);
@@ -196,6 +199,13 @@ class EvidenceAssemblyIT {
         assertThat(rest).first().isEqualTo("alpha-1:adjacent");
         assertThat(system).doesNotContain("gamma-5").doesNotContain("staged-");
         assertThat(answer.evidence()).hasSize(order.size());
+        // The provider calls were reserved in the durable ledger before they were made (ADR-0009).
+        try (Connection c = DisposablePostgres.admin(Server.PG17, database); java.sql.Statement s = c.createStatement();
+             java.sql.ResultSet rs = s.executeQuery("SELECT string_agg(DISTINCT call_kind || ':' || entry, ',' "
+                     + "ORDER BY call_kind || ':' || entry) FROM rag_usage_ledger WHERE subject = 'anonymous'")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getString(1)).isEqualTo("EMBEDDING:RESERVED,GENERATION:RESERVED");
+        }
     }
 
     @Test
@@ -275,7 +285,8 @@ class EvidenceAssemblyIT {
 
     private static void insertChunk(Connection c, String doc, int index, String content, float[] v) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding) VALUES (?, ?, ?, ?, ?)")) {
+                "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, embedding_profile_key) VALUES (?, ?, ?, ?, ?, "
+                        + "(SELECT content_key FROM rag_config_version WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned'))")) {
             ps.setString(1, doc + "-" + index);
             ps.setString(2, doc);
             ps.setInt(3, index);

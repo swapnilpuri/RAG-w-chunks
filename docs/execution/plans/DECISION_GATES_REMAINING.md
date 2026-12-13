@@ -12,9 +12,9 @@ These are owner decisions that the activation reconciliation leaves open. None o
 
 | ID | Decision | Options | Recommended |
 |---|---|---|---|
-| **DR-TAR-01** — **APPROVED 2026-12-11** (bounded; AC-M1.4-03 stays OPEN; does not permit M2); **RETIRED 2026-12-12** on the remediation branch after the verified Angular 22 remediation | `tar` High advisories with no compatible fix on Angular 20 | (a) narrowly scoped exception (TAR_REMEDIATION_ASSESSMENT.md §5) / (b) AC-M1.4-03 stays OPEN until the M2 migration / (c) bring Angular 22 forward into M1.4 | (a), with (b) as the fallback |
-| **DR-M2-ELIG** (pending; *2026-12-12: general M2 not eligible until the bounded Angular remediation PR is accepted, merged and post-merge verified — DECISION_REGISTER §G*) | M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07, AC-M1 OPEN | grant / withhold until remediation | Owner decision; no M2 dependency exception exists |
-| **DR-NG-RESEQ** — **APPROVED 2026-12-11**; DR-NG-MIG targets approved 2026-12-12; **implemented** as the bounded Angular remediation (docs/milestones/M2/ANGULAR_REMEDIATION.md), awaiting review | Bounded Angular remediation before other M2 work, to close AC-M1.4-03 by verified remediation | approve with DR-NG-MIG targets / keep within M2 as planned | Not started |
+| **DR-TAR-01** — **APPROVED 2026-12-11** (bounded; AC-M1.4-03 stays OPEN; does not permit M2); **RETIRED 2026-12-12** on `main` (PR #18) after the verified Angular 22 remediation; AC-M1.4-03 **SATISFIED** | `tar` High advisories with no compatible fix on Angular 20 | (a) narrowly scoped exception (TAR_REMEDIATION_ASSESSMENT.md §5) / (b) AC-M1.4-03 stays OPEN until the M2 migration / (c) bring Angular 22 forward into M1.4 | (a), with (b) as the fallback |
+| **DR-M2-ELIG** — **APPROVED_CONDITION_SATISFIED 2026-12-12** (PR #18 merged and post-merge verified; general M2 AUTHORIZED_TO_PROCEED — DECISION_REGISTER §H) | M2 dependency eligibility with AC-M1.4-03, AC-M1.1-07, AC-M1 OPEN | grant / withhold until remediation | Owner decision; no M2 dependency exception exists |
+| **DR-NG-RESEQ** — **APPROVED 2026-12-11**; DR-NG-MIG targets approved 2026-12-12; **CLOSED 2026-12-12** (merged as PR #18, post-merge verified; DECISION_REGISTER §H) | Bounded Angular remediation before other M2 work, to close AC-M1.4-03 by verified remediation | approve with DR-NG-MIG targets / keep within M2 as planned | Not started |
 | **DR-BUDGET-01** — **DECIDED 2026-12-11**: interim single-instance budgets accepted; durable and distributed budgets allocated to M3.1 | Process-local daily budgets (restart, multiple instances) | accept with a single-instance constraint, durable later (M3.1/M18) / durable counters now (needs a migration) | See G1_CORRECTIONS.md §4 |
 | **DR-KB-PROV** — **CONFIRMED 2026-12-11**: synthetic provenance and redistribution rights; files stay tracked | Provenance of `AppF_CreditRiskAssessment.docx`, `Applications.xlsx` | confirm rights / untrack (HD-03 method) | See G1_CORRECTIONS.md §6.8 |
 | **DR-DEPGRAPH-01** — pin approved and merged in PR #16; post-merge run 48924124188 failed on wrapper discovery (REV-B2A-06 OPEN; correction in `docs/milestones/M1.4/POST_MERGE_REV-B2A-06.md`). **REV-B2A-06 CLOSED 2026-12-12** (run 48936343796 attempt 2; G1 CONDITIONALLY_CLOSED) | REV-B2A-06: change the action pin to v6.0.1 `a64327a7…` (a workflow file change made in M1.4; no permission or setting change) | approve the pin change / keep it failing | Approve |
@@ -22,7 +22,7 @@ These are owner decisions that the activation reconciliation leaves open. None o
 | OWNER-ACTION-DEPENDABOT | Enable Dependabot alerts (approved for the owner to execute) | – | Verified still **disabled** on 2026-12-11 |
 | **G1-REG** (*OPEN, carried forward 2026-12-12; registers unchanged*) | M1-family register status updates at G1 | per AC_EVIDENCE_RECONCILIATION_M1.csv | Update only criteria with traced evidence. 14 need an explicit trace by ID; 3 have partial gaps. |
 
-## C. Later gates (unchanged; carried from v0.4 and the milestone register)
+## C. Later gates (carried from v0.4 and the milestone register; the M2–M3.2 decisions are consolidated in docs/milestones/G2/G2_DECISION_PACKAGE.md)
 
 | Milestone | Gate | Notes |
 |---|---|---|

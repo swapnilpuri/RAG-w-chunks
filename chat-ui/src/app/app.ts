@@ -1,85 +1,72 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Chat, Message, RagProblem } from './services/chat';
+import { filter } from 'rxjs';
+import { ApiClient } from './core/api-client';
+import { SCREEN_GROUPS, SCREENS, Screen } from './core/screens';
+import { Session } from './core/session';
 
+/**
+ * The Studio shell (ADR-0010 §1): the prototype's 8-section sidebar (implemented screens are links, the others are
+ * listed disabled with their milestone), a breadcrumb, the knowledge-base scope selector and the theme toggle.
+ * Each screen renders its own main landmark in the outlet.
+ */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, CommonModule, FormsModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule],
   templateUrl: './app.html',
+  styleUrl: './app.css',
+  // Eager like the original root: the preserved chat page (WF-014) mutates plain fields and relies on the default
+  // checking of its ancestors; an OnPush shell would skip it after an asynchronous reply.
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: './app.css'
 })
-export class App {
-  protected readonly title = signal('Chat Interface');
-  messages: Message[] = [];
-  userInput: string = '';
-  isLoading: boolean = false;
-  private nextId = 0;
+export class App implements OnInit {
+  protected readonly groups = SCREEN_GROUPS;
+  protected readonly session = inject(Session);
+  private readonly api = inject(ApiClient);
+  private readonly router = inject(Router);
 
-  constructor(private chatService: Chat) {}
+  protected readonly knowledgeBases = signal<string[]>([]);
+  protected readonly current = signal<Screen | undefined>(SCREENS.find(s => s.id === 'WF-014'));
+  protected readonly group = computed(() => SCREEN_GROUPS.find(g => g.screens.includes(this.current() as Screen))?.name);
 
-  sendMessage(): void {
-    if (!this.userInput.trim() || this.isLoading) {
-      return;
-    }
-
-    const userMessage: Message = {
-      id: this.nextId++,
-      role: 'user',
-      content: this.userInput,
-      timestamp: new Date()
-    };
-
-    this.messages.push(userMessage);
-    const messageText = this.userInput;
-    this.userInput = '';
-    this.isLoading = true;
-
-    this.chatService.sendMessage(messageText).subscribe({
-      next: (response) => {
-        // NO_EVIDENCE is an abstention (no relevant documents), shown as such; it is not an error.
-        const content = response.status === 'NO_EVIDENCE'
-          ? `No matching information was found in the ingested documents. ${response.response || ''}`.trim()
-          : response.response || 'No response';
-        const assistantMessage: Message = {
-          id: this.nextId++,
-          role: 'assistant',
-          content,
-          timestamp: new Date()
-        };
-        this.messages.push(assistantMessage);
-        this.isLoading = false;
-      },
-      error: (error: HttpErrorResponse) => {
-        // Status only: the response body may echo the question (AC-FR-OBS-012).
-        console.error('Error sending message: HTTP', error.status);
-        // Errors are problem details with a stable errorCode and a correlation id (HD-06).
-        const problem: RagProblem | undefined = typeof error.error === 'object' ? error.error : undefined;
-        const content = problem?.errorCode
-          ? `Sorry, the request failed (${problem.errorCode}): ${problem.detail || problem.message || ''}`.trim()
-            + (error.status === 429 && error.headers?.get('Retry-After')
-              ? ` Please retry in ${error.headers.get('Retry-After')} seconds.` : '')
-            + (problem.correlationId ? ` Reference: ${problem.correlationId}` : '')
-          : `Sorry, there was an error processing your request. Please make sure the backend server is running. ${error.message || error.statusText || 'Unknown error'}`;
-        const errorMessage: Message = {
-          id: this.nextId++,
-          role: 'assistant',
-          content,
-          timestamp: new Date()
-        };
-        this.messages.push(errorMessage);
-        this.isLoading = false;
-      }
+  constructor() {
+    effect(() => document.documentElement.setAttribute('data-theme', this.session.theme()));
+    effect(() => {
+      this.session.apiKey(); // reload the scope list when the key changes
+      void this.loadKnowledgeBases();
+    });
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(e => {
+      const segment = (e as NavigationEnd).urlAfterRedirects.split(/[/?#]/)[1] ?? '';
+      this.current.set(SCREENS.find(s => s.route && s.route === segment) ?? SCREENS.find(s => s.id === 'WF-014'));
     });
   }
 
-  handleKeyPress(event: KeyboardEvent): void {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      this.sendMessage();
+  ngOnInit(): void {
+    document.documentElement.setAttribute('data-theme', this.session.theme());
+  }
+
+  private async loadKnowledgeBases(): Promise<void> {
+    try {
+      const r = await this.api.get<{ items: { id: string }[] }>('/api/rag/v1/knowledge-bases');
+      this.knowledgeBases.set((r.items ?? []).map(i => i.id));
+      if (this.session.knowledgeBase() && !this.knowledgeBases().includes(this.session.knowledgeBase())) {
+        this.session.setKnowledgeBase('');
+      }
+    } catch {
+      this.knowledgeBases.set([]); // no key yet, or an older API: every readable knowledge base is searched
     }
+  }
+
+  protected selectKnowledgeBase(kb: string): void {
+    this.session.setKnowledgeBase(kb);
+  }
+
+  protected toggleTheme(): void {
+    this.session.setTheme(this.session.theme() === 'dark' ? 'light' : 'dark');
+  }
+
+  protected number(screen: Screen): string {
+    return screen.id.slice(3);
   }
 }

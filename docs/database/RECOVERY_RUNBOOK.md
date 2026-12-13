@@ -141,7 +141,8 @@ It drops UNIQUE(filename). It does not change any existing document, chunk or ve
 2. **Run:** `psql` as `rag_migrator`, with `SET ROLE rag_schema_owner`, then the script. It runs in one transaction.
 3. **Refusals (nothing is changed):**
    - a document is not `READY`: start the ingestion service once so that recovery runs (§7), or let the running ingestion finish;
-   - a filename occurs more than once: UNIQUE(filename) cannot be restored without deleting documents, which the script never does. Escalate.
+   - a filename occurs more than once: UNIQUE(filename) cannot be restored without deleting documents, which the script never does. Escalate;
+   - V4 or V5 is still applied: roll them back first (§6.1), V5 before V4.
 4. **Effect:**
    - Kept: documents and chunks.
    - Lost: job rows, hashes and status.
@@ -154,6 +155,35 @@ It drops UNIQUE(filename). It does not change any existing document, chunk or ve
 - `IngestionIdentitySchemaIT.theManualRollbackRestoresTheV2SchemaAndKeepsDocumentsAndChunks`;
 - `…theManualRollbackRefusesDuplicateFilenamesOrPendingDocumentsAndChangesNothing`;
 - `…v3PreservesExistingRowsIdentitiesAndVectorsAndAddsNoHashes`.
+
+## 6.1 V4 and V5 (registry, provenance, traces, usage, knowledge-base scope)
+
+V4 and V5 each run in one transaction. If either fails, nothing of that version is applied: follow §0 and §1.
+
+**What V4 adds** ([ADR-0005](../architecture/decisions/ADR-0005-strategy-registry-and-versioned-configurations.md), [ADR-0006](../architecture/decisions/ADR-0006-observability-and-execution-traces.md), [ADR-0009](../architecture/decisions/ADR-0009-durable-usage-budgets-and-cost-accounting.md)):
+- `rag_config_version`, the immutable, content-addressed registry, with the `legacy-unversioned` embedding profile; each row also carries `content_key`, its 64-bit hash prefix as a `BIGINT` (checked against the body);
+- on `document_chunks`: `embedding_profile_key` (the profile's `content_key`), set to the legacy profile for every existing embedded chunk, and `source_start`/`source_end`, which stay `NULL` for existing chunks (their citations report the span as unavailable);
+- `rag_trace`, `rag_trace_step`, `rag_usage_ledger` (append-only for `rag_reader`), and the definer function `rag_purge_traces(interval)`, which never deletes traces younger than one hour.
+
+**What V5 adds** ([ADR-0007](../architecture/decisions/ADR-0007-identity-knowledge-base-scope-and-authorization.md)):
+- `knowledge_base` with `kb-default` (OPEN); `kb_id` on `document_master` and `document_chunks`, `kb-default` for every existing row, with a composite foreign key that keeps each chunk in its document's knowledge base;
+- `kb_grant`, `document_acl`, `rag_principal_role`, `audit_event`.
+
+V5 records counts and digests of both tables before the change and fails (rolling back) if any differs afterwards; the migration log reports `V5: N documents and M chunks assigned to kb-default without content change`. Neither version changes any document, chunk text or vector.
+
+**Manual rollback** (`rag-manual/rollback-v5.sql`, then `rag-manual/rollback-v4.sql`). Use it only if V5, or V4 and V5, must be removed.
+1. **Preconditions:** both services stopped; a verified backup; a build without the version(s) being removed ready to deploy; `audit_event` exported (V5), and `rag_trace`/`rag_usage_ledger` exported if cost history or trace evidence is needed (V4).
+2. **Run:** `psql` as `rag_migrator`, `SET ROLE rag_schema_owner`, then the script. Each runs in one transaction.
+3. **Refusals (nothing is changed):**
+   - `rollback-v5.sql`: a document belongs to a knowledge base other than `kb-default`, or a document has a document ACL. Removing V5 would make those documents readable by every reader, so the script refuses (access must never widen silently). Reassign or remove them deliberately first, or escalate;
+   - `rollback-v4.sql`: V5 is still applied.
+4. **Effect:**
+   - Kept: documents, chunks and vectors (logical checksums unchanged).
+   - Lost (V5): knowledge bases, grants, role assignments (only the bootstrap administrators remain), document ACLs (none, by precondition), the audit trail.
+   - Lost (V4): registry rows, chunk provenance and spans, traces, the usage ledger.
+   - Removed: the V5 (and V4) history rows. Full conformance then reports the missing objects, so this version of the services does not start; `rag-db.sh migrate` applies them again and the database conforms.
+
+**Evidence:** `KnowledgeBaseScopeMigrationIT` (lossless upgrade of a populated V3 database; composite key; refusals change nothing; rollback V5→V4→V3 shape and forward again with unchanged checksums), `RegistryGrantsIT` (immutability, append-only grants, bounded purge, legacy profile identity), `IngestionIdentitySchemaIT` (V3 rollback after V5 and V4).
 
 ## 7. Interrupted or failed ingestion
 

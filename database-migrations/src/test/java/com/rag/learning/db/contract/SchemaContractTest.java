@@ -29,7 +29,9 @@ class SchemaContractTest {
             "V1_1__secondary_indexes.sql",
             "V1_2__runtime_grants_and_status_view.sql",
             "V2__halfvec_hnsw_cosine_index.sql",
-            "V3__ingestion_identity_and_jobs.sql");
+            "V3__ingestion_identity_and_jobs.sql",
+            "V4__registry_provenance_traces_usage.sql",
+            "V5__knowledge_base_scope_and_access.sql");
 
     @Test
     void manifestListsEveryMigrationInOrderWithFlywayChecksums() {
@@ -44,7 +46,7 @@ class SchemaContractTest {
         assertThat(SchemaContract.migrationManifest())
                 .as("db/rag-migrations-manifest.properties must be updated together with the migrations: %s", computed)
                 .containsExactlyEntriesOf(computed);
-        assertThat(SchemaContract.latestVersion()).isEqualTo("3");
+        assertThat(SchemaContract.latestVersion()).isEqualTo("5");
     }
 
     @Test
@@ -74,14 +76,47 @@ class SchemaContractTest {
                         + "(((embedding)::halfvec(3072)) halfvec_cosine_ops) WITH (m='16', ef_construction='64')");
     }
 
+    /**
+     * The one statement allowed to delete rows: the body of V4's trace-retention function, which runs only
+     * when called (never during migration) and is checked separately below.
+     */
+    private static final String PURGE_FUNCTION_BODY = """
+                WITH deleted AS (
+                    DELETE FROM public.rag_trace
+                     WHERE started_at < CURRENT_TIMESTAMP - GREATEST(retention, INTERVAL '1 hour')
+                    RETURNING 1)
+                SELECT count(*)::integer FROM deleted
+            """;
+
     @Test
     void migrationsNeverCreateExtensionsDropDataOrUseSuperuserFeatures() throws Exception {
         for (String script : SCRIPTS) {
-            String sql = sql(script).toUpperCase();
+            String text = sql(script).replace("\r\n", "\n");
+            if (script.startsWith("V4__")) {
+                assertThat(text).as("the V4 purge function body, exactly once").containsOnlyOnce(PURGE_FUNCTION_BODY);
+                text = text.replace(PURGE_FUNCTION_BODY, "");
+            }
+            String sql = text.toUpperCase();
             assertThat(sql).as(script).doesNotContain("DROP TABLE").doesNotContain("TRUNCATE")
                     .doesNotContain("DELETE FROM").doesNotContain("CREATE EXTENSION").doesNotContain("ALTER SYSTEM")
                     .doesNotContain("CREATE ROLE").doesNotContain("SUPERUSER");
         }
+    }
+
+    /**
+     * V4 (NFR-PRV-003): the purge function deletes only traces (steps follow by cascade), never younger than
+     * one hour, runs as its owner with a fixed search path, and only the query service may execute it.
+     */
+    @Test
+    void theV4PurgeFunctionIsBoundedAndNotPublic() throws Exception {
+        String v4 = sql("V4__registry_provenance_traces_usage.sql").replace("\r\n", "\n");
+        assertThat(PURGE_FUNCTION_BODY).contains("DELETE FROM public.rag_trace\n")
+                .contains("GREATEST(retention, INTERVAL '1 hour')");
+        assertThat(v4).contains("CREATE FUNCTION rag_purge_traces(retention INTERVAL) RETURNS INTEGER\n"
+                        + "    LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public\nAS $$\n" + PURGE_FUNCTION_BODY + "$$;")
+                .contains("REVOKE ALL ON FUNCTION rag_purge_traces(INTERVAL) FROM PUBLIC;")
+                .contains("GRANT EXECUTE ON FUNCTION rag_purge_traces(INTERVAL) TO rag_reader;");
+        assertThat(v4.split("\\$\\$", -1)).as("one dollar-quoted body only").hasSize(3);
     }
 
     /**

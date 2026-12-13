@@ -89,7 +89,8 @@ class RetrievalCorrectnessIT {
             try (PreparedStatement doc = c.prepareStatement(
                     "INSERT INTO document_master (id, filename, file_type, total_chunks) VALUES (?, ?, 'md', 2)");
                  PreparedStatement chunk = c.prepareStatement(
-                         "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding) VALUES (?, ?, ?, ?, ?)")) {
+                         "INSERT INTO document_chunks (id, document_id, chunk_index, content, embedding, embedding_profile_key) VALUES (?, ?, ?, ?, ?, "
+                                 + "(SELECT content_key FROM rag_config_version WHERE kind = 'EMBEDDING' AND name = 'legacy-unversioned'))")) {
                 doc.setString(1, "twins");
                 doc.setString(2, "twins.md");
                 doc.executeUpdate();
@@ -116,6 +117,8 @@ class RetrievalCorrectnessIT {
         registry.add("spring.datasource.username", () -> SchemaContract.ROLE_READER);
         registry.add("spring.datasource.password", () -> DisposablePostgres.rolePassword(SchemaContract.ROLE_READER));
         registry.add("rag.database.schema-validation.enabled", () -> "true");
+        // ADR-0009: the test doubles stand in for the configured models; doubles cost nothing (not real prices).
+        registry.add("rag.pricing.models", () -> "gemini-2.5-flash:0:0,gemini-embedding-001:0:0");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
     }

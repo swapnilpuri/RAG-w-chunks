@@ -28,7 +28,9 @@ class OpenApiDocumentTest {
     @Test
     void everyResponseAndSourceFieldIsDocumented() throws Exception {
         String yaml = document();
-        for (Class<?> type : new Class<?>[] {RagResponse.class, RagSource.class}) {
+        for (Class<?> type : new Class<?>[] {RagResponse.class, RagSource.class,
+                com.rag.learning.demorag.api.RagRetrieveResponse.class, com.rag.learning.demorag.api.RagEvidence.class,
+                com.rag.learning.demorag.api.RagCitation.class}) {
             for (RecordComponent component : type.getRecordComponents()) {
                 assertThat(yaml).as(type.getSimpleName() + "." + component.getName())
                         .containsPattern("(?m)^\\s+" + component.getName() + ":");
@@ -42,6 +44,8 @@ class OpenApiDocumentTest {
         for (RagErrorCode code : RagErrorCode.values()) {
             assertThat(yaml).contains(code.name() + " " + code.status().value());
         }
-        assertThat(yaml).contains("/api/rag/v1/ask:", "/api/rag/v1/ask-enhanced:", "/api/rag/v1/health:");
+        assertThat(yaml).contains("/api/rag/v1/ask:", "/api/rag/v1/ask-enhanced:", "/api/rag/v1/health:",
+                "/api/rag/v1/retrieve:", "/api/rag/v1/citations/{chunkId}:", "/api/rag/v1/traces:", "/api/rag/v1/ask/stream:",
+                "/api/rag/v1/admin/audit:");
     }
 }

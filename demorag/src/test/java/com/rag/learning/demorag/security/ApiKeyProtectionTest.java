@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.security;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.api.RagStatus;
 import com.rag.learning.demorag.service.RagAnswer;
 import com.rag.learning.demorag.service.RagService;
@@ -58,12 +59,12 @@ class ApiKeyProtectionTest {
                         .header("X-API-Key", "not-a-configured-key-0123456789"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/rag/v1/ask-enhanced").param("query", "q")).andExpect(status().isUnauthorized());
-        verify(ragService, never()).answer(anyString());
+        verify(ragService, never()).answer(RagQueryMatchers.anyQuery());
     }
 
     @Test
     void aValidKeyIsAnswered() throws Exception {
-        when(ragService.answer("q")).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
+        when(ragService.answer(RagQueryMatchers.query("q"))).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
                 null, null));
         mvc.perform(get("/api/rag/v1/ask").param("query", "q").header("X-API-Key", KEY))
                 .andExpect(status().isOk())

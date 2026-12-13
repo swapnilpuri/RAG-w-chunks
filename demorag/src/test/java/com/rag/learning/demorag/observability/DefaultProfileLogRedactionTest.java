@@ -60,6 +60,14 @@ class DefaultProfileLogRedactionTest {
     @MockitoBean
     ChunkRetrievalService retrieval;
 
+    /** Hermetic context (no database): the M3.2 scope lookup returns the default knowledge base. */
+    @MockitoBean
+    com.rag.learning.demorag.access.AccessScopeResolver scopes;
+
+    /** SA-M3-14: the durable budget needs the database; here it admits every call (returns no reservation). */
+    @MockitoBean
+    com.rag.learning.demorag.usage.BudgetGuard usageBudget;
+
     static float[] unit() {
         float[] v = new float[3072];
         v[0] = 1f;
@@ -81,10 +89,11 @@ class DefaultProfileLogRedactionTest {
     @Test
     void neitherQueryEvidenceNorAnswerIsLogged(CapturedOutput output) throws Exception {
         when(embeddingService.generateEmbedding(anyString())).thenReturn(unit());
+        when(scopes.resolve(any(), any())).thenReturn(com.rag.learning.demorag.service.RetrievalScope.legacyDefault());
         List<ChunkResult> matched = List.of(chunk());
         doReturn(new ChunkRetrievalService.Evidence(new ChunkRetrievalService.RetrievalOutcome(matched,
                 ChunkRetrievalService.SearchPath.ANN_EXACT_RERANK, null), matched, List.of()))
-                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt());
+                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt(), any(com.rag.learning.demorag.service.RetrievalScope.class));
         when(chatModel.stream(any(Prompt.class)))
                 .thenReturn(Flux.just(new ChatResponse(List.of(new Generation(new AssistantMessage(ANSWER))))));
 
@@ -95,14 +104,14 @@ class DefaultProfileLogRedactionTest {
         // Abstention path.
         doReturn(new ChunkRetrievalService.Evidence(new ChunkRetrievalService.RetrievalOutcome(List.of(),
                 ChunkRetrievalService.SearchPath.ANN_EXACT_RERANK, null), List.of(), List.of()))
-                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt());
+                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt(), any(com.rag.learning.demorag.service.RetrievalScope.class));
         mvc.perform(get("/api/rag/v1/ask").param("query", QUERY)).andExpect(status().isOk());
 
         // Provider failure whose message echoes the query and the evidence (as some provider errors do).
         reset(chatModel);
         doReturn(new ChunkRetrievalService.Evidence(new ChunkRetrievalService.RetrievalOutcome(matched,
                 ChunkRetrievalService.SearchPath.ANN_EXACT_RERANK, null), matched, List.of()))
-                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt());
+                .when(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), anyInt(), any(com.rag.learning.demorag.service.RetrievalScope.class));
         when(chatModel.stream(any(Prompt.class))).thenThrow(
                 new IllegalStateException("provider rejected prompt: " + QUERY + " / " + EVIDENCE));
         mvc.perform(get("/api/rag/v1/ask").param("query", QUERY)).andExpect(status().is5xxServerError());

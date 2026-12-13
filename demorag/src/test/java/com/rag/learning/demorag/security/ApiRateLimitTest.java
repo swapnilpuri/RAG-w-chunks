@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.security;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.api.RagStatus;
 import com.rag.learning.demorag.service.RagAnswer;
 import com.rag.learning.demorag.service.RagService;
@@ -40,7 +41,7 @@ class ApiRateLimitTest {
 
     @Test
     void theThirdRequestInAMinuteIsRateLimited() throws Exception {
-        when(ragService.answer("q")).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
+        when(ragService.answer(RagQueryMatchers.query("q"))).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, "none", "basic-v1", List.of(),
                 null, null));
         int ok = 0;
         int limited = 0;
@@ -60,6 +61,6 @@ class ApiRateLimitTest {
             }
         }
         org.assertj.core.api.Assertions.assertThat(limited).isEqualTo(1);
-        verify(ragService, times(ok)).answer("q");
+        verify(ragService, times(ok)).answer(RagQueryMatchers.query("q"));
     }
 }

@@ -111,7 +111,7 @@ class IngestionIdentitySchemaIT {
 
         CliResult migrated = DisposablePostgres.cli(db, MIGRATOR, "migrate", "--expected-database", db);
         assertThat(migrated.exitCode()).as(migrated.output()).isEqualTo(RagDbCli.OK);
-        assertThat(migrated.output()).contains("1 migration(s) executed, schema version 3")
+        assertThat(migrated.output()).contains("3 migration(s) executed, schema version 5")
                 .contains("schema conformance (FULL): CONFORMS");
 
         assertThat(checksum(db).differences(before)).as("existing data unchanged by V3").isEmpty();
@@ -129,7 +129,7 @@ class IngestionIdentitySchemaIT {
         try (Connection c = DisposablePostgres.admin(Server.PG17, fresh)) {
             ConformanceReport report = SchemaConformanceChecker.check(c, ConformanceMode.FULL);
             assertThat(report.issues()).isEmpty();
-            assertThat(report.facts()).containsEntry("history_versions", "1,1.1,1.2,2,3");
+            assertThat(report.facts()).containsEntry("history_versions", "1,1.1,1.2,2,3,4,5");
         }
         try (Connection c = DisposablePostgres.connect(fresh, SchemaContract.ROLE_INGEST)) {
             assertThat(RuntimeSchemaVerifier.verify(c, RuntimeSchemaVerifier.Access.READ_WRITE).runtimeRole())
@@ -247,9 +247,19 @@ class IngestionIdentitySchemaIT {
     // ------------------------------------------------------------------ manual rollback
 
     private static void runRollback(String db) throws Exception {
+        runManual(db, "rollback-v3.sql");
+    }
+
+    /** V3 is rolled back only after the later migrations (V5, then V4) were rolled back. */
+    private static void rollbackToV3(String db) throws Exception {
+        runManual(db, "rollback-v5.sql");
+        runManual(db, "rollback-v4.sql");
+    }
+
+    private static void runManual(String db, String script) throws Exception {
         try (Connection c = DisposablePostgres.connect(db, MIGRATOR); Statement s = c.createStatement()) {
             s.execute("SET ROLE " + SchemaContract.ROLE_SCHEMA_OWNER);
-            s.execute(DisposablePostgres.resource("db/rag-manual/rollback-v3.sql"));
+            s.execute(DisposablePostgres.resource("db/rag-manual/" + script));
         }
     }
 
@@ -259,6 +269,7 @@ class IngestionIdentitySchemaIT {
         try (Connection c = DisposablePostgres.connect(db, SchemaContract.ROLE_INGEST)) {
             SyntheticCorpus.insert(c, "rb", 3, 3, SchemaContract.EMBEDDING_DIMENSIONS, 5);
         }
+        rollbackToV3(db);
         LogicalChecksum.DatabaseChecksum before = checksum(db);
         runRollback(db);
         try (Connection c = DisposablePostgres.admin(Server.PG17, db)) {
@@ -273,10 +284,10 @@ class IngestionIdentitySchemaIT {
         }
         assertThat(checksum(db).differences(before)).as("documents and chunks kept").isEmpty();
 
-        // Forward again: V3 re-applies cleanly.
+        // Forward again: V3, V4 and V5 re-apply cleanly.
         CliResult again = DisposablePostgres.cli(db, MIGRATOR, "migrate", "--expected-database", db);
         assertThat(again.exitCode()).as(again.output()).isEqualTo(RagDbCli.OK);
-        assertThat(again.output()).contains("1 migration(s) executed, schema version 3").contains("CONFORMS");
+        assertThat(again.output()).contains("3 migration(s) executed, schema version 5").contains("CONFORMS");
     }
 
     @Test
@@ -286,6 +297,7 @@ class IngestionIdentitySchemaIT {
             s.execute("INSERT INTO document_master (id, filename, file_type, total_chunks, content_hash) VALUES ('d1', 'dup.md', 'md', 1, '" + HASH_A + "')");
             s.execute("INSERT INTO document_master (id, filename, file_type, total_chunks, content_hash) VALUES ('d2', 'dup.md', 'md', 1, '" + HASH_B + "')");
         }
+        rollbackToV3(db);
         List<String> catalog = DisposablePostgres.catalogSnapshot(Server.PG17, db);
         assertThatThrownBy(() -> runRollback(db)).hasMessageContaining("occur more than once");
         assertThat(DisposablePostgres.catalogSnapshot(Server.PG17, db)).isEqualTo(catalog);

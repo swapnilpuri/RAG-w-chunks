@@ -29,6 +29,9 @@
         <!-- M1.1-B (HD-04): the single schema owner. Built first; the services depend on its schema
              contract and conformance checks, never on Flyway. -->
         <module>database-migrations</module>
+        <!-- M2 (ADR-0003, ARCH-003): shared rules of both services (single embedding client, source spans,
+             content-addressed configuration ids, knowledge-base ids). No Spring, no JDBC. -->
+        <module>rag-core</module>
         <module>demorag</module>
         <module>document-streaming-ingestion-service</module>
     </modules>

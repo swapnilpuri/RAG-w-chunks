@@ -1,81 +1,49 @@
-<main class="chat-container">
-  <div class="chat-header">
-    <h1>{{ title() }}</h1>
-  </div>
-
-  <div class="messages-container" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0">
-    <div class="messages-wrapper">
-      @if (messages.length === 0) {
-        <div class="empty-state">
-          <div class="empty-icon" aria-hidden="true">Chat</div>
-          <h2>Start a conversation</h2>
-          <p>Type your message below to begin chatting</p>
-        </div>
-      }
-
-      @for (message of messages; track message.id) {
-        <div class="message" [class.user-message]="message.role === 'user'" [class.assistant-message]="message.role === 'assistant'">
-          <div class="message-avatar">
-            @if (message.role === 'user') {
-              <span class="avatar-icon" aria-hidden="true">U</span>
+<a class="skip" href="#content">Skip to content</a>
+<div class="layout">
+  <nav class="sidebar" aria-label="Studio sections">
+    <div class="brand"><span class="logo" aria-hidden="true">R</span><span>AdvancedRAGStudio</span></div>
+    @for (g of groups; track g.name; let gi = $index) {
+      <div class="group" [id]="'nav-group-' + gi">{{ g.name }}</div>
+      <ul [attr.aria-labelledby]="'nav-group-' + gi">
+        @for (s of g.screens; track s.id) {
+          <li>
+            @if (s.route) {
+              <a class="nav" [routerLink]="'/' + s.route" routerLinkActive="active" ariaCurrentWhenActive="page">
+                <span class="num">{{ number(s) }}</span><span>{{ s.name }}</span>
+              </a>
             } @else {
-              <span class="avatar-icon" aria-hidden="true">AI</span>
+              <span class="nav disabled" aria-disabled="true">
+                <span class="num">{{ number(s) }}</span><span>{{ s.name }}</span>
+                <span class="ms">{{ s.milestone }}</span>
+              </span>
             }
-          </div>
-          <div class="message-content">
-            <div class="message-header">
-              <span class="message-role">{{ message.role === 'user' ? 'You' : 'Assistant' }}</span>
-              <span class="message-time">{{ message.timestamp | date:'short' }}</span>
-            </div>
-            <div class="message-text">{{ message.content }}</div>
-          </div>
-        </div>
-      }
-
-      @if (isLoading) {
-        <div class="message assistant-message">
-          <div class="message-avatar">
-            <span class="avatar-icon" aria-hidden="true">AI</span>
-          </div>
-          <div class="message-content">
-            <div class="message-header">
-              <span class="message-role">Assistant</span>
-            </div>
-            <div class="message-text typing-indicator" role="status" aria-label="The assistant is preparing an answer">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </div>
-        </div>
-      }
+          </li>
+        }
+      </ul>
+    }
+    <p class="sidefoot">Disabled screens are planned for the milestone shown. No screen shows fixture data.</p>
+  </nav>
+  <div class="content">
+    <header class="top">
+      <nav aria-label="Breadcrumb" class="crumb">
+        <span>{{ group() }}</span> / <span aria-current="page">{{ current()?.id }} {{ current()?.name }}</span>
+      </nav>
+      <div class="row">
+        <label class="scope">
+          <span>Knowledge base</span>
+          <select [ngModel]="session.knowledgeBase()" (ngModelChange)="selectKnowledgeBase($event)" name="kb">
+            <option value="">All readable</option>
+            @for (kb of knowledgeBases(); track kb) { <option [value]="kb">{{ kb }}</option> }
+          </select>
+        </label>
+        <button type="button" class="btn" (click)="toggleTheme()" [attr.aria-pressed]="session.theme() === 'dark'">
+          Dark theme
+        </button>
+        <a class="btn" routerLink="/wf-001-login">{{ session.method() === 'none' ? 'Sign in' : 'Signed in' }}</a>
+      </div>
+    </header>
+    <div id="content" tabindex="-1">
+      <router-outlet />
     </div>
   </div>
-
-  <div class="input-container">
-    <div class="input-wrapper">
-      <textarea
-        [(ngModel)]="userInput"
-        (keydown)="handleKeyPress($event)"
-        placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
-        rows="3"
-        class="message-input"
-        [disabled]="isLoading"
-        aria-label="Your question"
-      ></textarea>
-      <button
-        (click)="sendMessage()"
-        class="send-button"
-        [disabled]="!userInput.trim() || isLoading"
-        aria-label="Send message"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
-      </button>
-    </div>
-  </div>
-</main>
-
-<router-outlet />
+</div>

@@ -60,7 +60,16 @@ public class ConfigurationKeyGuard implements InitializingBean {
             "rag.security.enabled", "rag.security.api-keys", "rag.security.rate-limit.requests-per-minute",
             "rag.security.daily-call-budget",
             // M1.4 (SEC-010): CORS origins per profile.
-            "rag.cors.allowed-origins");
+            "rag.cors.allowed-origins",
+            // M3.2 (ADR-0007): administrators without a database row, for the first grant.
+            "rag.access.bootstrap-admins",
+            // M3.1 (ADR-0006): execution traces.
+            "rag.trace.enabled", "rag.trace.capture", "rag.trace.retention", "rag.trace.sample-rate",
+            "rag.trace.queue-capacity",
+            // M3.1 (ADR-0009): durable usage budgets and the price table.
+            "rag.budget.per-request-tokens", "rag.budget.subject-daily-tokens", "rag.budget.subject-daily-cost",
+            "rag.budget.global-daily-cost", "rag.budget.estimated-output-tokens", "rag.pricing.name",
+            "rag.pricing.models");
 
     static final Set<String> GUARDED_PREFIXES = Set.of("rag.", "chunking.");
 

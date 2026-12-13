@@ -43,6 +43,19 @@ public class IngestionConfig {
     }
 
     /**
+     * The embedding profile of the vectors this service stores (ADR-0005, FR-EMB-004): derived from the
+     * embedding configuration, registered in {@code rag_config_version} with the first chunk batch and
+     * recorded on every chunk.
+     */
+    @Bean
+    public com.rag.learning.core.registry.ContentAddressedId ingestionEmbeddingProfile(
+            com.learning.rag.config.EmbeddingConfig embeddingConfig) {
+        // Derived from the configuration, not from the client bean, so it is the same whether or not the
+        // client is replaced (tests) and never requires a provider call.
+        return com.rag.learning.core.embedding.EmbeddingProfiles.gemini(EmbeddingService.settings(embeddingConfig));
+    }
+
+    /**
      * The single-instance ingestion ownership (REV-B2B-03, REV-B2B-03-R1, ADR-0002). Always present: there is
      * no property that disables it, and disabling startup recovery does not affect it. It is acquired while
      * the context starts, after the configuration-key guard and the schema check (when enabled) and before

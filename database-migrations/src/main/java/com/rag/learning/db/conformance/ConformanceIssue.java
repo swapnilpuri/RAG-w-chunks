@@ -45,6 +45,8 @@ public record ConformanceIssue(Code code, String object, String expected, String
         HISTORY_VERSION_MISSING,
         HISTORY_UNEXPECTED_VERSION,
         HISTORY_CHECKSUM_MISMATCH,
+        FUNCTION_MISSING,
+        FUNCTION_MISMATCH,
         RUNTIME_ROLE_NOT_LEAST_PRIVILEGE
     }
 

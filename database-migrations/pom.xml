@@ -47,6 +47,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Internal module, tests only: the registry identities that migration V4 must reproduce exactly. -->
+        <dependency>
+            <groupId>com.rag.learning</groupId>
+            <artifactId>rag-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

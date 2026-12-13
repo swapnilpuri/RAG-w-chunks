@@ -1,0 +1,38 @@
+/*
+ * Studio design tokens (ADR-0010 §4), copied from the accepted wireframes v1.0 (DR-UI-01) assets/style.css:
+ * colours, radius, spacing and type, light and dark. The accent on white (#6946ce) and the muted ink (#666980)
+ * meet WCAG AA contrast for body text.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f5f5fa;
+  --panel: #fff;
+  --ink: #202138;
+  --muted: #666980;
+  --line: #e2e1ed;
+  --accent: #6946ce;
+  --accent-strong: #6946ce;
+  --soft: #f0ebff;
+  --good: #14795e;
+  --bad: #b64351;
+  --shadow: 0 3px 14px #24144c09;
+  --radius: 13px;
+  --radius-sm: 8px;
+  --sidebar: 262px;
+  --topbar: 65px;
+  --font: 14px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151521;
+  --panel: #202031;
+  --ink: #f2f0ff;
+  --muted: #b6b3ca;
+  --line: #38364e;
+  --accent: #b6a0ff;
+  --soft: #33264f;
+  --good: #66d4ad;
+  --bad: #ff9ba7;
+  --shadow: none;
+}

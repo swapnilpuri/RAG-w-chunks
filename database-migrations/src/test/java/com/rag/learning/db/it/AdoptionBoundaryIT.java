@@ -161,7 +161,7 @@ class AdoptionBoundaryIT {
                 "concurrent-migrate " + RagDbCli.REFUSED + " true",
                 "concurrent-adopt " + RagDbCli.REFUSED + " true");
         assertThat(LegacyAdoptionIT.checksum(Server.PG17, p.db()).differences(p.original())).isEmpty();
-        assertThat(history(p.db())).containsExactly("1/BASELINE", "1.1/SQL", "1.2/SQL", "2/SQL", "3/SQL");
+        assertThat(history(p.db())).containsExactly("1/BASELINE", "1.1/SQL", "1.2/SQL", "2/SQL", "3/SQL", "4/SQL", "5/SQL");
         assertRuntimeRolesCanConnect(p.db());
     }
 

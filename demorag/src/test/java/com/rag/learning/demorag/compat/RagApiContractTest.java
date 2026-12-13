@@ -1,5 +1,6 @@
 package com.rag.learning.demorag.compat;
 
+import com.rag.learning.demorag.support.RagQueryMatchers;
 import com.rag.learning.demorag.api.RagErrorCode;
 import com.rag.learning.demorag.api.RagPipelineException;
 import com.rag.learning.demorag.api.RagStatus;
@@ -50,7 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RagApiContractTest {
 
     static final List<String> ORIGINAL_FIELDS = List.of("query", "response", "processingTimeMs", "service");
-    static final List<String> ADDITIVE_FIELDS = List.of("status", "strategyId", "correlationId", "sources");
+    /** M3.1 adds {@code traceId} (ADR-0006; SA-M3-12) and {@code strategy}/{@code strategyConfigId} (ADR-0005; SA-M3-16). */
+    static final List<String> ADDITIVE_FIELDS = List.of("status", "strategyId", "correlationId", "sources", "traceId",
+            "strategy", "strategyConfigId");
 
     @Autowired
     private MockMvc mvc;
@@ -77,17 +80,20 @@ class RagApiContractTest {
 
     @Test
     void getAskReturnsTheOriginalFieldsPlusTheAdditiveOnes() throws Exception {
-        when(ragService.answer("hello")).thenReturn(answered("basic answer", RagPipeline.Strategy.BASIC.id()));
+        when(ragService.answer(RagQueryMatchers.query("hello"))).thenReturn(answered("basic answer", RagPipeline.Strategy.BASIC.id()));
         MvcResult result = mvc.perform(get("/api/rag/v1/ask").param("query", "hello").header("X-Correlation-Id", "corr-1"))
                 .andExpect(status().isOk()).andExpect(header().string("X-Correlation-Id", "corr-1")).andReturn();
         Map<String, Object> body = json(result);
         assertThat(body).containsOnlyKeys(concat(ORIGINAL_FIELDS, ADDITIVE_FIELDS));
+        assertThat(body.get("traceId")).as("the trace id of the response header")
+                .isEqualTo(result.getResponse().getHeader("X-Trace-Id")).asString().matches("[0-9a-f]{32}");
         assertThat(body).containsEntry("query", "hello").containsEntry("response", "basic answer")
                 .containsEntry("service", "basic").containsEntry("status", "ANSWERED")
                 .containsEntry("strategyId", "basic-v1").containsEntry("correlationId", "corr-1");
         assertThat(body.get("processingTimeMs")).isInstanceOfAny(Integer.class, Long.class);
         assertThat(body.get("sources")).isEqualTo(List.of(Map.of("position", 1, "kind", "MATCH", "rank", 1,
-                "documentId", "doc-1", "filename", "policy.md", "fileType", "md", "chunkIndex", 3, "similarity", 0.75)));
+                "documentId", "doc-1", "filename", "policy.md", "fileType", "md", "chunkIndex", 3, "similarity", 0.75,
+                "spanStatus", "UNAVAILABLE"))); // SA-M3-18: the additive citation status (no chunk id or offsets here)
     }
 
     @Test
@@ -99,7 +105,7 @@ class RagApiContractTest {
 
     @Test
     void getAskEnhancedKeepsTheFeaturesObject() throws Exception {
-        when(enhancedRagService.answer("hello")).thenReturn(answered("enhanced answer", RagPipeline.Strategy.ENHANCED.id()));
+        when(enhancedRagService.answer(RagQueryMatchers.query("hello"))).thenReturn(answered("enhanced answer", RagPipeline.Strategy.ENHANCED.id()));
         Map<String, Object> body = json(mvc.perform(get("/api/rag/v1/ask-enhanced").param("query", "hello"))
                 .andExpect(status().isOk()).andReturn());
         assertThat(body).containsOnlyKeys(concat(ORIGINAL_FIELDS, ADDITIVE_FIELDS, List.of("features")));
@@ -111,7 +117,7 @@ class RagApiContractTest {
 
     @Test
     void postAskWithOnlyAQueryIsTheBasicServiceAsUsedByTheAngularClient() throws Exception {
-        when(ragService.answer("from the ui")).thenReturn(answered("basic answer", "basic-v1"));
+        when(ragService.answer(RagQueryMatchers.query("from the ui"))).thenReturn(answered("basic answer", "basic-v1"));
         Map<String, Object> body = json(mvc.perform(post("/api/rag/v1/ask")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"query\":\"from the ui\"}"))
                 .andExpect(status().isOk()).andReturn());
@@ -122,7 +128,7 @@ class RagApiContractTest {
 
     @Test
     void postAskAcceptsEnhancedAsAStringAndAsAJsonBoolean() throws Exception {
-        when(enhancedRagService.answer("q")).thenReturn(answered("enhanced answer", "enhanced-v1"));
+        when(enhancedRagService.answer(RagQueryMatchers.query("q"))).thenReturn(answered("enhanced answer", "enhanced-v1"));
         for (String enhanced : new String[] {"\"true\"", "true"}) {
             Map<String, Object> body = json(mvc.perform(post("/api/rag/v1/ask")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -135,7 +141,7 @@ class RagApiContractTest {
 
     @Test
     void noEvidenceIsA200AbstentionNotAnError() throws Exception {
-        when(ragService.answer("q")).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, RagPipeline.NO_EVIDENCE_RESPONSE,
+        when(ragService.answer(RagQueryMatchers.query("q"))).thenReturn(new RagAnswer(RagStatus.NO_EVIDENCE, RagPipeline.NO_EVIDENCE_RESPONSE,
                 "basic-v1", List.of(), null, null));
         Map<String, Object> body = json(mvc.perform(get("/api/rag/v1/ask").param("query", "q"))
                 .andExpect(status().isOk()).andReturn());
@@ -161,7 +167,7 @@ class RagApiContractTest {
 
     @Test
     void anUnexpectedFailureIsAnInternalErrorWithoutTheExceptionMessage() throws Exception {
-        when(ragService.answer("q")).thenThrow(new IllegalStateException("boom at jdbc:postgresql://secret-host"));
+        when(ragService.answer(RagQueryMatchers.query("q"))).thenThrow(new IllegalStateException("boom at jdbc:postgresql://secret-host"));
         MvcResult result = mvc.perform(get("/api/rag/v1/ask").param("query", "q"))
                 .andExpect(status().isInternalServerError()).andReturn();
         assertThat(result.getResponse().getContentAsString()).doesNotContain("boom", "secret-host", "IllegalStateException");
@@ -187,11 +193,14 @@ class RagApiContractTest {
                 Map.entry(RagErrorCode.PROVIDER_UNAVAILABLE, 503), Map.entry(RagErrorCode.INTERNAL_ERROR, 500),
                 Map.entry(RagErrorCode.UNAUTHORIZED, 401), Map.entry(RagErrorCode.RATE_LIMITED, 429),
                 Map.entry(RagErrorCode.CALL_BUDGET_EXHAUSTED, 429), Map.entry(RagErrorCode.PROVIDER_DISABLED, 503),
-                Map.entry(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED, 503));
+                Map.entry(RagErrorCode.PROVIDER_BUDGET_EXHAUSTED, 503),
+                // M3 adds two codes (SA-M3-11, docs/milestones/M3/SUPERSEDED_TEST_ASSERTIONS.md).
+                Map.entry(RagErrorCode.NOT_FOUND, 404), Map.entry(RagErrorCode.FORBIDDEN, 403),
+                Map.entry(RagErrorCode.BUDGET_EXCEEDED, 429));
         assertThat(documented).hasSize(RagErrorCode.values().length);
         for (RagErrorCode code : RagErrorCode.values()) {
             doThrow(new RagPipelineException(code, "Safe detail for " + code + ".",
-                    new RuntimeException("provider said: api key AIza-not-a-key rejected"))).when(ragService).answer("q");
+                    new RuntimeException("provider said: api key AIza-not-a-key rejected"))).when(ragService).answer(RagQueryMatchers.query("q"));
             MvcResult result = mvc.perform(get("/api/rag/v1/ask").param("query", "q")).andReturn();
             assertThat(result.getResponse().getStatus()).as(code.name()).isEqualTo(documented.get(code));
             assertThat(result.getResponse().getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
@@ -236,5 +245,17 @@ class RagApiContractTest {
                 t -> assertThat(t).startsWith(MediaType.APPLICATION_JSON_VALUE),
                 t -> assertThat(t).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE));
         return jsonMapper.readValue(result.getResponse().getContentAsString(), Map.class);
+    }
+
+    @Test
+    void anExceededUsageBudgetIs429WithRetryAfterUntilMidnightUtc() throws Exception {
+        // FR-MDL-014 (ADR-0009): refused before the provider call, retry at the next UTC day.
+        doThrow(new RagPipelineException(RagErrorCode.BUDGET_EXCEEDED, "The usage budget is exhausted until 00:00 UTC."))
+                .when(ragService).answer(RagQueryMatchers.query("q"));
+        MvcResult result = mvc.perform(get("/api/rag/v1/ask").param("query", "q")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(429);
+        long retryAfter = Long.parseLong(result.getResponse().getHeader("Retry-After"));
+        assertThat(retryAfter).isBetween(1L, 86_400L);
+        assertThat(json(result)).containsEntry("errorCode", "BUDGET_EXCEEDED");
     }
 }

@@ -73,6 +73,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     private final String actuatorRoot;
     private final Set<String> probes;
     private final String questionPrefix;
+    private final String retrievePrefix;
 
     /** With the default DispatcherServlet path ({@code /}) and actuator base path ({@code /actuator}). */
     public ApiKeyFilter(ApiSecurityProperties properties, Clock clock, BiConsumer<String, String> rejectionListener) {
@@ -98,6 +99,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         this.probes = Set.of(actuatorRoot + "/health", actuatorRoot + "/health/liveness",
                 actuatorRoot + "/health/readiness", servlet + "/api/rag/v1/health");
         this.questionPrefix = servlet + "/api/rag/v1/ask";
+        this.retrievePrefix = servlet + "/api/rag/v1/retrieve";
     }
 
     /** {@code /} or blank to empty; otherwise a leading slash and no trailing slash. */
@@ -189,6 +191,10 @@ public class ApiKeyFilter extends OncePerRequestFilter {
                 return;
             }
         }
+        // ADR-0007: the authenticated subject for authorization, scope and audit (the fingerprint, never the key).
+        request.setAttribute(com.rag.learning.demorag.access.Subjects.ATTRIBUTE,
+                ANONYMOUS.equals(client) ? com.rag.learning.demorag.access.Subjects.ANONYMOUS
+                        : com.rag.learning.demorag.access.Subjects.ofApiKey(client));
         chain.doFilter(request, response);
     }
 
@@ -206,12 +212,13 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     }
 
     /**
-     * The question endpoints, which can reach a model provider. A non-canonical target counts too (fail closed,
-     * REV-G1-01/REV-G1-04): {@code /api/rag/v1/%61sk} is routed to the question endpoint by Spring MVC.
+     * The question endpoints and the retrieval-only endpoint (M3.1: it embeds the query), which can reach a
+     * model provider. A non-canonical target counts too (fail closed, REV-G1-01/REV-G1-04):
+     * {@code /api/rag/v1/%61sk} is routed to the question endpoint by Spring MVC.
      */
     private boolean countsAgainstBudget(HttpServletRequest request) {
         String path = canonicalPath(request);
-        return path == null || path.startsWith(questionPrefix);
+        return path == null || path.startsWith(questionPrefix) || path.startsWith(retrievePrefix);
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response, RagErrorCode code, Long retryAfter,
