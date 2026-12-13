@@ -70,6 +70,13 @@ Not implemented in this PR, carried forward:
 - WF-001 OIDC (DR-G2-HD11B); WF-026 dashboards and external traces (DR-G2-HD14); provider policy and budget editing on WF-028 (configuration only in M3);
 - DOC-003 diagram rendering in CI: needs an approved PlantUML (or Mermaid CLI) target (DR-G2-QA), so it stays PARTIAL.
 
+## 5a. Divergence check (2026-12-13, against `main` @ `3f6de09`)
+
+- **Dependencies:** no new Maven artifact, plugin, npm package or image. The pom changes add the internal `rag-core` module; its `okhttp` is the existing managed, owner-approved target (4.12.0), moved with the Gemini client. `chat-ui/package.json` and the lockfile are unchanged.
+- **Protected database:** the names `pgvector-db` and `document-streaming-ingestion-service_postgres_data` appear only in the prohibitions (AGENTS.md, this record). No script, test or configuration references them.
+- **Workflow:** steps added only (documentation reference check, stricter evidence lists). No change to permissions, triggers, secrets or rulesets.
+- **Milestone records:** [M2](../M2/M2_RECORD.md), [M3.1](../M3.1/M3.1_RECORD.md), [M3.2](../M3.2/M3.2_RECORD.md).
+
 ## 6. Verification log
 
 | Checkpoint | Commit | Unit lane (offline) | DB lane | CI |
@@ -79,4 +86,4 @@ Not implemented in this PR, carried forward:
 | CP-G2-3 | `c066124` | all pass | all pass | push 49043510861, PR 49043515952 success |
 | CP-G2-4 | `219f748` | migrations 27, demorag 268, ingestion 141: all pass | migrations 51, demorag 44, ingestion 28: all pass | push 49045354066 success |
 | CP-G2-5 | `387b611` | migrations 27, demorag 274, ingestion 141, rag-core incl. `SyntheticHashEmbedderTest`: all pass | migrations 51, demorag 45, ingestion 28: all pass; egress guard 11 lookups, all deliberate probes | push 49068279738, PR 49068283586 success |
-| CP-G2-6 | `5ce98ef` | rag-core 32, migrations 27, demorag 285, ingestion 141: all pass; chat-ui 36 specs; E2E + axe on 8 screens: pass | migrations 51, demorag 47, ingestion 28: all pass; egress guard 11 lookups, all deliberate | push 49072179313, PR 49072182841 success |
+| CP-G2-6 | `5ce98ef`, `f7ea16e` (CI additions: push 49072879795, PR 49072884059 success) | rag-core 32, migrations 27, demorag 285, ingestion 141: all pass; chat-ui 36 specs; E2E + axe on 8 screens: pass | migrations 51, demorag 47, ingestion 28: all pass; egress guard 11 lookups, all deliberate | push 49072179313, PR 49072182841 success |
