@@ -22,7 +22,7 @@ import java.net.URI;
  * and stack traces only go to the log, with the correlation id.
  */
 @RestControllerAdvice(assignableTypes = {RagController.class, TraceController.class, CitationController.class,
-        AdminController.class})
+        AdminController.class, StudioController.class})
 @Slf4j
 public class RagExceptionHandler {
 

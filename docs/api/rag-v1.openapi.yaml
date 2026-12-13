@@ -257,6 +257,86 @@ paths:
       summary: Remove a document-ACL entry (ADMIN only; audited)
       parameters: [ { name: documentId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" } ]
       responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/strategies:
+    get:
+      summary: The registered retrieval strategies and their exact version ids (M3.1, ADR-0005; Studio WF-012, WF-014)
+      responses:
+        "200":
+          description: The strategies, in registration order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        configId: { type: string, description: "strategy:<name>:<sha16>" }
+                        legacyId: { type: string, description: The v1 strategyId value }
+                        service: { type: string }
+                        type: { type: string }
+                        parameters: { type: object, additionalProperties: true }
+                        embeddingProfileId: { type: string }
+  /api/rag/v1/knowledge-bases:
+    get:
+      summary: The knowledge bases the caller may read (its default question scope; ADR-0007, Studio scope selector)
+      responses:
+        "200":
+          description: The caller's readable knowledge bases
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, properties: { id: { type: string } } } }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/registry:
+    get:
+      summary: Registered configuration versions, read-only (M3.1, ADR-0005; WF-023)
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [EMBEDDING, MODEL, PROMPT, STRATEGY, PRICE] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        "200":
+          description: Versions ordered by kind, name and newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        kind: { type: string }
+                        name: { type: string }
+                        bodySha256: { type: string }
+                        createdAt: { type: string, format: date-time }
+                        body: { type: object, additionalProperties: true }
+        "400": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/observability/summary:
+    get:
+      summary: In-app summary of this instance's rag.* meters (ADMIN only; ADR-0006 §5, WF-026)
+      description: >
+        Counters, gauges and timers since the instance started. Timer percentiles are the upper bounds of the
+        published histogram buckets (never below the exact value). Served until DR-G2-HD14 approves dashboards.
+      responses:
+        "200":
+          description: The meters
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/rag/v1/health:
     get:
       summary: Liveness and strategy availability (unchanged)

@@ -6,7 +6,7 @@ Status: M2 deliverable (roadmap M2 "security architecture (authN/Z design for M3
 
 | # | Boundary | Crossing |
 |---|---|---|
-| TB1 | Browser ↔ query API (`127.0.0.1:8081`) | HTTP. API key (HD-11a) today; OIDC bearer after DR-G2-HD11B. CORS allow-list. |
+| TB1 | Browser ↔ query API (`127.0.0.1:8081`) | HTTP. API key (HD-11a) today; OIDC bearer after DR-G2-HD11B. CORS allow-list of exact origins (`rag.cors.allowed-origins`): `/ask` keeps its accepted mapping; the Studio mapping for the other `/api/rag/v1/**` endpoints allows only GET/POST/PUT/DELETE, the request headers the shell sends (`Content-Type`, `Accept`, `X-API-Key`, `X-Correlation-Id`, `traceparent`) and no credentials (`StudioApiTest`). The Studio keeps a signed-in key in `sessionStorage` only (ADR-0010 §7). |
 | TB2 | Query API ↔ PostgreSQL | JDBC as `rag_reader`. Least-privilege grants. Scope predicate on every retrieval statement. |
 | TB3 | Ingestion ↔ PostgreSQL | JDBC as `rag_ingest`, under the advisory-lock ownership session. |
 | TB4 | Services ↔ model providers | `ProviderGateway` / `TextEmbedder`. Disabled by default (FR-MDL-013). Durable budgets (ADR-0009). No calls in CI (HD-16). |
