@@ -64,7 +64,7 @@ public class StrategyRegistry {
     }
 
     /** The version of a strategy: kind STRATEGY, its name, and the canonical body. */
-    static ContentAddressedId version(RetrievalStrategy s, String embeddingProfileId) {
+    public static ContentAddressedId version(RetrievalStrategy s, String embeddingProfileId) {
         if (s.name() == null || !ContentAddressedId.NAME.matcher(s.name()).matches()) {
             throw new IllegalStateException("invalid retrieval strategy name: " + s.name());
         }
