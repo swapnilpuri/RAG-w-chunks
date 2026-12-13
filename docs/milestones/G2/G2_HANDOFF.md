@@ -10,7 +10,7 @@
 - No protected legacy database access (`pgvector-db` and `document-streaming-ingestion-service_postgres_data` are untouched). Every database test uses disposable PostgreSQL 17 + pgvector 1.0.0 containers on an internal network.
 - No paid or external provider calls (egress is blocked and probed in the DB lane), no model training, no production deployment, no automatic merge.
 - No new Maven artifact, plugin, npm package or image.
-- No test weakened. Every changed assertion is recorded in `docs/milestones/M3/SUPERSEDED_TEST_ASSERTIONS.md` (SA-M3-01 … SA-M3-18), with its reason.
+- No test weakened. Every changed assertion is recorded in `docs/milestones/M3/SUPERSEDED_TEST_ASSERTIONS.md` (SA-M3-01 … SA-M3-19), with its reason.
 
 ## 2. Delivered
 
@@ -32,6 +32,8 @@
 | M3.2 admin API and audit | `/api/rag/v1/admin`: role grants, knowledge-base grants, document ACLs, audit log; ADMIN checked from the database on every request; change and audit event in one transaction; DENIED/FAILED audited | `AdminAuthorizationTest` (endpoint inventory, T-17), `AdminAuditIT` (T-18, append-only for `rag_reader`) |
 | M3.1 streaming (FR-CHAT-005) | `POST /ask/stream` (SSE: meta, deltas in provider order, citations, done or error); gateway timeouts, breaker and budgets unchanged; `rag.query.ttft` | `StreamingApiTest`, `RagPipelineTest` |
 | M3.1 baseline runner (ADR-0008) | Retrieval-only runner over the registered strategies: recall/precision/nDCG/hit@5, MRR, seeded bootstrap intervals, abstention matrix; refuses a cloud profile while cloud is disabled; synthetic hash embedder; `BASELINE-0.md` **PROPOSED** | `BaselineRunnerIT` (two runs byte-identical; committed section must match; chat model untouched), `BaselineMetricsTest`, `BaselineRunnerRefusalTest`, `SyntheticHashEmbedderTest` |
+| Studio shell and screens (ADR-0010; wireframes v1.0) | Sidebar with all 28 screens in the prototype's 8 groups (20 disabled with their milestone, no fixture data), breadcrumb, knowledge-base scope selector, light/dark tokens. Implemented: WF-001 (API-key sign-in, sessionStorage only), WF-012 playground, WF-014 chat (preserved at `/`; strategy selector, opt-in streaming, sources), WF-015 evidence drawer and route, WF-023 registry (read-only), WF-025 trace explorer, WF-026 in-app summary, WF-028 administration. Read endpoints `/strategies`, `/knowledge-bases`, `/registry`, `/observability/summary` (ADMIN); narrower Studio CORS mapping | 36 chat-ui specs; E2E smoke opens every screen with axe (0 violations of any impact locally); `StudioApiTest`, `ObservabilitySummaryTest`, `StudioCatalogIT` |
+| CI additions | Documentation reference check with seeded self-test (`tools/check_doc_refs.py`, Hygiene); `rag-core` in the unit test evidence; every database integration suite required by name (27). ADR template and README standards section (DOC-002) | workflow `maven.yml`; local runs of both checks |
 
 ## 3. Acceptance criteria status (proposed; the owner decides at G2)
 
@@ -41,8 +43,8 @@
 | AC-M2-02 | EVIDENCE_IN_PR | Standards documents written and referenced |
 | AC-M2-03 | PENDING_OWNER_REVIEW | Threat model |
 | AC-M3.1-01 | EVIDENCE_IN_PR | Runner and `docs/milestones/M3.1/BASELINE-0.md` (PROPOSED). Acceptance of the numbers is DR-BL-0 |
-| AC-M3.1-02 | PARTIAL | Latency, error-class, token and cost meters exported. Dashboards wait for DR-G2-HD14 |
-| AC-M3.1-03 | PARTIAL | One trace id on the API response, the stored trace and its steps, and the usage-ledger rows of its provider calls. The UI part waits for the chat-ui work, and the external span export for DR-G2-HD14 |
+| AC-M3.1-02 | PARTIAL | Latency, error-class, token and cost meters exported and summarised in WF-026 (ADMIN). Dashboards wait for DR-G2-HD14 |
+| AC-M3.1-03 | PARTIAL | One trace id on the API response, the stored trace and its steps, the usage-ledger rows of its provider calls, and in the UI (WF-014 → WF-015 drawer, WF-025). Only the external span export waits for DR-G2-HD14 |
 | AC-M3.1-04 | EVIDENCE_IN_PR | `CitationResolutionIT`. Legacy rows without spans report `UNAVAILABLE` by design |
 | AC-M3.1-05 | EVIDENCE_IN_PR | `HealthOutageIT` |
 | AC-M3.1-06 | PARTIAL | Reproducibility shown (`BaselineRunnerIT`, byte-identical runs). Thresholds and tolerance wait for DR-BL-0 |
@@ -60,9 +62,13 @@ See G2_DECISION_PACKAGE §4: G2-F-01 (heap width and the HNSW plan) and G2-F-02 
 
 ## 5. Remaining before the G2 review
 
-chat-ui shell and wireframes WF-001/012/014/015/023/025/026/028 (WF-001 OIDC parts blocked by DR-G2-HD11B); CI additions (rag-core test evidence, documentation reference check); milestone records for M2, M3.1 and M3.2.
+Milestone records for M2, M3.1 and M3.2 with the register updates; a final divergence check and the consolidated review package.
 
-Not implemented in this PR, carried forward: a persisted audit event when provider calls are enabled; a recorded-embedding source, standalone entry point and in-runner provider-call counter for the baseline runner; generation baselines (ADR-0008 note).
+Not implemented in this PR, carried forward:
+- a persisted audit event when provider calls are enabled;
+- a recorded-embedding source, standalone entry point and in-runner provider-call counter for the baseline runner; generation baselines (ADR-0008 note);
+- WF-001 OIDC (DR-G2-HD11B); WF-026 dashboards and external traces (DR-G2-HD14); provider policy and budget editing on WF-028 (configuration only in M3);
+- DOC-003 diagram rendering in CI: needs an approved PlantUML (or Mermaid CLI) target (DR-G2-QA), so it stays PARTIAL.
 
 ## 6. Verification log
 
@@ -73,3 +79,4 @@ Not implemented in this PR, carried forward: a persisted audit event when provid
 | CP-G2-3 | `c066124` | all pass | all pass | push 49043510861, PR 49043515952 success |
 | CP-G2-4 | `219f748` | migrations 27, demorag 268, ingestion 141: all pass | migrations 51, demorag 44, ingestion 28: all pass | push 49045354066 success |
 | CP-G2-5 | `387b611` | migrations 27, demorag 274, ingestion 141, rag-core incl. `SyntheticHashEmbedderTest`: all pass | migrations 51, demorag 45, ingestion 28: all pass; egress guard 11 lookups, all deliberate probes | push 49068279738, PR 49068283586 success |
+| CP-G2-6 | `5ce98ef` | rag-core 32, migrations 27, demorag 285, ingestion 141: all pass; chat-ui 36 specs; E2E + axe on 8 screens: pass | migrations 51, demorag 47, ingestion 28: all pass; egress guard 11 lookups, all deliberate | push 49072179313, PR 49072182841 success |

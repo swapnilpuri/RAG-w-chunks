@@ -65,6 +65,13 @@ jobs:
           fi
           echo "no secrets references"
 
+      # QUALITY_GATES (DOC-002): every relative link in AGENTS.md, CLAUDE.md, docs/engineering and the ADRs
+      # resolves inside the repository; the self-test requires a seeded broken link to be reported.
+      - name: Documentation reference check (seeded broken link must be reported)
+        run: |
+          python3 tools/check_doc_refs.py --self-test
+          python3 tools/check_doc_refs.py .
+
   build-jdk21:
     name: Build and test (JDK 21, root reactor)
     runs-on: ubuntu-latest
@@ -152,7 +159,7 @@ jobs:
           exit "${PIPESTATUS[0]}"
 
       - name: Test evidence (all modules, zero skipped, egress guard)
-        run: python3 scripts/ci/check-test-evidence.py build-jdk21.log database-migrations demorag document-streaming-ingestion-service
+        run: python3 scripts/ci/check-test-evidence.py build-jdk21.log rag-core database-migrations demorag document-streaming-ingestion-service
 
       # M1.4 frontend lane (TEST-004b, DEF-022, AC-M1.4-05, AC-FR-CHAT-016). Node is pinned; install
       # scripts are disabled; the lockfile is authoritative.
@@ -213,8 +220,8 @@ jobs:
       - name: Database integration evidence (required suites, zero skipped, egress probes attributed)
         run: >
           python3 scripts/ci/check-test-evidence.py --db-it db-it.log
-          database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IngestionIdentitySchemaIT,IntegrationNetworkBoundaryIT,LegacyAdoptionIT,MigrationRecoveryIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
-          demorag=DemoragDatabaseIT,EvidenceAssemblyIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT
+          database-migrations=AdoptionBoundaryIT,AnnIndexIdentityIT,DbItLaneSelfCheckIT,FreshDatabaseMigrationIT,IngestionIdentitySchemaIT,IntegrationNetworkBoundaryIT,KnowledgeBaseScopeMigrationIT,LegacyAdoptionIT,MigrationRecoveryIT,RegistryGrantsIT,RestoreIdentityIT,RuntimeRolePrivilegeIT
+          demorag=AdminAuditIT,AuthorizationProbingIT,BaselineRunnerIT,CitationResolutionIT,DemoragDatabaseIT,EvidenceAssemblyIT,HealthOutageIT,RetrievalBenchmarkIT,RetrievalConsistencyIT,RetrievalCorrectnessIT,StudioCatalogIT,TraceAccessIT,UsageBudgetIT
           document-streaming-ingestion-service=IngestionDatabaseIT,IngestionOwnershipIT
 
       - name: Root compose database smoke test (disposable project, refusals, explicit migration)

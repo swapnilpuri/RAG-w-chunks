@@ -506,6 +506,13 @@ This project can support a strong technical blog post:
 - Add observability for ingestion and query latency
 - Add UI display for sources and retrieval metadata
 
+## Engineering Standards and Contributing
+
+- [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md): rules for every contributor, human or agent (protected data, approvals, no merges by agents).
+- [Engineering standards](docs/engineering/ENGINEERING_STANDARDS.md), [testing standards](docs/engineering/TESTING_STANDARDS.md), [quality gates](docs/engineering/QUALITY_GATES.md) and the [definition of done](docs/engineering/DEFINITION_OF_DONE.md).
+- [Security architecture](docs/engineering/SECURITY_ARCHITECTURE.md), [threat model](docs/engineering/THREAT_MODEL.md) and [migration conventions](docs/engineering/MIGRATION_CONVENTIONS.md).
+- Architecture decisions are recorded as ADRs in [docs/architecture/decisions](docs/architecture/decisions/), starting from the [ADR template](docs/architecture/decisions/ADR-TEMPLATE.md).
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
