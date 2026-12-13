@@ -25,6 +25,11 @@ public class EnhancedRagService {
         return pipeline.run(query, RagPipeline.Strategy.ENHANCED);
     }
 
+    /** {@link #answer(RagQuery)}, passing generated text deltas to {@code onToken} as they arrive (FR-CHAT-005). */
+    public RagAnswer answer(RagQuery query, java.util.function.Consumer<String> onToken) {
+        return pipeline.run(query, RagPipeline.Strategy.ENHANCED, onToken);
+    }
+
     /** Retrieval only: the evidence this strategy would place in the prompt, without a model call. */
     public RagRetrieval retrieve(RagQuery query) {
         return pipeline.retrieve(query, RagPipeline.Strategy.ENHANCED);

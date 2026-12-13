@@ -132,6 +132,37 @@ paths:
               schema: { type: object, additionalProperties: true }
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/ask/stream:
+    post:
+      summary: Streaming answer (M3.1, FR-CHAT-005, ADR-0004 §5) as text/event-stream
+      description: >
+        Same body as POST /api/rag/v1/ask (query, enhanced, knowledgeBaseIds, strategy). Events, one per SSE event line,
+        each with a JSON data line - meta {strategy, strategyConfigId, correlationId, traceId?}; token {text} (a text
+        delta, in order); citations {sources} (RagSource items); done {status, strategyId, processingTimeMs,
+        timeToFirstTokenMs}; or error (a Problem with errorCode, correlationId and traceId) instead of citations and
+        done. An abstention is one token. A request that fails validation is a plain 400 problem before the stream.
+        Charged to the question budget. The time to the first token is exported as rag.query.ttft.
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 4000 }
+                enhanced: { oneOf: [ { type: boolean }, { type: string } ] }
+                knowledgeBaseIds: { type: array, maxItems: 50, items: { type: string } }
+                strategy: { type: string }
+      responses:
+        "200":
+          description: The event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
   /api/rag/v1/retrieve:
     post:
       summary: Retrieval only (M3.1, ADR-0005 §7) - the evidence a strategy version would place in the prompt, without a model call
@@ -180,6 +211,52 @@ paths:
               schema: { $ref: "#/components/schemas/RagCitation" }
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/audit:
+    get:
+      summary: The audit log, newest first (ADMIN only; ADR-0007 §6)
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { $ref: "#/components/responses/AdminResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/principals/{subject}/roles:
+    get:
+      summary: Assigned and effective roles of a principal (ADMIN only)
+      parameters: [ { $ref: "#/components/parameters/Subject" } ]
+      responses:
+        "200": { $ref: "#/components/responses/AdminResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/admin/principals/{subject}/roles/{role}:
+    put:
+      summary: Grant a role (ADMIN only; audited; effective on the next request)
+      parameters: [ { $ref: "#/components/parameters/Subject" }, { name: role, in: path, required: true, schema: { type: string, enum: [KB_EDITOR, EVALUATOR, ADMIN] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Revoke a role (ADMIN only; audited; effective on the next request)
+      parameters: [ { $ref: "#/components/parameters/Subject" }, { name: role, in: path, required: true, schema: { type: string } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/admin/knowledge-bases/{kbId}/grants/{subject}/{permission}:
+    put:
+      summary: Grant READ or WRITE on a knowledge base (ADMIN only; audited)
+      parameters: [ { name: kbId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" }, { name: permission, in: path, required: true, schema: { type: string, enum: [READ, WRITE] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Remove a knowledge-base grant (ADMIN only; audited)
+      parameters: [ { name: kbId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" }, { name: permission, in: path, required: true, schema: { type: string, enum: [READ, WRITE] } } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
+  /api/rag/v1/admin/documents/{documentId}/acl/{subject}:
+    put:
+      summary: Restrict a document to a subject (ADMIN only; audited; "nobody" hides it from everyone)
+      parameters: [ { name: documentId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+    delete:
+      summary: Remove a document-ACL entry (ADMIN only; audited)
+      parameters: [ { name: documentId, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Subject" } ]
+      responses: { "200": { $ref: "#/components/responses/AdminResult" }, "400": { $ref: "#/components/responses/Problem" }, "403": { $ref: "#/components/responses/Problem" } }
   /api/rag/v1/health:
     get:
       summary: Liveness and strategy availability (unchanged)
@@ -203,6 +280,11 @@ components:
       in: header
       name: X-API-Key
   parameters:
+    Subject:
+      name: subject
+      in: path
+      required: true
+      schema: { type: string, pattern: "^(apikey:key-[0-9a-f]{8}|oidc:[A-Za-z0-9._@:-]{1,180}|anonymous)$" }
     Query:
       name: query
       in: query
@@ -224,6 +306,14 @@ components:
       description: Optional client correlation id ([A-Za-z0-9._-]{1,64}); otherwise generated. Echoed in the response header and body.
       schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
   responses:
+    AdminResult:
+      description: >
+        Admin result. A change returns {action, target, changed}: changed is false when the grant already existed or
+        did not exist (PUT and DELETE are idempotent). Every change, refusal (403, audited as DENIED) and failed change
+        is an audit_event row with the actor, target, correlation id and trace id.
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
     Answer:
       description: An answer from evidence (status ANSWERED) or a deterministic abstention (status NO_EVIDENCE)
       headers:

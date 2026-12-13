@@ -119,6 +119,7 @@ class ApiKeyFilterTest {
         assertThat(send(filter, "GET", "/api/rag/v1/citations/chunk-1", KEY_A).passed()).as("not a provider call").isTrue();
         assertThat(send(filter, "POST", "/api/rag/v1/ask", KEY_A).passed()).isTrue();
         assertThat(send(filter, "POST", "/api/rag/v1/retrieve", KEY_A).status()).isEqualTo(429);
+        assertThat(send(filter, "POST", "/api/rag/v1/ask/stream", KEY_A).status()).as("streaming is a question too").isEqualTo(429);
     }
 
     @Test

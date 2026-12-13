@@ -108,6 +108,15 @@ public class RagPipeline {
      * the context, citations or the prompt.
      */
     public RagAnswer run(RagQuery request, Strategy strategy) {
+        return run(request, strategy, null);
+    }
+
+    /**
+     * {@link #run(RagQuery, Strategy)}, passing each generated text delta to {@code onToken} as the provider
+     * streams it (FR-CHAT-005, ADR-0004 §5), on the gateway's thread, inside its timeout and circuit breaker.
+     * {@code onToken} must not throw; nothing is passed for an abstention (no model call).
+     */
+    public RagAnswer run(RagQuery request, Strategy strategy, java.util.function.Consumer<String> onToken) {
         Prepared prepared = prepare(request, strategy);
         ChunkRetrievalService.Evidence evidence = prepared.evidence();
         if (prepared.assembly() == null) {
@@ -117,7 +126,7 @@ public class RagPipeline {
         PromptAssembler.Assembly assembly = prepared.assembly();
         PromptAssembler.Budget budget = assembly.budget();
         long t = System.nanoTime();
-        String response = generate(assembly.prompt(), request.subject(), budget.inputTokens(), budget.answerTokens());
+        String response = generate(assembly.prompt(), request.subject(), budget.inputTokens(), budget.answerTokens(), onToken);
         request.recorder().step("generate", t, Map.of("answerLength", response.length()));
         return new RagAnswer(RagStatus.ANSWERED, response, strategy.id(), assembly.context().items(),
                 evidence.outcome().path(), evidence.outcome().fallbackReason());
@@ -262,7 +271,8 @@ public class RagPipeline {
         }
     }
 
-    private String generate(Prompt prompt, String subject, int estimatedInputTokens, int estimatedOutputTokens) {
+    private String generate(Prompt prompt, String subject, int estimatedInputTokens, int estimatedOutputTokens,
+                            java.util.function.Consumer<String> onToken) {
         BudgetGuard.Reservation reservation = budgeted()
                 ? usageBudget.reserveGeneration(subject, MDC.get("traceId"), estimatedInputTokens, estimatedOutputTokens)
                 : null;
@@ -279,6 +289,11 @@ public class RagPipeline {
                                 }
                             })
                             .map(RagPipeline::text)
+                            .doOnNext(t -> {
+                                if (onToken != null && !t.isEmpty()) {
+                                    onToken.accept(t);
+                                }
+                            })
                             .reduce("", String::concat)
                             .block(), "the model returned no response"));
         } catch (ProviderGateway.ProviderFailure e) {

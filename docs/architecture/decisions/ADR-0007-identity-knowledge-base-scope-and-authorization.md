@@ -41,6 +41,7 @@
    - `audit_event` is append-only (id, time, subject, action, target, outcome, correlation id, trace id, details JSON with no content).
    - Writers: role and grant changes, document-ACL changes, cloud-provider enablement (already logged as WARN since M1.4, now also persisted), and authorization denials on admin endpoints.
    - The query role has INSERT only, and the table has no UPDATE or DELETE grant.
+   - *As implemented (M3.2):* the admin API is `/api/rag/v1/admin` (roles, knowledge-base grants, document ACLs, audit read). ADMIN is checked on every request from the database, so a change applies to the next request (T-18). A change and its `SUCCEEDED` entry are written in one transaction. A refusal is a 403 `FORBIDDEN` with a `DENIED` entry, and a change refused by the database (missing knowledge base or document) has a `FAILED` entry. `AdminAuthorizationTest` fixes the endpoint inventory and checks the refusal of each endpoint (T-17). `AdminAuditIT` checks the entries, the effect on the next request and that the query role can neither update nor delete an entry. The persisted audit of cloud-provider enablement at startup is not implemented yet: it is still the M1.4 WARN log line.
 7. **Probing suite (AC-M3.2-01).** A disposable-database test seeds two KBs, a restricted document and principals with different grants. It runs **100 probing queries per strategy**, including adversarial ones:
    - queries quoting restricted text verbatim;
    - KB ids the principal lacks;

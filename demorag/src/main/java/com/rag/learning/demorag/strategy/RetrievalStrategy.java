@@ -42,6 +42,15 @@ public interface RetrievalStrategy {
     RagAnswer answer(RagQuery query);
 
     /**
+     * {@link #answer(RagQuery)} with the generated text passed to {@code onToken} as it is produced (FR-CHAT-005).
+     * The default passes nothing while answering; the streaming endpoint then sends the whole response as one
+     * delta, so a strategy that cannot stream still works there.
+     */
+    default RagAnswer answer(RagQuery query, java.util.function.Consumer<String> onToken) {
+        return answer(query);
+    }
+
+    /**
      * Retrieval only (ADR-0005 §7): the evidence {@link #answer} would use, without a generation call. A strategy
      * without this mode refuses with INVALID_REQUEST.
      */

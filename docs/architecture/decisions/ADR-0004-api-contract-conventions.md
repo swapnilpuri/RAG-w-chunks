@@ -27,6 +27,8 @@
    - `error` (problem detail).
 
    One event type per SSE `event:` line. The final `done` or `error` is always sent before the stream closes.
+
+   *As implemented (M3.1):* `done` carries status, strategyId, processingTimeMs and timeToFirstTokenMs; provider usage is in the trace and the usage ledger rather than in the event. Tokens are the provider's deltas, passed on inside the provider gateway (timeouts, circuit breaker and budgets unchanged). A client that disconnects stops receiving events; the answer still completes, because the provider call has already started. An abstention is sent as one `token`. `StreamingApiTest` checks the event order, the failure event and the `rag.query.ttft` sample. A request that fails validation is answered with a plain 400 problem before any event is sent.
 6. **Collections.** List resources return `{ "items": [...], "nextCursor": null | string }`. G2 lists are bounded and need no paging, so `nextCursor` is `null`, but the shape is fixed now.
 7. **Authorization is part of the contract.** Every operation declares its security requirement and the role or KB permission it needs (`x-rag-permission`). The endpoint-inventory security test (NFR-SEC-001) reads the same inventory.
 

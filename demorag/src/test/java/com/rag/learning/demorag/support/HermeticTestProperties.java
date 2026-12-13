@@ -27,7 +27,8 @@ import java.lang.annotation.Target;
  *       name, which {@code Config} qualifies), the Spring AI {@link EmbeddingModel}, the
  *       {@link VectorStore} (so no vector-store read or write can reach a database) and the custom
  *       {@link EmbeddingService}.</li>
- *   <li>With the placeholder datasource, stores execution traces in memory ({@link HermeticTraceStoreOverride}),
+ *   <li>With the placeholder datasource, keeps execution traces and audit events in memory
+ *       ({@link HermeticPersistenceOverride}),
  *       so no context opens a database connection; database integration tests keep the JDBC store.</li>
  * </ul>
  *
@@ -41,6 +42,6 @@ import java.lang.annotation.Target;
 @TestPropertySource(locations = "classpath:application-test.properties")
 @MockitoBean(name = "googleGenAiChatModel", types = GoogleGenAiChatModel.class)
 @MockitoBean(types = {EmbeddingModel.class, VectorStore.class, EmbeddingService.class})
-@Import(HermeticTraceStoreOverride.class)
+@Import(HermeticPersistenceOverride.class)
 public @interface HermeticTestProperties {
 }

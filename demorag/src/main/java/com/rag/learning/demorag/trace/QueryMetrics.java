@@ -16,7 +16,8 @@ import java.util.Set;
  *   <li>{@code rag.query.latency}: end-to-end time as a histogram, by strategy and status
  *       ({@code ANSWERED}, {@code NO_EVIDENCE} or {@code ERROR});</li>
  *   <li>{@code rag.query.errors}: failures by error code (the error class);</li>
- *   <li>{@code rag.query.stage.latency}: the pipeline stages (embed, scope, retrieve, context, generate).</li>
+ *   <li>{@code rag.query.stage.latency}: the pipeline stages (embed, scope, retrieve, context, generate);</li>
+ *   <li>{@code rag.query.ttft}: time to the first streamed token (streaming only).</li>
  * </ul>
  * P50/P95/P99 are read from the histogram buckets ({@code histogram_quantile} in Prometheus), which, unlike
  * client-side percentiles, aggregate across instances. Tag values come from fixed sets only (never from request
@@ -31,6 +32,14 @@ public class QueryMetrics {
 
     public QueryMetrics(MeterRegistry meters) {
         this.meters = meters;
+    }
+
+    /** Time to first token of a streamed answer (ADR-0006 §1, FR-CHAT-005), from the start of the request. */
+    public void recordTimeToFirstToken(String strategy, long nanos) {
+        Timer.builder("rag.query.ttft").description("Time to the first streamed token")
+                .tag("strategy", strategy == null ? "unknown" : strategy)
+                .publishPercentileHistogram()
+                .register(meters).record(Duration.ofNanos(Math.max(0, nanos)));
     }
 
     /** Records one question; {@code errorCode} is null unless it failed. */

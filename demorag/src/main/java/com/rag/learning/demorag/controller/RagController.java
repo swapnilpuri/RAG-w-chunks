@@ -194,6 +194,154 @@ public class RagController {
                 traced ? traceContext.traceId() : null, evidence));
     }
 
+    /** An answer stream ends after this long even if the provider is still producing (the gateway bounds it first). */
+    static final long STREAM_TIMEOUT_MS = 180_000;
+    /** Streams run on virtual threads; the provider gateway bounds the concurrent provider calls. */
+    private final java.util.concurrent.ExecutorService streams = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+
+    @jakarta.annotation.PreDestroy
+    void stopStreams() {
+        streams.shutdownNow();
+    }
+
+    /**
+     * Streaming answers (FR-CHAT-005, ADR-0004 §5): POST {query, enhanced?, knowledgeBaseIds?, strategy?} as for
+     * POST /ask, answered as {@code text/event-stream} with the events {@code meta} (strategy, version, trace id),
+     * {@code token} (text deltas, in order), {@code citations} (the sources), then {@code done} (status, timings),
+     * or {@code error} (a problem detail) instead of {@code citations} and {@code done}. A request that fails
+     * validation is a plain 400 problem before the stream starts. The time to the first token is exported as
+     * {@code rag.query.ttft}. The path is under /ask, so the call is charged to the question budget.
+     */
+    @PostMapping(value = "/ask/stream", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter askStream(@RequestBody Map<String, Object> body,
+                                                                                     HttpServletRequest request) {
+        boolean enhanced = Boolean.parseBoolean(String.valueOf(body.getOrDefault("enhanced", "false")));
+        Object rawQuery = body.get("query");
+        if (rawQuery != null && !(rawQuery instanceof String)) {
+            throw new RagPipelineException(RagErrorCode.INVALID_REQUEST, "The query must be a string.");
+        }
+        Object rawStrategy = body.get("strategy");
+        if (rawStrategy != null && !(rawStrategy instanceof String)) {
+            throw new RagPipelineException(RagErrorCode.INVALID_REQUEST, "The strategy must be a string.");
+        }
+        if (rawStrategy != null && enhanced) {
+            throw new RagPipelineException(RagErrorCode.INVALID_REQUEST, "Use either strategy or enhanced, not both.");
+        }
+        String query = (String) rawQuery;
+        List<String> kbs = knowledgeBaseIds(body.get("knowledgeBaseIds"));
+        validate(query);
+        StrategyRegistry.Entry strategy = executor.resolve(rawStrategy != null ? (String) rawStrategy
+                : enhanced ? BaselineStrategies.ADJACENT : BaselineStrategies.DENSE);
+        StreamContext context = new StreamContext(query, kbs, strategy, Subjects.of(request), TraceContextFilter.of(request),
+                CorrelationIdFilter.of(request), traceWriter.sampled(), Instant.now(), System.nanoTime(), request);
+        var emitter = new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(STREAM_TIMEOUT_MS);
+        Map<String, String> mdc = org.slf4j.MDC.getCopyOfContextMap();
+        streams.execute(() -> {
+            if (mdc != null) {
+                org.slf4j.MDC.setContextMap(mdc);
+            }
+            try {
+                stream(context, emitter);
+            } finally {
+                org.slf4j.MDC.clear();
+            }
+        });
+        return emitter;
+    }
+
+    private record StreamContext(String query, List<String> kbs, StrategyRegistry.Entry strategy, String subject,
+                                 TraceParent traceContext, String correlationId, boolean traced, Instant startedAt,
+                                 long start, HttpServletRequest request) {
+    }
+
+    /** Sends one event; a client that has gone away is not an error of the answer. */
+    private static boolean send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter,
+                                java.util.concurrent.atomic.AtomicBoolean open, String event, Object data) {
+        if (!open.get()) {
+            return false;
+        }
+        try {
+            emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event().name(event)
+                    .data(data, org.springframework.http.MediaType.APPLICATION_JSON));
+            return true;
+        } catch (java.io.IOException | IllegalStateException e) {
+            open.set(false);
+            return false;
+        }
+    }
+
+    private void stream(StreamContext c, org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter) {
+        java.util.concurrent.atomic.AtomicBoolean open = new java.util.concurrent.atomic.AtomicBoolean(true);
+        String service = c.strategy().strategy().service();
+        String traceId = c.traced() ? c.traceContext().traceId() : null;
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("strategy", c.strategy().name());
+        meta.put("strategyConfigId", c.strategy().configId());
+        meta.put("correlationId", c.correlationId());
+        if (traceId != null) {
+            meta.put("traceId", traceId);
+        }
+        send(emitter, open, "meta", meta);
+        TraceRecorder recorder = TraceRecorder.startingNow();
+        java.util.concurrent.atomic.AtomicLong firstToken = new java.util.concurrent.atomic.AtomicLong(-1);
+        java.util.function.Consumer<String> tokens = text -> {
+            if (firstToken.compareAndSet(-1, System.nanoTime())) {
+                metrics.recordTimeToFirstToken(service, firstToken.get() - c.start());
+            }
+            send(emitter, open, "token", Map.of("text", text));
+        };
+        RagAnswer answer;
+        try {
+            answer = executor.execute(c.strategy(), new RagQuery(c.query(), c.subject(), c.kbs(), recorder), tokens).answer();
+        } catch (RuntimeException e) {
+            RagErrorCode code = e instanceof RagPipelineException p ? p.code() : RagErrorCode.INTERNAL_ERROR;
+            String detail = e instanceof RagPipelineException ? e.getMessage() : code.title();
+            if (code == RagErrorCode.INTERNAL_ERROR) {
+                log.error("Unexpected streaming failure (causes: {})", e.getClass().getSimpleName());
+            } else {
+                log.info("Streaming request failed: {}", code);
+            }
+            metrics.record(service, "ERROR", code.name(), System.nanoTime() - c.start(), recorder.steps());
+            if (c.traced()) {
+                traceWriter.submit(() -> trace(c.traceContext(), c.request(), c.subject(), "ask-stream", c.strategy().configId(),
+                        c.strategy().embeddingProfileId(), c.startedAt(), c.start(), c.query(), c.kbs(), recorder, "ERROR",
+                        code.name(), null, List.of()));
+            }
+            Map<String, Object> problem = new LinkedHashMap<>();
+            problem.put("type", code.type());
+            problem.put("title", code.title());
+            problem.put("status", code.status().value());
+            problem.put("detail", detail);
+            problem.put("errorCode", code.name());
+            problem.put("correlationId", c.correlationId());
+            if (traceId != null) {
+                problem.put("traceId", traceId);
+            }
+            send(emitter, open, "error", problem);
+            emitter.complete();
+            return;
+        }
+        if (firstToken.get() < 0) {
+            tokens.accept(answer.response()); // the abstention, or a strategy that does not stream
+        }
+        long elapsed = System.nanoTime() - c.start();
+        metrics.record(service, answer.status().name(), null, elapsed, recorder.steps());
+        if (c.traced()) {
+            List<String> ids = answer.evidence().stream().map(i -> i.chunk().getId()).filter(java.util.Objects::nonNull).toList();
+            traceWriter.submit(() -> trace(c.traceContext(), c.request(), c.subject(), "ask-stream", c.strategy().configId(),
+                    c.strategy().embeddingProfileId(), c.startedAt(), c.start(), c.query(), c.kbs(), recorder,
+                    answer.status().name(), null, answer.response(), ids));
+        }
+        send(emitter, open, "citations", Map.of("sources", sources(answer.evidence())));
+        Map<String, Object> done = new LinkedHashMap<>();
+        done.put("status", answer.status().name());
+        done.put("strategyId", answer.strategyId());
+        done.put("processingTimeMs", elapsed / 1_000_000);
+        done.put("timeToFirstTokenMs", (firstToken.get() - c.start()) / 1_000_000);
+        send(emitter, open, "done", done);
+        emitter.complete();
+    }
+
     static final int MAX_REQUESTED_KNOWLEDGE_BASES = 50;
 
     static List<String> knowledgeBaseIds(Object raw) {

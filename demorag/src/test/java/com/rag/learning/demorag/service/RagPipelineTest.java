@@ -160,6 +160,33 @@ class RagPipelineTest {
         verify(retrieval).retrieveEvidence(any(float[].class), anyInt(), anyDouble(), org.mockito.ArgumentMatchers.eq(1), any(RetrievalScope.class));
     }
 
+    /** FR-CHAT-005: each generated delta reaches the stream in order; the answer is their concatenation. */
+    @Test
+    void streamingPassesEachGeneratedDeltaInOrderAndNothingForAnAbstention() throws Exception {
+        evidence(List.of(ContextBuilderTest.chunk("payments", 4, "Settlement runs at 18:00 UTC.", 0.1)), List.of());
+        List<String> deltas = new java.util.concurrent.CopyOnWriteArrayList<>();
+        RagAnswer answer = pipeline().run(RagQuery.anonymous("When is settlement?"), RagPipeline.Strategy.BASIC, deltas::add);
+        assertThat(deltas).containsExactly("grounded ", "answer");
+        assertThat(answer.response()).isEqualTo(String.join("", deltas));
+
+        evidence(List.of(), List.of());
+        List<String> none = new java.util.concurrent.CopyOnWriteArrayList<>();
+        RagAnswer abstention = pipeline().run(RagQuery.anonymous("unknown"), RagPipeline.Strategy.BASIC, none::add);
+        assertThat(abstention.status()).isEqualTo(RagStatus.NO_EVIDENCE);
+        assertThat(none).as("no model call, nothing streamed").isEmpty();
+    }
+
+    /** Retrieval only (ADR-0005 §7): the same evidence as an answer, and no generation call. */
+    @Test
+    void retrievalOnlySelectsTheSameEvidenceWithoutAModelCall() throws Exception {
+        evidence(List.of(ContextBuilderTest.chunk("payments", 4, "Settlement runs at 18:00 UTC.", 0.1)),
+                List.of(ContextBuilderTest.chunk("payments", 5, "Chargebacks follow scheme rules.", null)));
+        RagRetrieval retrieval = pipeline().retrieve(RagQuery.anonymous("When is settlement?"), RagPipeline.Strategy.ENHANCED);
+        assertThat(retrieval.strategyId()).isEqualTo("enhanced-v1");
+        assertThat(retrieval.evidence()).extracting(i -> i.kind().name()).containsExactly("MATCH", "ADJACENT");
+        org.mockito.Mockito.verifyNoInteractions(chat);
+    }
+
     @Test
     void basicUsesNoAdjacencyAndPromptsAreByteIdenticalAcrossRuns() throws Exception {
         evidence(List.of(ContextBuilderTest.chunk("a", 1, "alpha", 0.1), ContextBuilderTest.chunk("b", 2, "beta", 0.2)), List.of());

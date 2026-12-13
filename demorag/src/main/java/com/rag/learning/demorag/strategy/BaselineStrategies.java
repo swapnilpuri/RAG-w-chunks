@@ -35,6 +35,11 @@ public class BaselineStrategies {
             public RagRetrieval retrieve(RagQuery query) {
                 return basic.retrieve(query);
             }
+
+            @Override
+            public RagAnswer answer(RagQuery query, java.util.function.Consumer<String> onToken) {
+                return basic.answer(query, onToken);
+            }
         };
     }
 
@@ -49,6 +54,11 @@ public class BaselineStrategies {
             @Override
             public RagRetrieval retrieve(RagQuery query) {
                 return enhanced.retrieve(query);
+            }
+
+            @Override
+            public RagAnswer answer(RagQuery query, java.util.function.Consumer<String> onToken) {
+                return enhanced.answer(query, onToken);
             }
         };
     }

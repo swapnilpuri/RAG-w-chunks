@@ -31,6 +31,11 @@ public class StrategyExecutor {
         return new Execution(strategy, strategy.strategy().answer(query));
     }
 
+    /** Answers, passing generated text deltas to {@code onToken} as they arrive (the streaming endpoint). */
+    public Execution execute(StrategyRegistry.Entry strategy, RagQuery query, java.util.function.Consumer<String> onToken) {
+        return new Execution(strategy, strategy.strategy().answer(query, onToken));
+    }
+
     /** Retrieval only (ADR-0005 §7): no generation call. */
     public com.rag.learning.demorag.service.RagRetrieval retrieve(StrategyRegistry.Entry strategy, RagQuery query) {
         return strategy.strategy().retrieve(query);

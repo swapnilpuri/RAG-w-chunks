@@ -45,6 +45,7 @@ class OpenApiDocumentTest {
             assertThat(yaml).contains(code.name() + " " + code.status().value());
         }
         assertThat(yaml).contains("/api/rag/v1/ask:", "/api/rag/v1/ask-enhanced:", "/api/rag/v1/health:",
-                "/api/rag/v1/retrieve:", "/api/rag/v1/citations/{chunkId}:", "/api/rag/v1/traces:");
+                "/api/rag/v1/retrieve:", "/api/rag/v1/citations/{chunkId}:", "/api/rag/v1/traces:", "/api/rag/v1/ask/stream:",
+                "/api/rag/v1/admin/audit:");
     }
 }

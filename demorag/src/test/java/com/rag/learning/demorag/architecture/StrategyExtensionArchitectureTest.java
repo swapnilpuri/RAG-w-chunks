@@ -91,6 +91,20 @@ class StrategyExtensionArchitectureTest {
     }
 
     @Test
+    void aStrategyThatDoesNotStreamStillWorksOnTheStreamingEndpoint() throws Exception {
+        var result = mvc.perform(post("/api/rag/v1/ask/stream").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"query\":\"hi\",\"strategy\":\"sample-extension\"}")).andReturn();
+        long deadline = System.currentTimeMillis() + 10_000;
+        String text = "";
+        while (!text.contains("event:done") && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+            text = result.getResponse().getContentAsString();
+        }
+        assertThat(text).contains("event:meta", "\"strategy\":\"sample-extension\"", "event:token",
+                "\"text\":\"sample: hi\"", "event:done");
+    }
+
+    @Test
     void theBuiltInRoutesReportTheirRegistryIdentity() throws Exception {
         Map<String, Object> body = ask("{\"query\":\"hello\",\"strategy\":\"sample-extension\"}");
         assertThat(body.get("strategyConfigId")).isNotEqualTo(registry.resolve("baseline-dense").configId());
