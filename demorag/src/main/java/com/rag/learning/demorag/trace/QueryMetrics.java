@@ -36,7 +36,8 @@ public class QueryMetrics {
     /** Records one question; {@code errorCode} is null unless it failed. */
     public void record(String strategy, String status, String errorCode, long durationNanos,
                        List<TraceRecorder.Step> steps) {
-        String strategyTag = "enhanced".equals(strategy) ? "enhanced" : "basic";
+        // The service value of a registered strategy: a fixed set, one per strategy bean.
+        String strategyTag = strategy == null ? "unknown" : strategy;
         Counter.builder("rag.query.requests").description("Questions received by the query API")
                 .tag("strategy", strategyTag).register(meters).increment();
         Timer.builder("rag.query.latency").description("End-to-end question latency")

@@ -4,6 +4,7 @@ import com.rag.learning.demorag.service.EmbeddingService;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -26,6 +27,8 @@ import java.lang.annotation.Target;
  *       name, which {@code Config} qualifies), the Spring AI {@link EmbeddingModel}, the
  *       {@link VectorStore} (so no vector-store read or write can reach a database) and the custom
  *       {@link EmbeddingService}.</li>
+ *   <li>With the placeholder datasource, stores execution traces in memory ({@link HermeticTraceStoreOverride}),
+ *       so no context opens a database connection; database integration tests keep the JDBC store.</li>
  * </ul>
  *
  * Every {@code @SpringBootTest} in this module must carry this annotation, directly or through
@@ -38,5 +41,6 @@ import java.lang.annotation.Target;
 @TestPropertySource(locations = "classpath:application-test.properties")
 @MockitoBean(name = "googleGenAiChatModel", types = GoogleGenAiChatModel.class)
 @MockitoBean(types = {EmbeddingModel.class, VectorStore.class, EmbeddingService.class})
+@Import(HermeticTraceStoreOverride.class)
 public @interface HermeticTestProperties {
 }

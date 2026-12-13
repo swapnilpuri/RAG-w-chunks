@@ -108,6 +108,39 @@ public class RagPipeline {
      * the context, citations or the prompt.
      */
     public RagAnswer run(RagQuery request, Strategy strategy) {
+        Prepared prepared = prepare(request, strategy);
+        ChunkRetrievalService.Evidence evidence = prepared.evidence();
+        if (prepared.assembly() == null) {
+            return new RagAnswer(RagStatus.NO_EVIDENCE, NO_EVIDENCE_RESPONSE, strategy.id(), List.of(),
+                    evidence.outcome().path(), evidence.outcome().fallbackReason());
+        }
+        PromptAssembler.Assembly assembly = prepared.assembly();
+        PromptAssembler.Budget budget = assembly.budget();
+        long t = System.nanoTime();
+        String response = generate(assembly.prompt(), request.subject(), budget.inputTokens(), budget.answerTokens());
+        request.recorder().step("generate", t, Map.of("answerLength", response.length()));
+        return new RagAnswer(RagStatus.ANSWERED, response, strategy.id(), assembly.context().items(),
+                evidence.outcome().path(), evidence.outcome().fallbackReason());
+    }
+
+    /**
+     * Retrieval-only mode (ADR-0005 §7): the same embedding, scope, retrieval and context selection as
+     * {@link #run(RagQuery, Strategy)}, and no generation call. The evidence is what the prompt would contain,
+     * in prompt order (empty when nothing meets the retrieval criteria).
+     */
+    public RagRetrieval retrieve(RagQuery request, Strategy strategy) {
+        Prepared prepared = prepare(request, strategy);
+        ChunkRetrievalService.Evidence evidence = prepared.evidence();
+        return new RagRetrieval(strategy.id(),
+                prepared.assembly() == null ? List.of() : prepared.assembly().context().items(),
+                evidence.outcome().path(), evidence.outcome().fallbackReason());
+    }
+
+    /** The retrieved evidence and, when there is any, the assembled prompt. */
+    private record Prepared(ChunkRetrievalService.Evidence evidence, PromptAssembler.Assembly assembly) {
+    }
+
+    private Prepared prepare(RagQuery request, Strategy strategy) {
         String query = request.query();
         if (query == null || query.isBlank()) {
             throw new RagPipelineException(RagErrorCode.INVALID_REQUEST, "The query must not be blank.");
@@ -130,8 +163,7 @@ public class RagPipeline {
                 evidence.outcome().path(), evidence.outcome().fallbackReason(), evidence.matched().size(),
                 evidence.adjacent().size());
         if (evidence.matched().isEmpty()) {
-            return new RagAnswer(RagStatus.NO_EVIDENCE, NO_EVIDENCE_RESPONSE, strategy.id(), List.of(),
-                    evidence.outcome().path(), evidence.outcome().fallbackReason());
+            return new Prepared(evidence, null);
         }
         t = System.nanoTime();
         PromptAssembler.Assembly assembly = promptAssembler.assemble(query, evidence.matched(), evidence.adjacent());
@@ -151,11 +183,7 @@ public class RagPipeline {
                 context.estimatedTokens(), context.omittedMatches(), context.omittedAdjacent(),
                 context.truncated() ? ", best match truncated" : "", budget.inputTokens(), budget.answerTokens(),
                 budget.maxPromptTokens());
-        t = System.nanoTime();
-        String response = generate(assembly.prompt(), request.subject(), budget.inputTokens(), budget.answerTokens());
-        trace.step("generate", t, Map.of("answerLength", response.length()));
-        return new RagAnswer(RagStatus.ANSWERED, response, strategy.id(), context.items(),
-                evidence.outcome().path(), evidence.outcome().fallbackReason());
+        return new Prepared(evidence, assembly);
     }
 
     /**

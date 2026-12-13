@@ -111,6 +111,16 @@ class ApiKeyFilterTest {
         assertThat(send(filter, "GET", "/api/rag/v1/ask", KEY_A).passed()).as("next minute").isTrue();
     }
 
+    /** M3.1: retrieval-only calls embed the query (a provider call), so they are charged like questions. */
+    @Test
+    void theRetrievalOnlyEndpointIsChargedToTheDailyBudget() throws Exception {
+        ApiKeyFilter filter = filter(true, 100, 2);
+        assertThat(send(filter, "POST", "/api/rag/v1/retrieve", KEY_A).passed()).isTrue();
+        assertThat(send(filter, "GET", "/api/rag/v1/citations/chunk-1", KEY_A).passed()).as("not a provider call").isTrue();
+        assertThat(send(filter, "POST", "/api/rag/v1/ask", KEY_A).passed()).isTrue();
+        assertThat(send(filter, "POST", "/api/rag/v1/retrieve", KEY_A).status()).isEqualTo(429);
+    }
+
     @Test
     void theDailyBudgetCountsQuestionCallsPerKeyAndResetsAtMidnightUtc() throws Exception {
         ApiKeyFilter filter = filter(true, 100, 2);

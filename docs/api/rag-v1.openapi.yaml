@@ -32,7 +32,7 @@ paths:
         "503": { $ref: "#/components/responses/Problem" }
         "504": { $ref: "#/components/responses/Problem" }
     post:
-      summary: Ask with the Basic strategy, or Enhanced when enhanced is true
+      summary: Ask with the Basic strategy, Enhanced when enhanced is true, or the named registered strategy
       parameters:
         - $ref: "#/components/parameters/CorrelationId"
       requestBody:
@@ -55,6 +55,12 @@ paths:
                   type: array
                   maxItems: 50
                   items: { type: string }
+                strategy:
+                  description: >
+                    M3.1 (ADR-0005), additive. A registered strategy name (baseline-dense, baseline-adjacent) or
+                    an exact version id (strategy:<name>:<16 hex>). Cannot be combined with enhanced true; an
+                    unknown strategy is a 400 INVALID_REQUEST before any provider call.
+                  type: string
       responses:
         "200": { $ref: "#/components/responses/Answer" }
         "400": { $ref: "#/components/responses/Problem" }
@@ -124,6 +130,54 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/retrieve:
+    post:
+      summary: Retrieval only (M3.1, ADR-0005 §7) - the evidence a strategy version would place in the prompt, without a model call
+      description: >
+        Runs the same query embedding, access scope, retrieval and context selection as the strategy's answer, and
+        stops before generation (WF-012 playground, baseline runner). The query embedding is a provider call, so the
+        request is authenticated and counted against the question budget like /ask. Only evidence inside the
+        caller's scope is returned.
+      parameters:
+        - $ref: "#/components/parameters/CorrelationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string, minLength: 1, maxLength: 4000 }
+                strategy: { type: string, description: "A registered strategy name or version id; default baseline-dense" }
+                knowledgeBaseIds: { type: array, maxItems: 50, items: { type: string } }
+      responses:
+        "200":
+          description: The retrieved evidence
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RagRetrieveResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/rag/v1/citations/{chunkId}:
+    get:
+      summary: Resolve a citation to its stored chunk, span and text (M3.1, AC-M3.1-04)
+      description: >
+        Within the caller's access scope (ADR-0007). A chunk outside the scope, a missing chunk and a chunk of an
+        unpublished document are all NOT_FOUND, so the response reveals nothing beyond the scope.
+      parameters:
+        - { name: chunkId, in: path, required: true, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: The citation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RagCitation" }
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
   /api/rag/v1/health:
@@ -211,12 +265,24 @@ components:
               type: boolean
               description: Adjacent chunks repeating a match or each other are dropped; reported with adjacentChunks
         status: { type: string, enum: [ANSWERED, NO_EVIDENCE] }
-        strategyId: { type: string, enum: [basic-v1, enhanced-v1] }
+        strategyId:
+          type: string
+          enum: [basic-v1, enhanced-v1]
+          description: The v1 id of the built-in strategy (HD-06); a registered extension documents its own value here.
         correlationId: { type: string }
         traceId:
           type: string
           nullable: true
           description: M3.1 (ADR-0006), additive. The W3C trace id of a traced request (also in X-Trace-Id).
+        strategy:
+          type: string
+          description: M3.1 (ADR-0005), additive. The registry name of the strategy that answered.
+        strategyConfigId:
+          type: string
+          pattern: "^strategy:[a-z0-9][a-z0-9-]{0,62}:[0-9a-f]{16}$"
+          description: >
+            M3.1 (ADR-0005), additive. The exact strategy version: its id changes whenever an effective retrieval
+            parameter or the embedding profile changes.
         sources:
           type: array
           description: The evidence placed in the prompt, in prompt order (empty for NO_EVIDENCE)
@@ -233,6 +299,73 @@ components:
         fileType: { type: string }
         chunkIndex: { type: integer }
         similarity: { type: number, format: double, description: "Cosine similarity, 1 - cosine distance (MATCH only)" }
+        chunkId:
+          type: string
+          description: M3.1 (AC-M3.1-04), additive. The stored chunk; GET /api/rag/v1/citations/{chunkId} resolves it.
+        sourceStart:
+          type: integer
+          format: int64
+          description: M3.1, additive. Start of the chunk in the document's canonical text (UTF-16 code units, inclusive).
+        sourceEnd:
+          type: integer
+          format: int64
+          description: M3.1, additive. End of the chunk in the document's canonical text (exclusive).
+        spanStatus:
+          type: string
+          enum: [RESOLVED, UNAVAILABLE, INCONSISTENT]
+          description: >
+            M3.1, additive. RESOLVED: offsets stored and consistent with the stored text. UNAVAILABLE: ingested
+            before migration V4 (no offsets; filled by a reprocess). INCONSISTENT: an integrity fault.
+    RagRetrieveResponse:
+      type: object
+      required: [query, status, strategy, strategyConfigId, strategyId, processingTimeMs, correlationId, evidence]
+      properties:
+        query: { type: string }
+        status: { type: string, enum: [RETRIEVED, NO_EVIDENCE] }
+        strategy: { type: string }
+        strategyConfigId: { type: string }
+        strategyId: { type: string }
+        retrievalPath: { type: string, enum: [ANN_EXACT_RERANK, EXACT] }
+        fallbackReason: { type: string, nullable: true }
+        processingTimeMs: { type: integer, format: int64 }
+        correlationId: { type: string }
+        traceId: { type: string, nullable: true }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/RagEvidence" }
+    RagEvidence:
+      type: object
+      required: [position, kind, documentId, chunkIndex, spanStatus]
+      properties:
+        position: { type: integer }
+        kind: { type: string, enum: [MATCH, ADJACENT] }
+        rank: { type: integer }
+        chunkId: { type: string }
+        documentId: { type: string }
+        filename: { type: string }
+        fileType: { type: string }
+        chunkIndex: { type: integer }
+        knowledgeBaseId: { type: string }
+        similarity: { type: number, format: double }
+        sourceStart: { type: integer, format: int64 }
+        sourceEnd: { type: integer, format: int64 }
+        spanStatus: { type: string, enum: [RESOLVED, UNAVAILABLE, INCONSISTENT] }
+        text: { type: string, description: The stored chunk text }
+    RagCitation:
+      type: object
+      required: [chunkId, documentId, chunkIndex, spanStatus, text]
+      properties:
+        chunkId: { type: string }
+        documentId: { type: string }
+        filename: { type: string }
+        fileType: { type: string }
+        chunkIndex: { type: integer }
+        knowledgeBaseId: { type: string }
+        embeddingProfileId: { type: string }
+        sourceStart: { type: integer, format: int64 }
+        sourceEnd: { type: integer, format: int64 }
+        spanStatus: { type: string, enum: [RESOLVED, UNAVAILABLE, INCONSISTENT] }
+        text: { type: string, description: "The stored chunk text; RESOLVED means sourceEnd - sourceStart is its length" }
     Problem:
       type: object
       required: [type, title, status, detail, errorCode, correlationId]

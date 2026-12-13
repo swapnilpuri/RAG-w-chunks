@@ -21,7 +21,7 @@ import java.net.URI;
  * kept for existing clients ({@code message} equals {@code detail}). Exception messages, provider payloads
  * and stack traces only go to the log, with the correlation id.
  */
-@RestControllerAdvice(assignableTypes = {RagController.class, TraceController.class})
+@RestControllerAdvice(assignableTypes = {RagController.class, TraceController.class, CitationController.class})
 @Slf4j
 public class RagExceptionHandler {
 

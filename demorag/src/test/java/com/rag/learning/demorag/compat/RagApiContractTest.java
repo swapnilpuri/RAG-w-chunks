@@ -51,8 +51,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RagApiContractTest {
 
     static final List<String> ORIGINAL_FIELDS = List.of("query", "response", "processingTimeMs", "service");
-    /** M3.1 adds {@code traceId} (ADR-0006; SA-M3-12, docs/milestones/M3/SUPERSEDED_TEST_ASSERTIONS.md). */
-    static final List<String> ADDITIVE_FIELDS = List.of("status", "strategyId", "correlationId", "sources", "traceId");
+    /** M3.1 adds {@code traceId} (ADR-0006; SA-M3-12) and {@code strategy}/{@code strategyConfigId} (ADR-0005; SA-M3-16). */
+    static final List<String> ADDITIVE_FIELDS = List.of("status", "strategyId", "correlationId", "sources", "traceId",
+            "strategy", "strategyConfigId");
 
     @Autowired
     private MockMvc mvc;
@@ -91,7 +92,8 @@ class RagApiContractTest {
                 .containsEntry("strategyId", "basic-v1").containsEntry("correlationId", "corr-1");
         assertThat(body.get("processingTimeMs")).isInstanceOfAny(Integer.class, Long.class);
         assertThat(body.get("sources")).isEqualTo(List.of(Map.of("position", 1, "kind", "MATCH", "rank", 1,
-                "documentId", "doc-1", "filename", "policy.md", "fileType", "md", "chunkIndex", 3, "similarity", 0.75)));
+                "documentId", "doc-1", "filename", "policy.md", "fileType", "md", "chunkIndex", 3, "similarity", 0.75,
+                "spanStatus", "UNAVAILABLE"))); // SA-M3-18: the additive citation status (no chunk id or offsets here)
     }
 
     @Test

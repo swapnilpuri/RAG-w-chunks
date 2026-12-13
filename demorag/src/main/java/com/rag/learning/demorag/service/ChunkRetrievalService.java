@@ -236,6 +236,11 @@ public class ChunkRetrievalService {
             + "WHERE dc.document_id = ? AND dc.chunk_index = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'"
             + SCOPE_PREDICATE;
 
+    /** One citable chunk by id: READY documents only, within the scope (AC-M3.1-04). */
+    static final String FIND_CITABLE_SQL = "SELECT " + CHUNK_COLUMNS
+            + " FROM document_chunks dc JOIN document_master dm ON dc.document_id = dm.id "
+            + "WHERE dc.id = ? AND dm.status = '" + SchemaContract.DOCUMENT_STATUS_READY + "'" + SCOPE_PREDICATE;
+
     /**
      * All adjacent chunks of a selection in ONE statement: the wanted (document id, chunk index) pairs are
      * passed as two arrays; READY documents only; deterministic order.
@@ -525,6 +530,22 @@ public class ChunkRetrievalService {
             return Optional.empty();
         }
         return Optional.of(rows.get(0));
+    }
+
+    /**
+     * The chunk a citation names, if it is a READY chunk inside the scope (AC-M3.1-04). Outside the scope, missing
+     * and unpublished look the same: empty.
+     */
+    public java.util.Optional<ChunkResult> findCitable(String chunkId, RetrievalScope scope) {
+        if (chunkId == null || chunkId.isBlank() || scope.empty()) {
+            return java.util.Optional.empty();
+        }
+        List<ChunkResult> rows = jdbcTemplate.query(FIND_CITABLE_SQL, ps -> {
+            ps.setString(1, chunkId);
+            ps.setArray(2, ps.getConnection().createArrayOf("varchar", scope.kbArray()));
+            ps.setString(3, scope.subject());
+        }, this::mapChunkRow);
+        return rows.stream().findFirst();
     }
 
     /** Count of chunks that have an embedding -- used for "why 0 results" diagnostics. */

@@ -25,6 +25,11 @@ public class EnhancedRagService {
         return pipeline.run(query, RagPipeline.Strategy.ENHANCED);
     }
 
+    /** Retrieval only: the evidence this strategy would place in the prompt, without a model call. */
+    public RagRetrieval retrieve(RagQuery query) {
+        return pipeline.retrieve(query, RagPipeline.Strategy.ENHANCED);
+    }
+
     /** The response text (an answer or the deterministic abstention). */
     public String generateResponse(String query) {
         return answer(query).response();

@@ -29,7 +29,7 @@
 3. **In-app execution trace store (WF-025, FR-CHAT-009, FR-OBS-013, FR-CHAT-003).**
    - `rag_trace` holds one row per request: trace id, correlation id, principal hash, strategy config id, model config id, prompt version id, status, timings, usage, cost, price-table version and sampled flag.
    - `rag_trace_step` holds one row per stage: embed, candidates, rerank, threshold/top-K, adjacency, context budget, generation and post-check. It stores timings, counts, and the candidate list with scores and the budget decisions (kept and dropped with the reason) as JSON.
-   - Writes happen after the response is computed, outside the retrieval snapshot transaction, through a bounded asynchronous writer. On overflow the trace is dropped and counted, and the request never blocks. They run on the query service's role with INSERT only.
+   - Writes happen after the response is computed, outside the retrieval snapshot transaction, through a bounded asynchronous writer. On overflow the trace is dropped and counted, and the request never blocks. They run on the query service's role with INSERT only. The writer stores through a `TraceStore` (production: `JdbcTraceStore`); database-free test contexts substitute an in-memory store, so they never open a connection.
 4. **Redaction and retention (NFR-PRV-003, SEC-003).** `rag.trace.capture`:
    - `NONE`: ids and timings only.
    - `REDACTED`: the **default**. Query and answer replaced by length and SHA-256, chunk contents by chunk ids.

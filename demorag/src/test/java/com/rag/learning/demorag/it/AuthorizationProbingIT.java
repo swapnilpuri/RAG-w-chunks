@@ -174,6 +174,43 @@ class AuthorizationProbingIT {
         assertThat(result.get("returned")).as("non-vacuous").isGreaterThan(200);
     }
 
+    /**
+     * Citations (AC-M3.1-04 with AC-M3.2-01): every chunk id, probed by every principal, resolves exactly when
+     * the principal may read it; outside the scope it is indistinguishable from a missing id.
+     */
+    @Test
+    void citationsResolveExactlyTheChunksThePrincipalMayRead() {
+        int resolved = 0;
+        int refused = 0;
+        List<String> details = new ArrayList<>();
+        for (String subject : PRINCIPALS) {
+            RetrievalScope scope = scopes.resolve(subject, List.of());
+            for (Object[] corpus : CORPORA) {
+                for (int d = 0; d < DOCS; d++) {
+                    String documentId = corpus[0] + "-doc-" + d;
+                    for (int i = 0; i < CHUNKS; i++) {
+                        String chunkId = documentId + "-chunk-" + i;
+                        boolean expected = mayRead(subject, List.of(), kbOf(documentId), documentId);
+                        java.util.Optional<ChunkResult> found = retrieval.findCitable(chunkId, scope);
+                        if (found.isPresent() != expected) {
+                            details.add(subject + " -> " + chunkId + " found=" + found.isPresent());
+                        }
+                        found.ifPresent(c -> assertThat(c.getId()).isEqualTo(chunkId));
+                        if (found.isPresent()) {
+                            resolved++;
+                        } else {
+                            refused++;
+                        }
+                    }
+                }
+            }
+            assertThat(retrieval.findCitable("no-such-chunk", scope)).isEmpty();
+        }
+        assertThat(details).as("citations outside the scope, or readable ones refused").isEmpty();
+        assertThat(resolved).as("non-vacuous").isGreaterThan(100);
+        assertThat(refused).as("non-vacuous").isGreaterThan(100);
+    }
+
     @Test
     void eachPrincipalFindsExactlyWhatItMayRead() {
         // Alice finds an HR chunk by its own vector; Carol, asking with the same vector, gets only public chunks.

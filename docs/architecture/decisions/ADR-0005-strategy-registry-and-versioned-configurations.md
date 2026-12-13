@@ -25,8 +25,9 @@
 
 3. **Registration.**
    - At startup the query service computes the ids of its *effective* configuration: properties, the prompt template file and the provider model settings.
-   - It registers them idempotently (`INSERT … ON CONFLICT DO NOTHING`).
+   - It registers them idempotently (`INSERT … ON CONFLICT DO NOTHING`), in declaration order (a strategy's embedding profile first), off the request path: `ConfigurationRegistrar` runs before the first execution trace is written and is retried before later traces while the database is unavailable, so a trace never names an unregistered version and a registration failure never fails a request.
    - Ingestion registers its embedding profile the same way.
+   - *As implemented (M3.1):* strategies are versioned over `{type, parameters, embeddingProfile}`. The strategy body does not yet reference model or prompt versions: the model version is registered by the usage ledger (ADR-0009) and prompt versions follow with the prompt registry (M4.1).
 
    Therefore every execution references ids that exist in the registry (FR-MDL-008/009, FR-CHAT-008).
 4. **Built-in strategies.** The existing pipelines become the first two registered strategies, without changing their behaviour:
@@ -57,6 +58,7 @@
   - `strategyConfigId`: the full versioned id.
 - A configuration change no longer silently changes a "strategy". Results are always attributable to an exact version.
 - Extension (NFR-EXT-001): a new `RetrievalStrategy` bean plus a configuration registers a new strategy. The executor and the controllers are not modified, and the architecture test proves it.
+  - *As implemented (M3.1):* `RetrievalStrategy` declares `name`, `legacyId`, `service`, `type`, `parameters` and `answer(RagQuery)`. The built-ins delegate to the existing Basic and Enhanced services, so their behaviour and the v1 values are unchanged. `StrategyRegistry` fails the start on a duplicate name or v1 id. POST `/ask` accepts `strategy` (a name or a version id, not combined with `enhanced: true`); an unknown strategy is a 400 `INVALID_REQUEST` before any provider call. `StrategyExtensionArchitectureTest` registers a sample strategy from test code only and shows that it runs through the v1 API by name and by version id and is traced with its version. It also checks that the executor, the registry and the controller name no concrete strategy.
 
 ## Alternatives considered
 

@@ -29,6 +29,14 @@ public class EmbeddingService {
                 gemini.getWriteTimeout(), gemini.getMaxRetries(), gemini.getRetryDelayMs());
     }
 
+    /**
+     * The embedding profile a configuration generates vectors with, without creating a client (the strategy
+     * registry versions strategies with it; ADR-0005).
+     */
+    public static com.rag.learning.core.registry.ContentAddressedId profileOf(EmbeddingConfig config) {
+        return com.rag.learning.core.embedding.EmbeddingProfiles.gemini(settings(config));
+    }
+
     /** The embedding profile of the generated vectors (see {@link GeminiEmbeddingClient#profile()}). */
     public com.rag.learning.core.registry.ContentAddressedId profile() {
         return client.profile();

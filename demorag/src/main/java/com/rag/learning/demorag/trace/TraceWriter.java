@@ -1,7 +1,6 @@
 package com.rag.learning.demorag.trace;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -9,10 +8,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Timestamp;
-import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
@@ -29,27 +25,22 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class TraceWriter implements DisposableBean {
 
-    static final String TRACE_SQL = "INSERT INTO rag_trace (trace_id, correlation_id, subject, endpoint, "
-            + "strategy_config_id, embedding_profile_id, model_config_id, prompt_version_id, status, error_code, "
-            + "capture, started_at, duration_ms, input_tokens, output_tokens, cost, price_version, request, response) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb)) "
-            + "ON CONFLICT (trace_id) DO NOTHING";
-    static final String STEP_SQL = "INSERT INTO rag_trace_step (trace_id, step_index, name, started_offset_ms, "
-            + "duration_ms, detail) VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb))";
-
-    private final JdbcTemplate jdbc;
-    private final TransactionTemplate tx;
+    private final TraceStore store;
     private final TraceProperties properties;
-    private final ObjectMapper json = new ObjectMapper();
     private final ThreadPoolExecutor executor;
     private final Counter written;
     private final Counter dropped;
     private final Counter failed;
 
+    /** Writes to the database without registering configurations (unit tests). */
     public TraceWriter(JdbcTemplate jdbc, PlatformTransactionManager transactionManager, TraceProperties properties,
                        MeterRegistry meters) {
-        this.jdbc = jdbc;
-        this.tx = new TransactionTemplate(transactionManager);
+        this(new JdbcTraceStore(jdbc, transactionManager, null), properties, meters);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TraceWriter(TraceStore store, TraceProperties properties, MeterRegistry meters) {
+        this.store = store;
         this.properties = properties;
         this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(properties.getQueueCapacity()), r -> {
@@ -102,30 +93,8 @@ public class TraceWriter implements DisposableBean {
     }
 
     void write(ExecutionTrace trace) {
-        TraceCapture capture = properties.getCapture();
         try {
-            String request = json.writeValueAsString(TraceRedactor.request(trace, capture));
-            String response = json.writeValueAsString(TraceRedactor.response(trace, capture));
-            List<TraceRecorder.Step> steps = trace.steps();
-            String[] details = new String[steps.size()];
-            for (int i = 0; i < details.length; i++) {
-                details[i] = json.writeValueAsString(TraceRedactor.stepDetail(steps.get(i), capture));
-            }
-            tx.executeWithoutResult(status -> {
-                int inserted = jdbc.update(TRACE_SQL, trace.traceId(), trace.correlationId(), trace.subject(),
-                        trace.endpoint(), trace.strategyConfigId(), trace.embeddingProfileId(), trace.modelConfigId(),
-                        trace.promptVersionId(), trace.status(), trace.errorCode(), capture.name(),
-                        Timestamp.from(trace.startedAt()), trace.durationMs(), trace.inputTokens(), trace.outputTokens(),
-                        trace.cost(), trace.priceVersion(), request, response);
-                if (inserted == 0) {
-                    return; // the same trace id twice (a retried client trace): the first one is kept
-                }
-                for (int i = 0; i < steps.size(); i++) {
-                    TraceRecorder.Step step = steps.get(i);
-                    jdbc.update(STEP_SQL, trace.traceId(), i, step.name(), step.startedOffsetMs(), step.durationMs(),
-                            details[i]);
-                }
-            });
+            store.store(trace, properties.getCapture());
             written.increment();
         } catch (JsonProcessingException | RuntimeException e) {
             failed.increment();

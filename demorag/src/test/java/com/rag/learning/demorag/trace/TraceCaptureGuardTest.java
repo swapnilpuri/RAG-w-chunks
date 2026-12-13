@@ -18,6 +18,18 @@ class TraceCaptureGuardTest {
                 .hasMessageContaining("loopback");
         assertThatThrownBy(() -> TraceCaptureGuard.check(TraceCapture.FULL, true, "no-such-host.invalid"))
                 .hasMessageContaining("loopback");
+        assertThatThrownBy(() -> TraceCaptureGuard.check(TraceCapture.FULL, true, "localhost.localdomain"))
+                .as("a name other than localhost is never resolved, so it is not trusted").hasMessageContaining("loopback");
+    }
+
+    @Test
+    void theLoopbackCheckParsesLiteralsAndResolvesNoName() {
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("localhost")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("127.0.0.2")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("[::1]")).isTrue();
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("10.0.0.1")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("no-such-host.invalid")).isFalse();
+        org.assertj.core.api.Assertions.assertThat(TraceCaptureGuard.isLoopbackLiteral("")).isFalse();
     }
 
     @Test

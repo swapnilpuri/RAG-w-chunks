@@ -19,6 +19,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.rag.learning.demorag.strategy.StrategyRegistry;
+import com.rag.learning.demorag.trace.JdbcTraceStore;
+import com.rag.learning.demorag.trace.TraceStore;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
@@ -99,6 +102,12 @@ class TraceAccessIT {
     @Autowired
     private TraceRepository repository;
 
+    @Autowired
+    private StrategyRegistry strategies;
+
+    @Autowired
+    private TraceStore traceStore;
+
     @MockitoBean
     private RagService ragService;
 
@@ -148,6 +157,24 @@ class TraceAccessIT {
         Map<String, Object> response = (Map<String, Object>) trace.get("response");
         assertThat(response).containsEntry("sourceChunkIds", List.of("chunk-1")).doesNotContainKey("answer");
         assertThat((List<?>) trace.get("steps")).isNotNull();
+    }
+
+    @Test
+    void theTraceNamesTheExactStrategyVersionAndThatVersionIsRegistered() throws Exception {
+        String traceId = askAs(KEY_ALICE);
+        StrategyRegistry.Entry dense = strategies.resolve("baseline-dense");
+        try (Connection c = DisposablePostgres.admin(Server.PG17, database); Statement s = c.createStatement();
+             java.sql.ResultSet rs = s.executeQuery("SELECT t.strategy_config_id, t.embedding_profile_id, r.kind, r.body, "
+                     + "p.kind FROM rag_trace t LEFT JOIN rag_config_version r ON r.id = t.strategy_config_id "
+                     + "LEFT JOIN rag_config_version p ON p.id = t.embedding_profile_id WHERE t.trace_id = '" + traceId + "'")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getString(1)).isEqualTo(dense.configId());
+            assertThat(rs.getString(2)).isEqualTo(dense.embeddingProfileId());
+            assertThat(rs.getString(3)).as("registered before the trace was written").isEqualTo("STRATEGY");
+            assertThat(rs.getString(4)).isEqualTo(dense.version().canonicalBody());
+            assertThat(rs.getString(5)).as("its embedding profile too").isEqualTo("EMBEDDING");
+        }
+        assertThat(traceStore).as("database tests keep the JDBC store").isInstanceOf(JdbcTraceStore.class);
     }
 
     @Test
